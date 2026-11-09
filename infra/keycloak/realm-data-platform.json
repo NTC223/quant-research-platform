@@ -1,0 +1,141 @@
+{
+  "realm": "data-platform",
+  "displayName": "Data Platform",
+  "enabled": true,
+  "sslRequired": "none",
+  "registrationAllowed": true,
+  "loginWithEmailAllowed": true,
+  "verifyEmail": true,
+  "resetPasswordAllowed": true,
+  "accessTokenLifespan": 300,
+  "accessCodeLifespan": 300,
+  "actionTokenGeneratedByUserLifespan": 86400,
+  "eventsEnabled": true,
+  "eventsExpiration": 2592000,
+  "eventsListeners": ["jboss-logging"],
+  "adminEventsEnabled": true,
+  "adminEventsDetailsEnabled": false,
+  "browserSecurityHeaders": {
+    "contentSecurityPolicy": "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:; connect-src 'self'; frame-src 'self'; frame-ancestors 'self'; object-src 'none'; base-uri 'self';"
+  },
+  "bruteForceProtected": true,
+  "permanentLockout": false,
+  "failureFactor": 5,
+  "maxFailureWaitSeconds": 900,
+  "minimumQuickLoginWaitSeconds": 60,
+  "waitIncrementSeconds": 60,
+  "passwordPolicy": "length(8)",
+  "roles": {
+    "realm": [
+      {
+        "name": "admin",
+        "description": "Platform administrator - full access"
+      },
+      {
+        "name": "researcher",
+        "description": "Researcher - author and simulate alphas"
+      },
+      {
+        "name": "viewer",
+        "description": "Viewer - read-only exploration access"
+      }
+    ]
+  },
+  "defaultRoles": [
+    "researcher"
+  ],
+  "clients": [
+    {
+      "clientId": "alpha-web",
+      "name": "Alpha Web",
+      "description": "Web client for Alpha Lakehouse Platform",
+      "enabled": true,
+      "clientAuthenticatorType": "client-secret",
+      "secret": "$(env:ALPHA_WEB_CLIENT_SECRET)",
+      "baseUrl": "https://alpha.sunstack.org/",
+      "publicClient": false,
+      "standardFlowEnabled": true,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": true,
+      "serviceAccountsEnabled": false,
+      "protocol": "openid-connect",
+      "redirectUris": [
+        "https://alpha.sunstack.org/oauth2/callback",
+        "http://localhost:8080/oauth2/callback",
+        "https://alpha.sunstack.org/profile/account/change-password",
+        "http://localhost:8080/profile/account/change-password"
+      ],
+      "webOrigins": [
+        "https://alpha.sunstack.org",
+        "http://localhost:8080",
+        "+"
+      ],
+      "attributes": {
+        "post.logout.redirect.uris": "https://alpha.sunstack.org/*,http://localhost:8080/*"
+      },
+      "defaultClientScopes": [
+        "basic",
+        "web-origins",
+        "acr",
+        "roles",
+        "profile",
+        "email"
+      ],
+      "protocolMappers": [
+        {
+          "name": "username",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-property-mapper",
+          "consentRequired": false,
+          "config": {
+            "userinfo.token.claim": "true",
+            "user.attribute": "username",
+            "id.token.claim": "true",
+            "access.token.claim": "true",
+            "claim.name": "preferred_username",
+            "jsonType.label": "String"
+          }
+        },
+        {
+          "name": "email",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-property-mapper",
+          "consentRequired": false,
+          "config": {
+            "userinfo.token.claim": "true",
+            "user.attribute": "email",
+            "id.token.claim": "true",
+            "access.token.claim": "true",
+            "claim.name": "email",
+            "jsonType.label": "String"
+          }
+        },
+        {
+          "name": "roles",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-realm-role-mapper",
+          "consentRequired": false,
+          "config": {
+            "claim.name": "roles",
+            "jsonType.label": "String",
+            "id.token.claim": "true",
+            "access.token.claim": "true",
+            "userinfo.token.claim": "true",
+            "multivalued": "true"
+          }
+        },
+        {
+          "name": "audience",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "consentRequired": false,
+          "config": {
+            "included.client.audience": "alpha-web",
+            "id.token.claim": "true",
+            "access.token.claim": "true"
+          }
+        }
+      ]
+    }
+  ]
+}
