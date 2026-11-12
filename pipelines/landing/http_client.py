@@ -4,6 +4,7 @@ import gzip
 import json
 from urllib.request import Request, urlopen
 from urllib.error import HTTPError, URLError
+import os
 
 @dataclass(frozen=True)
 class ApiResponse:
@@ -79,3 +80,43 @@ def fetch_json(
             payload={"error": str(error)}, 
             error=str(error)
         )
+
+def apply_query_param_auth(
+    params: dict[str, Any],
+    auth_config: dict[str, Any],
+) -> tuple[dict[str, Any], dict[str, Any]]:
+    
+    if auth_config.get("type") != "query_param":
+        return params, params
+    
+    param_name = auth_config["param_name"]
+    env_var = auth_config["env_var"]
+
+    api_key = os.getenv(env_var)
+    if not api_key:
+        raise RuntimeError(f"Missing required environment variable: {env_var}")
+
+    authed_params = {**params, param_name: api_key}
+
+    safe_params = {**params, param_name: "***"}
+
+    return authed_params, safe_params
+
+def apply_header_auth(
+    auth_config: dict[str, Any]
+) -> dict[str, str]:
+
+    if (auth_config.get("type") != "header"):
+        return {}
+
+    pairs = auth_config.get("headers") or [auth_config]
+
+    headers = {}
+
+    for pair in pairs:
+        api_key = os.getenv(pair["env_var"])
+        if not api_key:
+            raise RuntimeError(f"Missing required environment variable: {pair['env_var']}")
+        headers[pair["header_name"]] = api_key
+
+    return headers
