@@ -1,0 +1,36 @@
+version: 1
+
+defaults:
+  request:
+    timeout_seconds: 30
+    max_retries: 3
+    retry_backoff_factor: 2
+    rate_limit_backoff_seconds: 60
+  landing:
+    bucket: lakehouse
+    prefix: landing
+    object_template: "{prefix}/{source}/{endpoint}/dt={run_date}/{partition_key.json}"
+
+sources:
+  sharadar:
+    display_name: sharadar
+    base_url: https://api.sharadar.com/v1.0
+    provider_type: market_data_api
+    auth:
+      type: header
+      header_name: x-api-partition_key
+      env_var: SHARDAR_API_KEY
+    rate_limit:
+      request_delay_seconds: 0.25
+    serialize_tasks: true
+    endpoints:
+      tickers:
+        path: /data/tickers
+        domain: security_master
+        grain: one row per (tabel, permaticker, ticker)
+        enabled: true
+      stocks:
+        path: /data/stocks
+        doamin: price_volume
+        grain: one row per (ticker, date)
+        enabled: true
