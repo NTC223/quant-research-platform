@@ -2,9 +2,11 @@ from dataclasses import dataclass
 from typing import Any
 import gzip
 import json
-from urllib.request import Request, urlopen
+from urllib.request import Request, urlopen, HTTPRedirectHandler, build_opener
 from urllib.error import HTTPError, URLError
+from urllib.parse import urlencode
 import os
+from pipelines.landing.templating import render_mapping
 
 @dataclass(frozen=True)
 class ApiResponse:
@@ -120,3 +122,56 @@ def apply_header_auth(
         headers[pair["header_name"]] = api_key
 
     return headers
+
+@dataclass(frozen=True)
+class PreparedRequest:
+    url: str
+    params: dict[str, Any]
+    safe_params: dict[str, Any]
+
+def prepare_request(
+    source_config: dict[str, Any],
+    endpoint_config: dict[str, Any],
+    values: dict[str, Any],
+) -> PreparedRequest:
+    base_url = source_config["base_url"].rstrip("/")
+    path = endpoint_config["path"]
+    params = render_mapping(endpoint_config.get("params", {}), values)
+    authed_params, safe_params = apply_query_param_auth(params=params, auth_config=source_config.get("auth", {}))
+    url = base_url + path + "?" + urlencode(authed_params)
+    return PreparedRequest(url=url, params=authed_params, safe_params=safe_params)
+
+@dataclass(frozen=True)
+class DownloadResult:
+    status: int
+    size_bytes: int
+    error_body: str | None = None
+
+class _NoAutoRedirect(HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
+
+_REDIRECT_CODES = {301, 302, 303, 307, 308}
+
+def download_to_file(
+    url: str,
+    dest_path: str,
+    timeout_seconds: int,
+    headers: dict[str, str] | None = None,
+    max_redirects: int = 3,
+) -> DownloadResult:
+
+    opener = build_opener(_NoAutoRedirect)
+    request = Request(url, headers=dict(headers or {}), method="GET")
+    try:
+        with opener.open(request, timeout=timeout_seconds) as respone:
+            size = 0
+            with open(dest_path, "wb") as out:
+                while chunk := respone.read(1 << 20):
+                    out.write(chunk)
+                    size += len(chunk)
+        return DownloadResult(status=respone.status, size_bytes=size)
+    except HTTPError as error:
+        return DownloadResult(status=error.code, size_bytes=0, error_body=error.read(2000).decode("utf-8", errors="replace"))
+    except URLError as error:
+        return DownloadResult(status=0, size_bytes=0, error_body=str(error))
