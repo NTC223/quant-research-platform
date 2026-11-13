@@ -167,13 +167,19 @@ def download_to_file(
     for _ in range(max_redirects + 1):
         request = Request(current_url, headers=current_headers, method="GET")
         try:
-            with opener.open(request, timeout=timeout_seconds) as respone:
+            with opener.open(request, timeout=timeout_seconds) as response:
                 size = 0
                 with open(dest_path, "wb") as out:
-                    while chunk := respone.read(1 << 20):
+                    while chunk := response.read(1 << 20):
                         out.write(chunk)
                         size += len(chunk)
-            return DownloadResult(status=respone.status, size_bytes=size)
+                    content_length = response.headers.get("Content-Length")
+                    content_encoding = response.headers.get("Content-Encoding")
+                    if not content_encoding and content_length is not None:
+                        expected = int(content_length)
+                        if size != expected:
+                            return DownloadResult(status=0, size_bytes=size, error_body=f"truncated body: got {size} of {expected} bytes")
+                return DownloadResult(status=response.status, size_bytes=size)
         except HTTPError as error:
             location = error.headers.get("Location")
             if error.code in _REDIRECT_CODES and location:
