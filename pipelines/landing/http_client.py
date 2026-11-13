@@ -4,7 +4,7 @@ import gzip
 import json
 from urllib.request import Request, urlopen, HTTPRedirectHandler, build_opener
 from urllib.error import HTTPError, URLError
-from urllib.parse import urlencode
+from urllib.parse import urlencode, urljoin
 import os
 from pipelines.landing.templating import render_mapping
 
@@ -162,16 +162,26 @@ def download_to_file(
 ) -> DownloadResult:
 
     opener = build_opener(_NoAutoRedirect)
-    request = Request(url, headers=dict(headers or {}), method="GET")
-    try:
-        with opener.open(request, timeout=timeout_seconds) as respone:
-            size = 0
-            with open(dest_path, "wb") as out:
-                while chunk := respone.read(1 << 20):
-                    out.write(chunk)
-                    size += len(chunk)
-        return DownloadResult(status=respone.status, size_bytes=size)
-    except HTTPError as error:
-        return DownloadResult(status=error.code, size_bytes=0, error_body=error.read(2000).decode("utf-8", errors="replace"))
-    except URLError as error:
-        return DownloadResult(status=0, size_bytes=0, error_body=str(error))
+    current_url = url
+    current_headers = dict(headers or {})
+    for _ in range(max_redirects + 1):
+        request = Request(current_url, headers=current_headers, method="GET")
+        try:
+            with opener.open(request, timeout=timeout_seconds) as respone:
+                size = 0
+                with open(dest_path, "wb") as out:
+                    while chunk := respone.read(1 << 20):
+                        out.write(chunk)
+                        size += len(chunk)
+            return DownloadResult(status=respone.status, size_bytes=size)
+        except HTTPError as error:
+            location = error.headers.get("Location")
+            if error.code in _REDIRECT_CODES and location:
+                current_url = urljoin(current_url, location)
+                current_headers = {}
+                continue
+            return DownloadResult(status=error.code, size_bytes=0, error_body=error.read(2000).decode("utf-8", errors="replace"))
+        except URLError as error:
+            return DownloadResult(status=0, size_bytes=0, error_body=str(error))
+
+    return DownloadResult(status=0, size_bytes=0, error_body=f"too many redirects (> {max_redirects})")
