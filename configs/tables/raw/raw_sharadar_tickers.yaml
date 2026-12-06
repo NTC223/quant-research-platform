@@ -1,0 +1,20 @@
+version: 1
+table: lakehouse.raw.raw_sharadar_tickers
+layer: raw
+format: iceberg
+contract: contracts/raw/sharadar/raw_sharadar_tickers.schema.yaml
+ownership:
+  owner: data-platform
+data_profile:
+  primary_time_column: lastupdated
+  entity_keys:
+  - source_table
+  - permaticker
+  - ticker
+write:
+  mode: scd2-merge
+partition_strategy:
+  mode: manual
+  spec: []
+table_properties:
+  format-version: '2'

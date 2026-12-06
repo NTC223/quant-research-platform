@@ -1,0 +1,17 @@
+area_code: ip
+concepts:
+- name: Legal Entity
+  grain: dimension
+  description: Pháp nhân phát hành chứng khoán, định danh bền vững bằng cik.
+  source_endpoints:
+    sharadar:
+    - actions
+    - holdings_ticker
+    - sp500
+    - tickers
+- name: Corporate Insider
+  grain: dimension
+  description: Cá nhân là lãnh đạo hoặc người nội bộ của một pháp nhân.
+  source_endpoints:
+    sharadar:
+    - insiders

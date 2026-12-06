@@ -1,0 +1,1457 @@
+mappings:
+  - name: common_equity
+    wq_id: equity
+    wq_title: "Common/Ordinary Equity - Total"
+    wq_dataset: "Company Fundamental Data for Equity"
+    status: identical
+    note: "Theo nhãn. Trang chi tiết WQ (USA/delay 1/TOP3000) chỉ có đúng nhãn này làm mô tả, type Matrix, instrument coverage 50%, date coverage 100%, 35586 alpha. Nền tảng = vốn cổ đông công ty mẹ (equity_parent). Chưa đối chiếu số; WQ còn fnd6_*_ceqq/ceql/ceqt khác nghĩa, đừng nhầm."
+    evidence: "Data Explorer: ô gợi ý + trang chi tiết, user gửi 2026-10-26"
+  - name: long_term_debt
+    wq_id: debt_lt
+    wq_title: "Long-Term Debt - Total"
+    wq_dataset: "Company Fundamental Data for Equity"
+    status: identical
+    note: "Theo nhãn. Trang chi tiết chỉ có nhãn, Matrix, instrument coverage 50%, date 100%, 19364 alpha. Chưa đối chiếu số."
+    evidence: "Data Explorer: ô gợi ý + trang chi tiết, user gửi 2026-10-26"
+  - name: short_term_debt
+    wq_id: debt_st
+    wq_title: "Debt in Current Liabilities"
+    wq_dataset: "Company Fundamental Data for Equity"
+    status: identical
+    note: "Theo nhãn (tìm 'short term debt', Matrix, 12055 alpha). Nhãn gồm cả phần nợ dài hạn đến hạn trong năm, giống khái niệm nợ ngắn hạn có lãi của nền tảng. Chưa đối chiếu số. Có các biến thể fnd6_newqv1300_dlcq / fnd6_newa1v1300_dlc / fnd6_mfmq_dlcq cùng nhãn: đừng nhầm."
+    evidence: "Data Explorer: danh sách kết quả search, user gửi 2026-10-26"
+  - name: total_debt
+    wq_id: debt
+    wq_title: "Debt"
+    wq_dataset: "Company Fundamental Data for Equity"
+    status: unverified
+    note: "Danh sách search cũng chỉ ghi 'Debt' (Matrix, 34141 alpha) nên không so được. Có debt_st và debt_lt riêng, đối chiếu số debt vs debt_st + debt_lt sẽ chốt được. Trang chi tiết chỉ có nhãn 'Debt' (Matrix, coverage 50%/100%, 34141 alpha), không nói gồm khoản nào nên không so được với định nghĩa nền tảng (short_term_debt + long_term_debt). Chỉ đối chiếu số mới chốt được."
+    evidence: "Data Explorer: danh sách kết quả search, user gửi 2026-10-26"
+  - name: cash_equivalents
+    wq_id: cash_st
+    wq_title: "Cash and Short-Term Investments"
+    wq_dataset: "Company Fundamental Data for Equity"
+    status: identical
+    note: "Theo nhãn (Matrix, 10256 alpha). Khớp định nghĩa nền tảng = cash_and_equivalents + investments_current. Field WQ `cash` (nhãn 'Cash', 17627 alpha) là nhãn hẹp hơn, KHÔNG phải tương ứng của field này. Chưa đối chiếu số."
+    evidence: "Data Explorer: danh sách kết quả search, user gửi 2026-10-26"
+  - name: ebitda
+    wq_id: ebitda
+    wq_title: "Earnings Before Interest"
+    wq_dataset: "Company Fundamental Data for Equity"
+    status: approx
+    note: "Nhãn WQ 'Earnings Before Interest' (Matrix, 25281 alpha) KHÔNG nói D&A. Cùng dataset còn `ebit` = 'Earnings Before Interest and Taxes' (24453 alpha), nên `ebitda` không phải EBIT theo nhãn. Field mang nhãn EBITDA thật chỉ có ở Analyst Estimate: anl4_ebitda_value ('... announced financial value', 16630 alpha, coverage 81%) và operating_profit_before_depr_amort ('EBITDA value - Annual'); đó là dữ liệu analyst, khác nguồn, không dùng thay. Cần đối chiếu số ebitda WQ với ebitda và ebit nền tảng."
+    evidence: "Data Explorer: danh sách kết quả search 'ebitda', user gửi 2026-10-26"
+  - name: total_assets
+    wq_id: assets
+    wq_title: "Assets - Total"
+    wq_dataset: "Company Fundamental Data for Equity"
+    status: identical
+    note: "Theo nhãn (Matrix, 191455 alpha). Thấy tình cờ khi tìm 'revenue'. WQ còn nhiều biến thể cùng nhãn (fnd6_mfma1_at, fnd6_newa1v1300_at, fnd6_cptmfmq_atq...): dùng `assets`. Chưa đối chiếu số."
+    evidence: "Data Explorer: danh sách search 'revenue' (trang 2), user gửi 2026-10-26"
+  - name: cogs
+    wq_id: cogs
+    wq_title: "Cost of Goods Sold"
+    wq_dataset: "Company Fundamental Data for Equity"
+    status: identical
+    note: "Theo nhãn (Matrix, 11929 alpha). Thấy tình cờ khi tìm 'revenue'. Biến thể fnd6_cogss (Vector), fnd6_mfmq_cogsq cùng nhãn: dùng `cogs`. Chưa đối chiếu số."
+    evidence: "Data Explorer: danh sách search 'revenue' (trang 2), user gửi 2026-10-26"
+  - name: revenue
+    wq_id: revenue
+    wq_title: "Revenue - Total"
+    wq_dataset: "Company Fundamental Data for Equity"
+    status: approx
+    note: "Matrix, 17913 alpha. WQ có hai field doanh thu: `revenue` ('Revenue - Total') và `sales` ('Sales/Turnover (Net)', 46480 alpha). `sales` ('Sales/Turnover (Net)', 46.480 alpha) cũng dịch về `revenue`. Nền tảng ghi 'Net revenue' nên cả hai đều có thể là tương ứng; nhãn không phân biệt được. Cần đối chiếu số với cả hai."
+    evidence: "Data Explorer: danh sách search 'revenue' (trang 1), user gửi 2026-10-26"
+  - name: sga_expense
+    wq_id: sga_expense
+    wq_title: "Selling, General and Administrative Expenses"
+    wq_dataset: "Company Fundamental Data for Equity"
+    status: identical
+    note: "Theo nhãn (Matrix, 8440 alpha). Cùng tên với nền tảng. Biến thể fnd6_newa2v1300_xsga, fnd6_newqv1300_xsgaq: dùng `sga_expense`. Chưa đối chiếu số."
+    evidence: "Data Explorer: danh sách search 'revenue' (trang 1), user gửi 2026-10-26"
+  - name: net_income
+    wq_id: income
+    wq_title: "Net Income"
+    wq_dataset: "Company Fundamental Data for Equity"
+    status: unverified
+    note: "Matrix, 16468 alpha. Nền tảng net_income gồm lợi ích thiểu số (consolidated); nhãn WQ 'Net Income' không nói rõ. Tìm 'net income' không thấy field nào khác nhãn 'Net Income' thuần; fnd6_nis / fnd6_newa2v1300_ni 'Net Income (Loss)' là biến thể. Cần đối chiếu số."
+    evidence: "Data Explorer: danh sách search 'revenue' (trang 1), user gửi 2026-10-26"
+  - name: operating_income
+    wq_id: operating_income
+    wq_title: "Operating Income After Depreciation - Quarterly"
+    wq_dataset: "Company Fundamental Data for Equity"
+    status: approx
+    note: "Matrix, 94615 alpha. Nhãn WQ ghi rõ 'Quarterly' (số quý), nền tảng ghi 'Operating income (EBIT)' và chưa kiểm cơ sở kỳ báo cáo (quý/năm/TTM) của cột std_ac_income_statement.operating_income. 'After Depreciation' = đã trừ khấu hao, khớp EBIT. Biến thể trùng nhãn: fnd6_cptnewqv1300_oiadpq, fnd6_newa2v1300_oiadp. WQ còn field `ebit` ('Earnings Before Interest and Taxes', 24453 alpha) có thể khớp 'Operating income (EBIT)' của nền tảng hơn; khi đối chiếu số hãy thử cả `operating_income` lẫn `ebit` của WQ. Cần kiểm kỳ báo cáo + đối chiếu số."
+    evidence: "Data Explorer: danh sách search 'operating income', user gửi 2026-10-26"
+  - name: pretax_income
+    wq_id: pretax_income
+    wq_title: "Pretax Income"
+    wq_dataset: "Company Fundamental Data for Equity"
+    status: identical
+    note: "Theo nhãn (Matrix, 8118 alpha). Biến thể fnd6_mfmq_piq, fnd6_newa2v1300_pi, fnd6_newqv1300_piq, fnd6_ptis cùng nhãn: dùng `pretax_income`. Chưa đối chiếu số; cơ sở kỳ báo cáo chưa kiểm."
+    evidence: "Data Explorer: danh sách search 'operating income', user gửi 2026-10-26"
+  - name: cfo
+    wq_id: cashflow_op
+    wq_title: "Operating Activities - Net Cash Flow"
+    wq_dataset: "Company Fundamental Data for Equity"
+    status: identical
+    note: "Theo nhãn (Matrix, 30790 alpha). Khác tên hẳn (cfo vs cashflow_op). Biến thể fnd6_newa2v1300_oancf, fnd6_mfma2_oancf cùng nhãn: dùng `cashflow_op`. Chưa đối chiếu số; cơ sở kỳ báo cáo chưa kiểm."
+    evidence: "Data Explorer: danh sách search 'operating income', user gửi 2026-10-26"
+  - name: interest_expense
+    wq_id: interest_expense
+    wq_title: "Interest and Related Expense - Total"
+    wq_dataset: "Company Fundamental Data for Equity"
+    status: approx
+    note: "Matrix, 2952 alpha. Nhãn WQ là tổng chi phí lãi và liên quan; nền tảng ghi 'Net interest expense' (có thể đã trừ thu lãi). Biến thể fnd6_newa2v1300_xint, fnd6_newqv1300_xintq cùng nhãn: dùng `interest_expense`. Cần đối chiếu số; cơ sở kỳ báo cáo chưa kiểm."
+    evidence: "Data Explorer: danh sách search 'interest expense', user gửi 2026-10-26"
+  - name: enterprise_value
+    wq_id: enterprise_value
+    wq_title: "Enterprise Value"
+    wq_dataset: "Company Fundamental Data for Equity"
+    status: unverified
+    note: "Matrix, 51163 alpha. Thấy tình cờ khi tìm 'revenue'. Nhãn không nói cách tính (market cap + debt - cash ra sao); cần đối chiếu số."
+    evidence: "Data Explorer: danh sách search 'revenue' (trang 2), user gửi 2026-10-26"
+  - name: rd_expense
+    wq_id: rd_expense
+    wq_title: "Research And Development (Quarterly)"
+    wq_dataset: "Company Fundamental Data for Equity"
+    status: approx
+    note: "Matrix, 4232 alpha. Có id ngắn cùng tên, nhưng nhãn ghi 'Quarterly' (số quý), nền tảng chưa kiểm cơ sở kỳ báo cáo. Còn fnd6_newa2v1300_xrd 'Research and Development Expense' (năm, 644 alpha) và fnd6_newqv1300_xrdq (quý, 863). Cần kiểm kỳ báo cáo + đối chiếu số."
+    evidence: "Data Explorer: danh sách search 'research development', user gửi 2026-10-26"
+  - name: stock_based_comp
+    wq_id: fnd6_newa2v1300_stkco
+    wq_title: "Stock Compensation Expense"
+    wq_dataset: "Company Fundamental Data for Equity"
+    status: identical
+    note: "Theo nhãn (Matrix, 639 alpha). Đã tìm 'stock compensation': WQ không có id ngắn, chỉ có fnd6_newa2v1300_stkco (năm) và fnd6_newqv1300_stkcoq (quý, 645 alpha). Đừng nhầm với fnd6_stkcpa 'After-tax stock compensation' (khác nghĩa). Chưa đối chiếu số."
+    evidence: "Data Explorer: danh sách search 'stock compensation', user gửi 2026-10-26"
+  - name: income_tax
+    wq_id: income_tax
+    wq_title: "Income Taxes - Total"
+    wq_dataset: "Company Fundamental Data for Equity"
+    status: identical
+    note: "Theo nhãn (Matrix, 7915 alpha). Cùng tên với nền tảng. Biến thể fnd6_newa2v1300_txt, fnd6_newqv1300_txtq cùng nhãn: dùng `income_tax`. Chưa đối chiếu số; cơ sở kỳ báo cáo chưa kiểm."
+    evidence: "Data Explorer: danh sách search 'income tax', user gửi 2026-10-26"
+  - name: net_income_common
+    wq_id: fnd6_niadj
+    wq_title: "Net Income Adjusted for Common/Ordinary Stock (Capital) Equivalents"
+    wq_dataset: "Company Fundamental Data for Equity"
+    status: approx
+    note: "Matrix, 1716 alpha. Gần với lãi ròng thuộc cổ đông phổ thông, nhưng nhãn 'Adjusted for ... Equivalents' không nói rõ có trừ cổ tức ưu đãi giống nền tảng (net_income_attributable_to_common) hay không. Chỉ thấy id fnd6_*, không có id ngắn. Cần đối chiếu số."
+    evidence: "Data Explorer: danh sách search 'net income', user gửi 2026-10-26"
+  - name: eps_basic
+    wq_id: eps
+    wq_title: "Earnings Per Share (Basic) - Including Extraordinary Items"
+    wq_dataset: "Company Fundamental Data for Equity"
+    status: identical
+    note: "Theo nhãn (Matrix, 18653 alpha). Nhiều biến thể cùng nhãn (fnd6_newa1v1300_epspi, fnd6_newqv1300_epspiq...): dùng `eps`. Chưa đối chiếu số; cơ sở kỳ báo cáo và nền split chưa kiểm."
+    evidence: "Data Explorer: danh sách search 'earnings per share', user gửi 2026-10-26"
+  - name: eps_diluted
+    wq_id: fnd6_newa1v1300_epsfi
+    wq_title: "Earnings Per Share (Diluted) - Including Extraordinary Items"
+    wq_dataset: "Company Fundamental Data for Equity"
+    status: unverified
+    note: "Matrix, 874 alpha. Chỉ thấy các biến thể fnd6_* (còn bản Excluding Extraordinary Items: fnd6_newa1v1300_epsfx); chưa thấy id ngắn như `eps` của bản basic. Cần tìm thêm 'diluted' để chốt id chính."
+    evidence: "Data Explorer: danh sách search 'earnings per share', user gửi 2026-10-26"
+  - name: shares_basic
+    wq_id: fnd6_cshpri
+    wq_title: "Common Shares Used to Calculate Earnings Per Share - Basic"
+    wq_dataset: "Company Fundamental Data for Equity"
+    status: approx
+    note: "Matrix, 802 alpha. Khớp nhãn với số cổ phiếu bình quân gia quyền dùng tính EPS cơ bản. Đơn vị WQ có thể là triệu cổ phiếu (như sharesout) còn nền tảng ghi 'shares': cần kiểm đơn vị khi đối chiếu số. Biến thể fnd6_mfmq_cshprq, fnd6_newqv1300_cshprq (quý)."
+    evidence: "Data Explorer: danh sách search 'earnings per share', user gửi 2026-10-26"
+  - name: shares_diluted
+    wq_id: fnd6_newa1v1300_cshfd
+    wq_title: "Common Shares Used to Calc Earnings Per Share - Fully Diluted"
+    wq_dataset: "Company Fundamental Data for Equity"
+    status: approx
+    note: "Matrix, 923 alpha. Khớp nhãn với số cổ phiếu pha loãng dùng tính EPS; đơn vị có thể khác (triệu) như shares_basic. Chỉ thấy id fnd6_*, chưa có id ngắn."
+    evidence: "Data Explorer: danh sách search 'earnings per share', user gửi 2026-10-26"
+  - name: book_value_per_share
+    wq_id: bookvalue_ps
+    wq_title: "Book Value Per Share"
+    wq_dataset: "Company Fundamental Data for Equity"
+    status: identical
+    note: "Theo nhãn (Matrix, 11465 alpha). Biến thể fnd6_newa1v1300_bkvlps cùng nhãn: dùng `bookvalue_ps`. Chưa đối chiếu số (cách tính equity/shares chưa kiểm)."
+    evidence: "Data Explorer: danh sách search 'earnings per share', user gửi 2026-10-26"
+  - name: current_assets
+    wq_id: assets_curr
+    wq_title: "Current Assets - Total"
+    wq_dataset: "Company Fundamental Data for Equity"
+    status: identical
+    note: "Theo nhãn (Matrix, 17833 alpha). Khác tên (current_assets vs assets_curr). Biến thể fnd6_newa1v1300_act cùng nhãn: dùng `assets_curr`. Chưa đối chiếu số; cơ sở kỳ báo cáo chưa kiểm."
+    evidence: "Data Explorer: danh sách search 'total assets', user gửi 2026-10-26"
+  - name: non_current_assets
+    wq_id: fnd6_newqv1300_ancq
+    wq_title: "Non-Current Assets - Total"
+    wq_dataset: "Company Fundamental Data for Equity"
+    status: unverified
+    note: "Matrix, 1736 alpha. Chỉ thấy biến thể quý fnd6_* (còn bản Vector fnd6_newqeventv110_ancq); không thấy id ngắn hay bản năm. Có thể WQ không có bản chuẩn; cần tìm 'non-current assets' để chốt."
+    evidence: "Data Explorer: danh sách search 'total assets', user gửi 2026-10-26"
+  - name: intangibles
+    wq_id: fnd6_intan
+    wq_title: "Intangible Assets - Total"
+    wq_dataset: "Company Fundamental Data for Equity"
+    status: approx
+    note: "Matrix, 1039 alpha. Nền tảng intangibles GỒM goodwill (goodwill_and_intangibles); nhãn WQ 'Intangible Assets - Total' không nói rõ có gồm goodwill không, và WQ có field goodwill riêng. Cần đối chiếu số. Biến thể fnd6_newqv1300_intanq (quý)."
+    evidence: "Data Explorer: danh sách search 'total assets', user gửi 2026-10-26"
+  - name: receivables
+    wq_id: receivable
+    wq_title: "Receivables - Total"
+    wq_dataset: "Company Fundamental Data for Equity"
+    status: identical
+    note: "Theo nhãn (Matrix, 9509 alpha). Khác tên (receivables vs receivable). Biến thể fnd6_newa2v1300_rect, fnd6_cptnewqv1300_rectq cùng nhãn: dùng `receivable`. Còn fnd6_rectr 'Receivables - Trade' (902) là khoản hẹp hơn, đừng nhầm. Chưa đối chiếu số."
+    evidence: "Data Explorer: danh sách search 'receivables', user gửi 2026-10-26"
+  - name: accounts_payable
+    wq_id: fnd6_newa1v1300_ap
+    wq_title: "Accounts Payable - Trade"
+    wq_dataset: "Company Fundamental Data for Equity"
+    status: approx
+    note: "Matrix, 788 alpha. Thấy tình cờ khi tìm 'receivables'; chỉ thấy biến thể fnd6_*. Nền tảng ghi 'Payables & accruals owed to suppliers' (gồm accruals?) còn WQ là 'Trade' (chỉ nợ thương mại). Đã tìm 'accounts payable': không có id ngắn, chỉ còn fnd6_newa1v1300_ap (năm) và fnd6_cptnewqv1300_apq (quý, 'Accounts Payable/Creditors - Trade', 1267 alpha). WQ không có field nợ phải trả nhà cung cấp gộp accruals, nên đây là tương ứng gần nhất; cần đối chiếu số."
+    evidence: "Data Explorer: danh sách search 'receivables', user gửi 2026-10-26"
+  - name: inventories
+    wq_id: inventory
+    wq_title: "Inventories - Total"
+    wq_dataset: "Company Fundamental Data for Equity"
+    status: identical
+    note: "Theo nhãn (Matrix, 9838 alpha). Khác tên (inventories vs inventory). Biến thể fnd6_newa1v1300_invt cùng nhãn: dùng `inventory`. Chưa đối chiếu số; cơ sở kỳ báo cáo chưa kiểm."
+    evidence: "Data Explorer: danh sách search 'inventory', user gửi 2026-10-26"
+  - name: pp_and_e
+    wq_id: ppent
+    wq_title: "Property Plant and Equipment - Total (Net)"
+    wq_dataset: "Company Fundamental Data for Equity"
+    status: identical
+    note: "Theo nhãn (Matrix, 10765 alpha), cùng là bản net. Biến thể fnd6_newa2v1300_ppent (7593 alpha), fnd6_newqv1300_ppentq cùng nhãn: dùng `ppent`. fnd6_ppents là Vector, đừng dùng. Chưa đối chiếu số."
+    evidence: "Data Explorer: danh sách search 'property plant equipment', user gửi 2026-10-26"
+  - name: inventory_turnover
+    wq_id: inventory_turnover
+    wq_title: "Inventory Turnover"
+    wq_dataset: "Company Fundamental Data for Equity"
+    status: unverified
+    note: "Matrix, 7144 alpha. Cùng tên, nhưng công thức (COGS/tồn kho bình quân hay cuối kỳ, TTM hay năm) chưa biết. Cần đối chiếu số."
+    evidence: "Data Explorer: danh sách search 'inventory', user gửi 2026-10-26"
+  - name: roa
+    wq_id: return_assets
+    wq_title: "Return on Assets"
+    wq_dataset: "Company Fundamental Data for Equity"
+    status: unverified
+    note: "Matrix, 8223 alpha. Thấy tình cờ khi tìm 'total assets'. Khác tên (roa vs return_assets); công thức và kỳ chưa biết. Cần đối chiếu số."
+    evidence: "Data Explorer: danh sách search 'total assets', user gửi 2026-10-26"
+  - name: total_liabilities
+    wq_id: liabilities
+    wq_title: "Liabilities - Total"
+    wq_dataset: "Company Fundamental Data for Equity"
+    status: identical
+    note: "Theo nhãn (Matrix, 81014 alpha). Biến thể fnd6_newa1v1300_lt cùng nhãn: dùng `liabilities`. WQ còn fnd6_newqv1300_ltmibq 'Liabilities - Total and Noncontrolling Interest' (khác nghĩa, đừng nhầm). Chưa đối chiếu số."
+    evidence: "Data Explorer: danh sách search 'total liabilities', user gửi 2026-10-26"
+  - name: current_liabilities
+    wq_id: liabilities_curr
+    wq_title: "Current Liabilities - Total"
+    wq_dataset: "Company Fundamental Data for Equity"
+    status: identical
+    note: "Theo nhãn (Matrix, 14728 alpha). Khác tên (current_liabilities vs liabilities_curr). Biến thể fnd6_newa1v1300_lct cùng nhãn: dùng `liabilities_curr`. Chưa đối chiếu số."
+    evidence: "Data Explorer: danh sách search 'total liabilities', user gửi 2026-10-26"
+  - name: retained_earnings
+    wq_id: retained_earnings
+    wq_title: "Retained Earnings"
+    wq_dataset: "Company Fundamental Data for Equity"
+    status: identical
+    note: "Theo nhãn (Matrix, 8158 alpha). Cùng tên với nền tảng. Biến thể fnd6_newa2v1300_re, fnd6_cptnewqv1300_req cùng nhãn: dùng `retained_earnings`. Còn fnd6_newqv1300_reunaq 'Unadjusted Retained Earnings' khác nghĩa. Chưa đối chiếu số."
+    evidence: "Data Explorer: danh sách search 'retained earnings', user gửi 2026-10-26"
+  - name: capex
+    wq_id: capex
+    wq_title: "Capital Expenditures"
+    wq_dataset: "Company Fundamental Data for Equity"
+    status: approx
+    note: "Matrix, 34374 alpha. Cùng tên, nhưng nền tảng capex mang DẤU ÂM khi chi ra (negative = outflow) còn WQ không cho biết dấu qua nhãn; nếu WQ dương thì hai bên ngược dấu. Cần đối chiếu số để chốt dấu. Biến thể fnd6_newa1v1300_capx, fnd6_mfma1_capx cùng nhãn: dùng `capex`."
+    evidence: "Data Explorer: danh sách search 'capital expenditure', user gửi 2026-10-26"
+  - name: invested_capital
+    wq_id: invested_capital
+    wq_title: "Invested Capital - Total - Quarterly"
+    wq_dataset: "Company Fundamental Data for Equity"
+    status: unverified
+    note: "Matrix, 6322 alpha. Cùng tên; nhãn ghi 'Quarterly'. Công thức nền tảng (equity + debt - cash?) chưa so với WQ. Cần đối chiếu số."
+    evidence: "Data Explorer: danh sách search 'capital expenditure', user gửi 2026-10-26"
+  - name: cfi
+    wq_id: cashflow_invst
+    wq_title: "Investing Activities - Net Cash Flow"
+    wq_dataset: "Company Fundamental Data for Equity"
+    status: identical
+    note: "Theo nhãn (Matrix, 5425 alpha). Khác tên. Biến thể fnd6_newa1v1300_ivncf cùng nhãn: dùng `cashflow_invst`. Chưa đối chiếu số; cơ sở kỳ báo cáo chưa kiểm."
+    evidence: "Data Explorer: danh sách search 'cash flow', user gửi 2026-10-26"
+  - name: cff
+    wq_id: cashflow_fin
+    wq_title: "Financing Activities - Net Cash Flow"
+    wq_dataset: "Company Fundamental Data for Equity"
+    status: identical
+    note: "Theo nhãn (Matrix, 8455 alpha). Khác tên. Biến thể fnd6_newa1v1300_fincf cùng nhãn: dùng `cashflow_fin`. Chưa đối chiếu số; cơ sở kỳ báo cáo chưa kiểm."
+    evidence: "Data Explorer: danh sách search 'cash flow', user gửi 2026-10-26"
+  - name: dividends_paid
+    wq_id: cashflow_dividends
+    wq_title: "Cash Dividends (Cash Flow)"
+    wq_dataset: "Company Fundamental Data for Equity"
+    status: approx
+    note: "Matrix, 7091 alpha. Khớp nhãn cổ tức tiền mặt trên báo cáo lưu chuyển, nhưng dấu chưa biết (WQ dương hay âm, nền tảng ghi dấu thế nào chưa kiểm). Biến thể fnd6_newa1v1300_dv. Cần đối chiếu số."
+    evidence: "Data Explorer: danh sách search 'cash flow', user gửi 2026-10-26"
+  - name: depreciation_cf
+    wq_id: fnd6_newa1v1300_dpc
+    wq_title: "Depreciation and Amortization (Cash Flow)"
+    wq_dataset: "Company Fundamental Data for Equity"
+    status: identical
+    note: "Theo nhãn (Matrix, 763 alpha). Đã tìm 'depreciation': WQ không có id ngắn cho báo cáo lưu chuyển, chỉ có fnd6_newa1v1300_dpc (763) và fnd6_mfma1_dpc (738, cùng nhãn). Chưa đối chiếu số."
+    evidence: "Data Explorer: danh sách search 'depreciation', user gửi 2026-10-26"
+  - name: net_change_cash
+    wq_id: fnd6_newa1v1300_chech
+    wq_title: "Cash and Cash Equivalents - Increase/(Decrease)"
+    wq_dataset: "Company Fundamental Data for Equity"
+    status: unverified
+    note: "Matrix, 714 alpha. Khớp nhãn thay đổi tiền ròng trong kỳ, nhưng chỉ thấy id fnd6_*. Cần đối chiếu số."
+    evidence: "Data Explorer: danh sách search 'cash flow', user gửi 2026-10-26"
+  - name: depreciation
+    wq_id: depre_amort
+    wq_title: "Depreciation and Amortization - Total"
+    wq_dataset: "Company Fundamental Data for Equity"
+    status: identical
+    note: "Theo nhãn (Matrix, 5723 alpha). Nền tảng ghi 'D&A of tangible and intangible assets', cùng là tổng D&A trên báo cáo kết quả. Biến thể fnd6_cptnewqv1300_dpq, fnd6_cptmfmq_dpq cùng nhãn: dùng `depre_amort`. Còn fnd6_newa1v1300_dp/fnd6_mfma1_dp 'Depreciation and Amortization' (không 'Total'), đừng nhầm. Chưa đối chiếu số."
+    evidence: "Data Explorer: danh sách search 'depreciation', user gửi 2026-10-26"
+  - name: roe
+    wq_id: return_equity
+    wq_title: "Return on Equity"
+    wq_dataset: "Company Fundamental Data for Equity"
+    status: unverified
+    note: "Matrix, 10153 alpha. Thấy tình cờ khi tìm 'research development'. Khác tên (roe vs return_equity); công thức và kỳ chưa biết. Cần đối chiếu số."
+    evidence: "Data Explorer: danh sách search 'research development', user gửi 2026-10-26"
+  - name: revenue_growth_qoq
+    wq_id: sales_growth
+    wq_title: "Growth in Sales (Quarterly)"
+    wq_dataset: "Company Fundamental Data for Equity"
+    status: unverified
+    note: "Matrix, 9299 alpha. Nhãn nói tăng trưởng doanh thu theo quý nhưng không nói so với quý trước (QoQ) hay cùng kỳ năm trước (YoY). Cần đối chiếu số."
+    evidence: "Data Explorer: danh sách search 'research development', user gửi 2026-10-26"
+  - name: gross_profit
+    wq_id: fnd6_newa1v1300_gp
+    wq_title: "Gross Profit (Loss)"
+    wq_dataset: "Company Fundamental Data for Equity"
+    status: identical
+    note: "Theo nhãn (Matrix, 2923 alpha). Đã tìm 'gross profit': WQ không có id ngắn, chỉ có fnd6_newa1v1300_gp (năm). Chưa đối chiếu số; cơ sở kỳ báo cáo chưa kiểm."
+    evidence: "Data Explorer: danh sách search 'gross profit', user gửi 2026-10-26"
+  - name: total_equity
+    wq_id: equity
+    wq_title: "Common/Ordinary Equity - Total"
+    wq_dataset: "Company Fundamental Data for Equity"
+    status: identical
+    note: "Cùng giá trị với common_equity (catalog ghi total_equity = equity_parent), nên trỏ cùng field WQ `equity`. Xem mục common_equity."
+    evidence: "Data Explorer: ô gợi ý + trang chi tiết 'equity', user gửi 2026-10-26"
+  - name: shares_outstanding
+    wq_id: fnd6_mfma1_csho
+    wq_title: "Common Shares Outstanding"
+    wq_dataset: "Company Fundamental Data for Equity"
+    status: unverified
+    note: "Matrix, 1013 alpha. Tìm 'sharesout' trong category Fundamental không ra field `sharesout`/`cap` của WQ (nhiều khả năng ở dataset Price Volume, cần tìm với category khác). Có fnd6_mfma1_csho (1013) và fnd6_newa1v1300_csho (573) cùng nhãn: đây là số cổ phiếu cuối kỳ báo cáo, khác số trên bìa báo cáo của nền tảng (as-of ngày nộp). Đơn vị WQ có thể là triệu."
+    evidence: "Data Explorer: danh sách search 'sharesout' (category Fundamental), user gửi 2026-10-26"
+  - name: free_cash_flow
+    wq_id: null
+    wq_title: null
+    wq_dataset: null
+    status: none
+    note: "Tìm 'free cash flow' không ra field nào mang nhãn FCF. Trên WQ phải tự tính: cashflow_op + capex (kiểm dấu capex trước, xem mục capex). Có field `cashflow` 'Cashflow (Annual)' (11925 alpha) nhưng nhãn không nói công thức, đừng coi là FCF khi chưa đối chiếu số."
+    evidence: "Data Explorer: danh sách search 'free cash flow', user gửi 2026-10-26"
+  - name: close
+    wq_id: close
+    wq_title: "Daily close price"
+    wq_dataset: "Price Volume Data for Equity"
+    status: identical
+    note: "Matrix, 751212 alpha, coverage 100%. Cùng tên. User so thực tế (2026-10-26): alpha dùng close trên nền tảng và trên WQ cho kết quả gần sát nhau. Chưa đối chiếu giá trị từng ngày quanh split/cổ tức; nền tảng quy giá về nền của ngày đang tính (spec 2026-10-13-price-basis-as-of-date)."
+    evidence: "Data Explorer: search 'close' + so alpha thực tế của user, 2026-10-26"
+  - name: current_ratio
+    wq_id: current_ratio
+    wq_title: "Current Ratio"
+    wq_dataset: "Company Fundamental Data for Equity"
+    status: unverified
+    note: "Matrix, 7323 alpha. Cùng tên; nhãn không nói công thức. Nền tảng = current_assets / current_liabilities (chưa kiểm). Cần đối chiếu số. Thấy trong danh sách Company Fundamental sắp theo Alphas."
+    evidence: "Data Explorer: danh sách Company Fundamental sắp Alphas giảm dần (trang 1), user gửi 2026-10-26"
+  - name: adv20
+    wq_id: adv20
+    wq_title: "Average daily volume in past 20 days"
+    wq_dataset: "Price Volume Data for Equity"
+    status: identical
+    note: "Theo nhãn (Matrix, 140305 alpha). Mô tả nền tảng tham chiếu đúng định nghĩa BRAIN (trung bình 20 phiên TRƯỚC, không gồm phiên hiện tại). Chưa đối chiếu số."
+    evidence: "Data Explorer: danh sách dataset Price Volume Data for Equity (24 field), user gửi 2026-10-26"
+  - name: cap
+    wq_id: cap
+    wq_title: "Daily market capitalization (in millions)"
+    wq_dataset: "Price Volume Data for Equity"
+    status: identical
+    note: "Theo nhãn (Matrix, 476979 alpha). Cùng đơn vị triệu USD với nền tảng (cap = market_cap / 1e6). Chưa đối chiếu số; nguồn số cổ phiếu khác nhau có thể gây lệch."
+    evidence: "Data Explorer: danh sách dataset Price Volume Data for Equity (24 field), user gửi 2026-10-26"
+  - name: sharesout
+    wq_id: sharesout
+    wq_title: "Daily outstanding shares (in millions)"
+    wq_dataset: "Price Volume Data for Equity"
+    status: identical
+    note: "Theo nhãn (Matrix, 38581 alpha). Cùng đơn vị triệu cổ phiếu với nền tảng. Chưa đối chiếu số. Khác shares_outstanding (đơn vị cổ phiếu, mapping riêng, nhiều khả năng lệch nguồn)."
+    evidence: "Data Explorer: danh sách dataset Price Volume Data for Equity (24 field), user gửi 2026-10-26"
+  - name: returns
+    wq_id: returns
+    wq_title: "Daily returns"
+    wq_dataset: "Price Volume Data for Equity"
+    status: identical
+    note: "Theo nhãn (Matrix, 511664 alpha). Nền tảng tính từ close nên gồm cổ tức/điều chỉnh split; WQ chưa nói rõ. Chưa đối chiếu số."
+    evidence: "Data Explorer: danh sách dataset Price Volume Data for Equity (24 field), user gửi 2026-10-26"
+  - name: open
+    wq_id: open
+    wq_title: "Daily open price"
+    wq_dataset: "Price Volume Data for Equity"
+    status: identical
+    note: "Theo nhãn (Matrix, 93635 alpha). Cơ sở điều chỉnh split/cổ tức của WQ chưa biết; nền tảng quy về nền của ngày đang tính (spec 2026-10-13-price-basis-as-of-date). Cùng tên nên nhiều khả năng giống close (user thấy close gần sát WQ)."
+    evidence: "Data Explorer: danh sách dataset Price Volume Data for Equity (24 field), user gửi 2026-10-26"
+  - name: high
+    wq_id: high
+    wq_title: "Daily high price"
+    wq_dataset: "Price Volume Data for Equity"
+    status: identical
+    note: "Theo nhãn (Matrix, 79480 alpha). Cơ sở điều chỉnh split/cổ tức của WQ chưa biết; nền tảng quy về nền của ngày đang tính (spec 2026-10-13-price-basis-as-of-date). Cùng tên nên nhiều khả năng giống close (user thấy close gần sát WQ)."
+    evidence: "Data Explorer: danh sách dataset Price Volume Data for Equity (24 field), user gửi 2026-10-26"
+  - name: low
+    wq_id: low
+    wq_title: "Daily low price"
+    wq_dataset: "Price Volume Data for Equity"
+    status: identical
+    note: "Theo nhãn (Matrix, 69073 alpha). Cơ sở điều chỉnh split/cổ tức của WQ chưa biết; nền tảng quy về nền của ngày đang tính (spec 2026-10-13-price-basis-as-of-date). Cùng tên nên nhiều khả năng giống close (user thấy close gần sát WQ)."
+    evidence: "Data Explorer: danh sách dataset Price Volume Data for Equity (24 field), user gửi 2026-10-26"
+  - name: vwap
+    wq_id: vwap
+    wq_title: "Daily volume weighted average price"
+    wq_dataset: "Price Volume Data for Equity"
+    status: identical
+    note: "Theo nhãn (Matrix, 91361 alpha). Cơ sở điều chỉnh split/cổ tức của WQ chưa biết; nền tảng quy về nền của ngày đang tính (spec 2026-10-13-price-basis-as-of-date). Cùng tên nên nhiều khả năng giống close (user thấy close gần sát WQ)."
+    evidence: "Data Explorer: danh sách dataset Price Volume Data for Equity (24 field), user gửi 2026-10-26"
+  - name: volume
+    wq_id: volume
+    wq_title: "Daily volume"
+    wq_dataset: "Price Volume Data for Equity"
+    status: identical
+    note: "Theo nhãn (Matrix, 460546 alpha). Nền tảng quy khối lượng về nền split của ngày đang tính. Chưa đối chiếu số."
+    evidence: "Data Explorer: danh sách dataset Price Volume Data for Equity (24 field), user gửi 2026-10-26"
+  - name: split
+    wq_id: split
+    wq_title: "Stock split ratio"
+    wq_dataset: "Price Volume Data for Equity"
+    status: identical
+    note: "Theo nhãn (Matrix, 21819 alpha). Chưa đối chiếu quy ước tỷ lệ (2-for-1 là 2 hay 0.5)."
+    evidence: "Data Explorer: danh sách dataset Price Volume Data for Equity (24 field), user gửi 2026-10-26"
+  - name: dividend
+    wq_id: dividend
+    wq_title: "Dividend"
+    wq_dataset: "Price Volume Data for Equity"
+    status: identical
+    note: "Theo nhãn (Matrix, 15269 alpha). Chưa đối chiếu số và ngày ghi nhận (ex-date hay pay-date)."
+    evidence: "Data Explorer: danh sách dataset Price Volume Data for Equity (24 field), user gửi 2026-10-26"
+  - name: country
+    wq_id: country
+    wq_title: "Country grouping"
+    wq_dataset: "Price Volume Data for Equity"
+    status: unverified
+    note: "Type Group, 26075 alpha. Cùng tên nhưng phân loại phụ thuộc vendor (sector/industry/subindustry của WQ có thể không trùng cách chia của nền tảng, nên nhóm khác nhau cho cùng mã). Cần so nhãn nhóm của vài mã."
+    evidence: "Data Explorer: danh sách dataset Price Volume Data for Equity (24 field), user gửi 2026-10-26"
+  - name: exchange
+    wq_id: exchange
+    wq_title: "Exchange grouping"
+    wq_dataset: "Price Volume Data for Equity"
+    status: unverified
+    note: "Type Group, 53779 alpha. Cùng tên nhưng phân loại phụ thuộc vendor (sector/industry/subindustry của WQ có thể không trùng cách chia của nền tảng, nên nhóm khác nhau cho cùng mã). Cần so nhãn nhóm của vài mã."
+    evidence: "Data Explorer: danh sách dataset Price Volume Data for Equity (24 field), user gửi 2026-10-26"
+  - name: industry
+    wq_id: industry
+    wq_title: "Industry grouping"
+    wq_dataset: "Price Volume Data for Equity"
+    status: unverified
+    note: "Type Group, 402425 alpha. Cùng tên nhưng phân loại phụ thuộc vendor (sector/industry/subindustry của WQ có thể không trùng cách chia của nền tảng, nên nhóm khác nhau cho cùng mã). Cần so nhãn nhóm của vài mã."
+    evidence: "Data Explorer: danh sách dataset Price Volume Data for Equity (24 field), user gửi 2026-10-26"
+  - name: market
+    wq_id: market
+    wq_title: "Market grouping"
+    wq_dataset: "Price Volume Data for Equity"
+    status: unverified
+    note: "Type Group, 241480 alpha. Cùng tên nhưng phân loại phụ thuộc vendor (sector/industry/subindustry của WQ có thể không trùng cách chia của nền tảng, nên nhóm khác nhau cho cùng mã). Cần so nhãn nhóm của vài mã."
+    evidence: "Data Explorer: danh sách dataset Price Volume Data for Equity (24 field), user gửi 2026-10-26"
+  - name: sector
+    wq_id: sector
+    wq_title: "Sector grouping"
+    wq_dataset: "Price Volume Data for Equity"
+    status: unverified
+    note: "Type Group, 504680 alpha. Cùng tên nhưng phân loại phụ thuộc vendor (sector/industry/subindustry của WQ có thể không trùng cách chia của nền tảng, nên nhóm khác nhau cho cùng mã). Cần so nhãn nhóm của vài mã."
+    evidence: "Data Explorer: danh sách dataset Price Volume Data for Equity (24 field), user gửi 2026-10-26"
+  - name: raw_open
+    wq_id: null
+    wq_title: null
+    wq_dataset: null
+    status: none
+    note: "Không có trong dataset Price Volume của WQ (24 field, đã xem đủ). Field của nền tảng; trên WQ phải tự viết bằng toán tử. Chưa kiểm các dataset khác."
+    evidence: "Data Explorer: danh sách dataset Price Volume Data for Equity (24 field), user gửi 2026-10-26"
+  - name: raw_high
+    wq_id: null
+    wq_title: null
+    wq_dataset: null
+    status: none
+    note: "Không có trong dataset Price Volume của WQ (24 field, đã xem đủ). Field của nền tảng; trên WQ phải tự viết bằng toán tử. Chưa kiểm các dataset khác."
+    evidence: "Data Explorer: danh sách dataset Price Volume Data for Equity (24 field), user gửi 2026-10-26"
+  - name: raw_low
+    wq_id: null
+    wq_title: null
+    wq_dataset: null
+    status: none
+    note: "Không có trong dataset Price Volume của WQ (24 field, đã xem đủ). Field của nền tảng; trên WQ phải tự viết bằng toán tử. Chưa kiểm các dataset khác."
+    evidence: "Data Explorer: danh sách dataset Price Volume Data for Equity (24 field), user gửi 2026-10-26"
+  - name: raw_close
+    wq_id: null
+    wq_title: null
+    wq_dataset: null
+    status: none
+    note: "Không có trong dataset Price Volume của WQ (24 field, đã xem đủ). Field của nền tảng; trên WQ phải tự viết bằng toán tử. Chưa kiểm các dataset khác."
+    evidence: "Data Explorer: danh sách dataset Price Volume Data for Equity (24 field), user gửi 2026-10-26"
+  - name: raw_volume
+    wq_id: null
+    wq_title: null
+    wq_dataset: null
+    status: none
+    note: "Không có trong dataset Price Volume của WQ (24 field, đã xem đủ). Field của nền tảng; trên WQ phải tự viết bằng toán tử. Chưa kiểm các dataset khác."
+    evidence: "Data Explorer: danh sách dataset Price Volume Data for Equity (24 field), user gửi 2026-10-26"
+  - name: raw_vwap
+    wq_id: null
+    wq_title: null
+    wq_dataset: null
+    status: none
+    note: "Không có trong dataset Price Volume của WQ (24 field, đã xem đủ). Field của nền tảng; trên WQ phải tự viết bằng toán tử. Chưa kiểm các dataset khác."
+    evidence: "Data Explorer: danh sách dataset Price Volume Data for Equity (24 field), user gửi 2026-10-26"
+  - name: num_trades
+    wq_id: null
+    wq_title: null
+    wq_dataset: null
+    status: none
+    note: "Không có trong dataset Price Volume của WQ (24 field, đã xem đủ). Field của nền tảng; trên WQ phải tự viết bằng toán tử. Chưa kiểm các dataset khác."
+    evidence: "Data Explorer: danh sách dataset Price Volume Data for Equity (24 field), user gửi 2026-10-26"
+  - name: typical_price
+    wq_id: null
+    wq_title: null
+    wq_dataset: null
+    status: none
+    note: "Không có trong dataset Price Volume của WQ (24 field, đã xem đủ). Field của nền tảng; trên WQ phải tự viết bằng toán tử. Chưa kiểm các dataset khác."
+    evidence: "Data Explorer: danh sách dataset Price Volume Data for Equity (24 field), user gửi 2026-10-26"
+  - name: dollar_volume
+    wq_id: null
+    wq_title: null
+    wq_dataset: null
+    status: none
+    note: "Không có trong dataset Price Volume của WQ (24 field, đã xem đủ). Field của nền tảng; trên WQ phải tự viết bằng toán tử. Chưa kiểm các dataset khác."
+    evidence: "Data Explorer: danh sách dataset Price Volume Data for Equity (24 field), user gửi 2026-10-26"
+  - name: log_return
+    wq_id: null
+    wq_title: null
+    wq_dataset: null
+    status: none
+    note: "Không có trong dataset Price Volume của WQ (24 field, đã xem đủ). Field của nền tảng; trên WQ phải tự viết bằng toán tử. Chưa kiểm các dataset khác."
+    evidence: "Data Explorer: danh sách dataset Price Volume Data for Equity (24 field), user gửi 2026-10-26"
+  - name: amplitude
+    wq_id: null
+    wq_title: null
+    wq_dataset: null
+    status: none
+    note: "Không có trong dataset Price Volume của WQ (24 field, đã xem đủ). Field của nền tảng; trên WQ phải tự viết bằng toán tử. Chưa kiểm các dataset khác."
+    evidence: "Data Explorer: danh sách dataset Price Volume Data for Equity (24 field), user gửi 2026-10-26"
+  - name: gap_pct
+    wq_id: null
+    wq_title: null
+    wq_dataset: null
+    status: none
+    note: "Không có trong dataset Price Volume của WQ (24 field, đã xem đủ). Field của nền tảng; trên WQ phải tự viết bằng toán tử. Chưa kiểm các dataset khác."
+    evidence: "Data Explorer: danh sách dataset Price Volume Data for Equity (24 field), user gửi 2026-10-26"
+  - name: prev_close
+    wq_id: null
+    wq_title: null
+    wq_dataset: null
+    status: none
+    note: "Không có trong dataset Price Volume của WQ (24 field, đã xem đủ). Field của nền tảng; trên WQ phải tự viết bằng toán tử. Chưa kiểm các dataset khác."
+    evidence: "Data Explorer: danh sách dataset Price Volume Data for Equity (24 field), user gửi 2026-10-26"
+  - name: market_cap
+    wq_id: null
+    wq_title: null
+    wq_dataset: null
+    status: none
+    note: "Không có trong dataset Price Volume của WQ (24 field, đã xem đủ). Field của nền tảng; trên WQ phải tự viết bằng toán tử. Chưa kiểm các dataset khác."
+    evidence: "Data Explorer: danh sách dataset Price Volume Data for Equity (24 field), user gửi 2026-10-26"
+  - name: credit_spread_hy
+    wq_id: null
+    wq_title: null
+    wq_dataset: null
+    status: none
+    note: "Chuỗi macro (FRED). Bảng 14 dataset của WQ (USA/TOP3000) không có dataset macro. Chưa tìm trực tiếp bằng search; nếu sau này thấy thì sửa lại."
+    evidence: "Data Explorer: bảng 14 dataset của WQ (không có dataset macro), user gửi 2026-10-26"
+  - name: credit_spread_ig
+    wq_id: null
+    wq_title: null
+    wq_dataset: null
+    status: none
+    note: "Chuỗi macro (FRED). Bảng 14 dataset của WQ (USA/TOP3000) không có dataset macro. Chưa tìm trực tiếp bằng search; nếu sau này thấy thì sửa lại."
+    evidence: "Data Explorer: bảng 14 dataset của WQ (không có dataset macro), user gửi 2026-10-26"
+  - name: dollar_index_dxy
+    wq_id: null
+    wq_title: null
+    wq_dataset: null
+    status: none
+    note: "Chuỗi macro (FRED). Bảng 14 dataset của WQ (USA/TOP3000) không có dataset macro. Chưa tìm trực tiếp bằng search; nếu sau này thấy thì sửa lại."
+    evidence: "Data Explorer: bảng 14 dataset của WQ (không có dataset macro), user gửi 2026-10-26"
+  - name: fed_funds_rate
+    wq_id: null
+    wq_title: null
+    wq_dataset: null
+    status: none
+    note: "Chuỗi macro (FRED). Bảng 14 dataset của WQ (USA/TOP3000) không có dataset macro. Chưa tìm trực tiếp bằng search; nếu sau này thấy thì sửa lại."
+    evidence: "Data Explorer: bảng 14 dataset của WQ (không có dataset macro), user gửi 2026-10-26"
+  - name: sofr
+    wq_id: null
+    wq_title: null
+    wq_dataset: null
+    status: none
+    note: "Chuỗi macro (FRED). Bảng 14 dataset của WQ (USA/TOP3000) không có dataset macro. Chưa tìm trực tiếp bằng search; nếu sau này thấy thì sửa lại."
+    evidence: "Data Explorer: bảng 14 dataset của WQ (không có dataset macro), user gửi 2026-10-26"
+  - name: sp500_index
+    wq_id: null
+    wq_title: null
+    wq_dataset: null
+    status: none
+    note: "Chuỗi macro (FRED). Bảng 14 dataset của WQ (USA/TOP3000) không có dataset macro. Chưa tìm trực tiếp bằng search; nếu sau này thấy thì sửa lại."
+    evidence: "Data Explorer: bảng 14 dataset của WQ (không có dataset macro), user gửi 2026-10-26"
+  - name: us_cpi_all
+    wq_id: null
+    wq_title: null
+    wq_dataset: null
+    status: none
+    note: "Chuỗi macro (FRED). Bảng 14 dataset của WQ (USA/TOP3000) không có dataset macro. Chưa tìm trực tiếp bằng search; nếu sau này thấy thì sửa lại."
+    evidence: "Data Explorer: bảng 14 dataset của WQ (không có dataset macro), user gửi 2026-10-26"
+  - name: us_cpi_core
+    wq_id: null
+    wq_title: null
+    wq_dataset: null
+    status: none
+    note: "Chuỗi macro (FRED). Bảng 14 dataset của WQ (USA/TOP3000) không có dataset macro. Chưa tìm trực tiếp bằng search; nếu sau này thấy thì sửa lại."
+    evidence: "Data Explorer: bảng 14 dataset của WQ (không có dataset macro), user gửi 2026-10-26"
+  - name: us_gdp_nominal
+    wq_id: null
+    wq_title: null
+    wq_dataset: null
+    status: none
+    note: "Chuỗi macro (FRED). Bảng 14 dataset của WQ (USA/TOP3000) không có dataset macro. Chưa tìm trực tiếp bằng search; nếu sau này thấy thì sửa lại."
+    evidence: "Data Explorer: bảng 14 dataset của WQ (không có dataset macro), user gửi 2026-10-26"
+  - name: us_gdp_real_growth
+    wq_id: null
+    wq_title: null
+    wq_dataset: null
+    status: none
+    note: "Chuỗi macro (FRED). Bảng 14 dataset của WQ (USA/TOP3000) không có dataset macro. Chưa tìm trực tiếp bằng search; nếu sau này thấy thì sửa lại."
+    evidence: "Data Explorer: bảng 14 dataset của WQ (không có dataset macro), user gửi 2026-10-26"
+  - name: us_initial_claims
+    wq_id: null
+    wq_title: null
+    wq_dataset: null
+    status: none
+    note: "Chuỗi macro (FRED). Bảng 14 dataset của WQ (USA/TOP3000) không có dataset macro. Chưa tìm trực tiếp bằng search; nếu sau này thấy thì sửa lại."
+    evidence: "Data Explorer: bảng 14 dataset của WQ (không có dataset macro), user gửi 2026-10-26"
+  - name: us_nonfarm_payroll
+    wq_id: null
+    wq_title: null
+    wq_dataset: null
+    status: none
+    note: "Chuỗi macro (FRED). Bảng 14 dataset của WQ (USA/TOP3000) không có dataset macro. Chưa tìm trực tiếp bằng search; nếu sau này thấy thì sửa lại."
+    evidence: "Data Explorer: bảng 14 dataset của WQ (không có dataset macro), user gửi 2026-10-26"
+  - name: us_pce
+    wq_id: null
+    wq_title: null
+    wq_dataset: null
+    status: none
+    note: "Chuỗi macro (FRED). Bảng 14 dataset của WQ (USA/TOP3000) không có dataset macro. Chưa tìm trực tiếp bằng search; nếu sau này thấy thì sửa lại."
+    evidence: "Data Explorer: bảng 14 dataset của WQ (không có dataset macro), user gửi 2026-10-26"
+  - name: us_pce_core
+    wq_id: null
+    wq_title: null
+    wq_dataset: null
+    status: none
+    note: "Chuỗi macro (FRED). Bảng 14 dataset của WQ (USA/TOP3000) không có dataset macro. Chưa tìm trực tiếp bằng search; nếu sau này thấy thì sửa lại."
+    evidence: "Data Explorer: bảng 14 dataset của WQ (không có dataset macro), user gửi 2026-10-26"
+  - name: us_ppi
+    wq_id: null
+    wq_title: null
+    wq_dataset: null
+    status: none
+    note: "Chuỗi macro (FRED). Bảng 14 dataset của WQ (USA/TOP3000) không có dataset macro. Chưa tìm trực tiếp bằng search; nếu sau này thấy thì sửa lại."
+    evidence: "Data Explorer: bảng 14 dataset của WQ (không có dataset macro), user gửi 2026-10-26"
+  - name: us_retail_sales
+    wq_id: null
+    wq_title: null
+    wq_dataset: null
+    status: none
+    note: "Chuỗi macro (FRED). Bảng 14 dataset của WQ (USA/TOP3000) không có dataset macro. Chưa tìm trực tiếp bằng search; nếu sau này thấy thì sửa lại."
+    evidence: "Data Explorer: bảng 14 dataset của WQ (không có dataset macro), user gửi 2026-10-26"
+  - name: us_unemployment
+    wq_id: null
+    wq_title: null
+    wq_dataset: null
+    status: none
+    note: "Chuỗi macro (FRED). Bảng 14 dataset của WQ (USA/TOP3000) không có dataset macro. Chưa tìm trực tiếp bằng search; nếu sau này thấy thì sửa lại."
+    evidence: "Data Explorer: bảng 14 dataset của WQ (không có dataset macro), user gửi 2026-10-26"
+  - name: vix
+    wq_id: null
+    wq_title: null
+    wq_dataset: null
+    status: none
+    note: "Chuỗi macro (FRED). Bảng 14 dataset của WQ (USA/TOP3000) không có dataset macro. Chưa tìm trực tiếp bằng search; nếu sau này thấy thì sửa lại."
+    evidence: "Data Explorer: bảng 14 dataset của WQ (không có dataset macro), user gửi 2026-10-26"
+  - name: yield_10y
+    wq_id: null
+    wq_title: null
+    wq_dataset: null
+    status: none
+    note: "Chuỗi macro (FRED). Bảng 14 dataset của WQ (USA/TOP3000) không có dataset macro. Chưa tìm trực tiếp bằng search; nếu sau này thấy thì sửa lại."
+    evidence: "Data Explorer: bảng 14 dataset của WQ (không có dataset macro), user gửi 2026-10-26"
+  - name: yield_1m
+    wq_id: null
+    wq_title: null
+    wq_dataset: null
+    status: none
+    note: "Chuỗi macro (FRED). Bảng 14 dataset của WQ (USA/TOP3000) không có dataset macro. Chưa tìm trực tiếp bằng search; nếu sau này thấy thì sửa lại."
+    evidence: "Data Explorer: bảng 14 dataset của WQ (không có dataset macro), user gửi 2026-10-26"
+  - name: yield_2y
+    wq_id: null
+    wq_title: null
+    wq_dataset: null
+    status: none
+    note: "Chuỗi macro (FRED). Bảng 14 dataset của WQ (USA/TOP3000) không có dataset macro. Chưa tìm trực tiếp bằng search; nếu sau này thấy thì sửa lại."
+    evidence: "Data Explorer: bảng 14 dataset của WQ (không có dataset macro), user gửi 2026-10-26"
+  - name: yield_30y
+    wq_id: null
+    wq_title: null
+    wq_dataset: null
+    status: none
+    note: "Chuỗi macro (FRED). Bảng 14 dataset của WQ (USA/TOP3000) không có dataset macro. Chưa tìm trực tiếp bằng search; nếu sau này thấy thì sửa lại."
+    evidence: "Data Explorer: bảng 14 dataset của WQ (không có dataset macro), user gửi 2026-10-26"
+  - name: yield_3m
+    wq_id: null
+    wq_title: null
+    wq_dataset: null
+    status: none
+    note: "Chuỗi macro (FRED). Bảng 14 dataset của WQ (USA/TOP3000) không có dataset macro. Chưa tìm trực tiếp bằng search; nếu sau này thấy thì sửa lại."
+    evidence: "Data Explorer: bảng 14 dataset của WQ (không có dataset macro), user gửi 2026-10-26"
+  - name: yield_5y
+    wq_id: null
+    wq_title: null
+    wq_dataset: null
+    status: none
+    note: "Chuỗi macro (FRED). Bảng 14 dataset của WQ (USA/TOP3000) không có dataset macro. Chưa tìm trực tiếp bằng search; nếu sau này thấy thì sửa lại."
+    evidence: "Data Explorer: bảng 14 dataset của WQ (không có dataset macro), user gửi 2026-10-26"
+  - name: working_capital
+    wq_id: working_capital
+    wq_title: "Working Capital (Balance Sheet)"
+    wq_dataset: "Company Fundamental Data for Equity"
+    status: identical
+    note: "Theo nhãn (Matrix, 6520 alpha). Cùng tên. Nền tảng định nghĩa chưa kiểm (current_assets - current_liabilities?). Chưa đối chiếu số."
+    evidence: "Data Explorer: danh sách Company Fundamental sắp Alphas (trang 1), user gửi 2026-10-26"
+  - name: accruals_ratio
+    wq_id: null
+    wq_title: null
+    wq_dataset: null
+    status: none
+    note: "Tỷ số nền tảng tự tính. Không có field WQ tương ứng trong 200 field phổ biến nhất của toàn bộ 4367 field (10 trang, đến ~1.400 alpha) và 150 field đầu của Company Fundamental; tìm 'ratio' chỉ ra current_ratio. Kết luận có ngưỡng: có thể còn field WQ ít dùng (<1.400 alpha) chưa quét; trên WQ viết bằng toán tử từ field gốc."
+    evidence: "Data Explorer: danh sách mọi dataset sắp Alphas (trang 1-4) + Company Fundamental (trang 1-3) + search 'ratio', user gửi 2026-10-26"
+  - name: altman_z_score
+    wq_id: null
+    wq_title: null
+    wq_dataset: null
+    status: none
+    note: "Tỷ số nền tảng tự tính. Không có field WQ tương ứng trong 200 field phổ biến nhất của toàn bộ 4367 field (10 trang, đến ~1.400 alpha) và 150 field đầu của Company Fundamental; tìm 'ratio' chỉ ra current_ratio. Kết luận có ngưỡng: có thể còn field WQ ít dùng (<1.400 alpha) chưa quét; trên WQ viết bằng toán tử từ field gốc."
+    evidence: "Data Explorer: danh sách mọi dataset sắp Alphas (trang 1-4) + Company Fundamental (trang 1-3) + search 'ratio', user gửi 2026-10-26"
+  - name: asset_turnover
+    wq_id: null
+    wq_title: null
+    wq_dataset: null
+    status: none
+    note: "Tỷ số nền tảng tự tính. Không có field WQ tương ứng trong 200 field phổ biến nhất của toàn bộ 4367 field (10 trang, đến ~1.400 alpha) và 150 field đầu của Company Fundamental; tìm 'ratio' chỉ ra current_ratio. Kết luận có ngưỡng: có thể còn field WQ ít dùng (<1.400 alpha) chưa quét; trên WQ viết bằng toán tử từ field gốc."
+    evidence: "Data Explorer: danh sách mọi dataset sắp Alphas (trang 1-4) + Company Fundamental (trang 1-3) + search 'ratio', user gửi 2026-10-26"
+  - name: capex_to_depreciation
+    wq_id: null
+    wq_title: null
+    wq_dataset: null
+    status: none
+    note: "Tỷ số nền tảng tự tính. Không có field WQ tương ứng trong 200 field phổ biến nhất của toàn bộ 4367 field (10 trang, đến ~1.400 alpha) và 150 field đầu của Company Fundamental; tìm 'ratio' chỉ ra current_ratio. Kết luận có ngưỡng: có thể còn field WQ ít dùng (<1.400 alpha) chưa quét; trên WQ viết bằng toán tử từ field gốc."
+    evidence: "Data Explorer: danh sách mọi dataset sắp Alphas (trang 1-4) + Company Fundamental (trang 1-3) + search 'ratio', user gửi 2026-10-26"
+  - name: capex_to_revenue
+    wq_id: null
+    wq_title: null
+    wq_dataset: null
+    status: none
+    note: "Tỷ số nền tảng tự tính. Không có field WQ tương ứng trong 200 field phổ biến nhất của toàn bộ 4367 field (10 trang, đến ~1.400 alpha) và 150 field đầu của Company Fundamental; tìm 'ratio' chỉ ra current_ratio. Kết luận có ngưỡng: có thể còn field WQ ít dùng (<1.400 alpha) chưa quét; trên WQ viết bằng toán tử từ field gốc."
+    evidence: "Data Explorer: danh sách mọi dataset sắp Alphas (trang 1-4) + Company Fundamental (trang 1-3) + search 'ratio', user gửi 2026-10-26"
+  - name: cash_conversion_cycle
+    wq_id: null
+    wq_title: null
+    wq_dataset: null
+    status: none
+    note: "Tỷ số nền tảng tự tính. Không có field WQ tương ứng trong 200 field phổ biến nhất của toàn bộ 4367 field (10 trang, đến ~1.400 alpha) và 150 field đầu của Company Fundamental; tìm 'ratio' chỉ ra current_ratio. Kết luận có ngưỡng: có thể còn field WQ ít dùng (<1.400 alpha) chưa quét; trên WQ viết bằng toán tử từ field gốc."
+    evidence: "Data Explorer: danh sách mọi dataset sắp Alphas (trang 1-4) + Company Fundamental (trang 1-3) + search 'ratio', user gửi 2026-10-26"
+  - name: cash_ratio
+    wq_id: null
+    wq_title: null
+    wq_dataset: null
+    status: none
+    note: "Tỷ số nền tảng tự tính. Không có field WQ tương ứng trong 200 field phổ biến nhất của toàn bộ 4367 field (10 trang, đến ~1.400 alpha) và 150 field đầu của Company Fundamental; tìm 'ratio' chỉ ra current_ratio. Kết luận có ngưỡng: có thể còn field WQ ít dùng (<1.400 alpha) chưa quét; trên WQ viết bằng toán tử từ field gốc."
+    evidence: "Data Explorer: danh sách mọi dataset sắp Alphas (trang 1-4) + Company Fundamental (trang 1-3) + search 'ratio', user gửi 2026-10-26"
+  - name: cfo_to_net_income
+    wq_id: null
+    wq_title: null
+    wq_dataset: null
+    status: none
+    note: "Tỷ số nền tảng tự tính. Không có field WQ tương ứng trong 200 field phổ biến nhất của toàn bộ 4367 field (10 trang, đến ~1.400 alpha) và 150 field đầu của Company Fundamental; tìm 'ratio' chỉ ra current_ratio. Kết luận có ngưỡng: có thể còn field WQ ít dùng (<1.400 alpha) chưa quét; trên WQ viết bằng toán tử từ field gốc."
+    evidence: "Data Explorer: danh sách mọi dataset sắp Alphas (trang 1-4) + Company Fundamental (trang 1-3) + search 'ratio', user gửi 2026-10-26"
+  - name: days_inventory_outstanding
+    wq_id: null
+    wq_title: null
+    wq_dataset: null
+    status: none
+    note: "Tỷ số nền tảng tự tính. Không có field WQ tương ứng trong 200 field phổ biến nhất của toàn bộ 4367 field (10 trang, đến ~1.400 alpha) và 150 field đầu của Company Fundamental; tìm 'ratio' chỉ ra current_ratio. Kết luận có ngưỡng: có thể còn field WQ ít dùng (<1.400 alpha) chưa quét; trên WQ viết bằng toán tử từ field gốc."
+    evidence: "Data Explorer: danh sách mọi dataset sắp Alphas (trang 1-4) + Company Fundamental (trang 1-3) + search 'ratio', user gửi 2026-10-26"
+  - name: days_payable_outstanding
+    wq_id: null
+    wq_title: null
+    wq_dataset: null
+    status: none
+    note: "Tỷ số nền tảng tự tính. Không có field WQ tương ứng trong 200 field phổ biến nhất của toàn bộ 4367 field (10 trang, đến ~1.400 alpha) và 150 field đầu của Company Fundamental; tìm 'ratio' chỉ ra current_ratio. Kết luận có ngưỡng: có thể còn field WQ ít dùng (<1.400 alpha) chưa quét; trên WQ viết bằng toán tử từ field gốc."
+    evidence: "Data Explorer: danh sách mọi dataset sắp Alphas (trang 1-4) + Company Fundamental (trang 1-3) + search 'ratio', user gửi 2026-10-26"
+  - name: days_sales_outstanding
+    wq_id: null
+    wq_title: null
+    wq_dataset: null
+    status: none
+    note: "Tỷ số nền tảng tự tính. Không có field WQ tương ứng trong 200 field phổ biến nhất của toàn bộ 4367 field (10 trang, đến ~1.400 alpha) và 150 field đầu của Company Fundamental; tìm 'ratio' chỉ ra current_ratio. Kết luận có ngưỡng: có thể còn field WQ ít dùng (<1.400 alpha) chưa quét; trên WQ viết bằng toán tử từ field gốc."
+    evidence: "Data Explorer: danh sách mọi dataset sắp Alphas (trang 1-4) + Company Fundamental (trang 1-3) + search 'ratio', user gửi 2026-10-26"
+  - name: debt_to_assets
+    wq_id: null
+    wq_title: null
+    wq_dataset: null
+    status: none
+    note: "Tỷ số nền tảng tự tính. Không có field WQ tương ứng trong 200 field phổ biến nhất của toàn bộ 4367 field (10 trang, đến ~1.400 alpha) và 150 field đầu của Company Fundamental; tìm 'ratio' chỉ ra current_ratio. Kết luận có ngưỡng: có thể còn field WQ ít dùng (<1.400 alpha) chưa quét; trên WQ viết bằng toán tử từ field gốc."
+    evidence: "Data Explorer: danh sách mọi dataset sắp Alphas (trang 1-4) + Company Fundamental (trang 1-3) + search 'ratio', user gửi 2026-10-26"
+  - name: debt_to_equity
+    wq_id: null
+    wq_title: null
+    wq_dataset: null
+    status: none
+    note: "Tỷ số nền tảng tự tính. Không có field WQ tương ứng trong 200 field phổ biến nhất của toàn bộ 4367 field (10 trang, đến ~1.400 alpha) và 150 field đầu của Company Fundamental; tìm 'ratio' chỉ ra current_ratio. Kết luận có ngưỡng: có thể còn field WQ ít dùng (<1.400 alpha) chưa quét; trên WQ viết bằng toán tử từ field gốc."
+    evidence: "Data Explorer: danh sách mọi dataset sắp Alphas (trang 1-4) + Company Fundamental (trang 1-3) + search 'ratio', user gửi 2026-10-26"
+  - name: ebitda_growth_yoy
+    wq_id: null
+    wq_title: null
+    wq_dataset: null
+    status: none
+    note: "Tỷ số nền tảng tự tính. Không có field WQ tương ứng trong 200 field phổ biến nhất của toàn bộ 4367 field (10 trang, đến ~1.400 alpha) và 150 field đầu của Company Fundamental; tìm 'ratio' chỉ ra current_ratio. Kết luận có ngưỡng: có thể còn field WQ ít dùng (<1.400 alpha) chưa quét; trên WQ viết bằng toán tử từ field gốc."
+    evidence: "Data Explorer: danh sách mọi dataset sắp Alphas (trang 1-4) + Company Fundamental (trang 1-3) + search 'ratio', user gửi 2026-10-26"
+  - name: ebitda_margin
+    wq_id: null
+    wq_title: null
+    wq_dataset: null
+    status: none
+    note: "Tỷ số nền tảng tự tính. Không có field WQ tương ứng trong 200 field phổ biến nhất của toàn bộ 4367 field (10 trang, đến ~1.400 alpha) và 150 field đầu của Company Fundamental; tìm 'ratio' chỉ ra current_ratio. Kết luận có ngưỡng: có thể còn field WQ ít dùng (<1.400 alpha) chưa quét; trên WQ viết bằng toán tử từ field gốc."
+    evidence: "Data Explorer: danh sách mọi dataset sắp Alphas (trang 1-4) + Company Fundamental (trang 1-3) + search 'ratio', user gửi 2026-10-26"
+  - name: eps_growth_yoy
+    wq_id: null
+    wq_title: null
+    wq_dataset: null
+    status: none
+    note: "Tỷ số nền tảng tự tính. Không có field WQ tương ứng trong 200 field phổ biến nhất của toàn bộ 4367 field (10 trang, đến ~1.400 alpha) và 150 field đầu của Company Fundamental; tìm 'ratio' chỉ ra current_ratio. Kết luận có ngưỡng: có thể còn field WQ ít dùng (<1.400 alpha) chưa quét; trên WQ viết bằng toán tử từ field gốc."
+    evidence: "Data Explorer: danh sách mọi dataset sắp Alphas (trang 1-4) + Company Fundamental (trang 1-3) + search 'ratio', user gửi 2026-10-26"
+  - name: equity_multiplier
+    wq_id: null
+    wq_title: null
+    wq_dataset: null
+    status: none
+    note: "Tỷ số nền tảng tự tính. Không có field WQ tương ứng trong 200 field phổ biến nhất của toàn bộ 4367 field (10 trang, đến ~1.400 alpha) và 150 field đầu của Company Fundamental; tìm 'ratio' chỉ ra current_ratio. Kết luận có ngưỡng: có thể còn field WQ ít dùng (<1.400 alpha) chưa quét; trên WQ viết bằng toán tử từ field gốc."
+    evidence: "Data Explorer: danh sách mọi dataset sắp Alphas (trang 1-4) + Company Fundamental (trang 1-3) + search 'ratio', user gửi 2026-10-26"
+  - name: ev_ebit
+    wq_id: null
+    wq_title: null
+    wq_dataset: null
+    status: none
+    note: "Tỷ số nền tảng tự tính. Không có field WQ tương ứng trong 200 field phổ biến nhất của toàn bộ 4367 field (10 trang, đến ~1.400 alpha) và 150 field đầu của Company Fundamental; tìm 'ratio' chỉ ra current_ratio. Kết luận có ngưỡng: có thể còn field WQ ít dùng (<1.400 alpha) chưa quét; trên WQ viết bằng toán tử từ field gốc."
+    evidence: "Data Explorer: danh sách mọi dataset sắp Alphas (trang 1-4) + Company Fundamental (trang 1-3) + search 'ratio', user gửi 2026-10-26"
+  - name: ev_ebitda
+    wq_id: null
+    wq_title: null
+    wq_dataset: null
+    status: none
+    note: "Tỷ số nền tảng tự tính. Không có field WQ tương ứng trong 200 field phổ biến nhất của toàn bộ 4367 field (10 trang, đến ~1.400 alpha) và 150 field đầu của Company Fundamental; tìm 'ratio' chỉ ra current_ratio. Kết luận có ngưỡng: có thể còn field WQ ít dùng (<1.400 alpha) chưa quét; trên WQ viết bằng toán tử từ field gốc."
+    evidence: "Data Explorer: danh sách mọi dataset sắp Alphas (trang 1-4) + Company Fundamental (trang 1-3) + search 'ratio', user gửi 2026-10-26"
+  - name: ev_fcf
+    wq_id: null
+    wq_title: null
+    wq_dataset: null
+    status: none
+    note: "Tỷ số nền tảng tự tính. Không có field WQ tương ứng trong 200 field phổ biến nhất của toàn bộ 4367 field (10 trang, đến ~1.400 alpha) và 150 field đầu của Company Fundamental; tìm 'ratio' chỉ ra current_ratio. Kết luận có ngưỡng: có thể còn field WQ ít dùng (<1.400 alpha) chưa quét; trên WQ viết bằng toán tử từ field gốc."
+    evidence: "Data Explorer: danh sách mọi dataset sắp Alphas (trang 1-4) + Company Fundamental (trang 1-3) + search 'ratio', user gửi 2026-10-26"
+  - name: ev_sales
+    wq_id: null
+    wq_title: null
+    wq_dataset: null
+    status: none
+    note: "Tỷ số nền tảng tự tính. Không có field WQ tương ứng trong 200 field phổ biến nhất của toàn bộ 4367 field (10 trang, đến ~1.400 alpha) và 150 field đầu của Company Fundamental; tìm 'ratio' chỉ ra current_ratio. Kết luận có ngưỡng: có thể còn field WQ ít dùng (<1.400 alpha) chưa quét; trên WQ viết bằng toán tử từ field gốc."
+    evidence: "Data Explorer: danh sách mọi dataset sắp Alphas (trang 1-4) + Company Fundamental (trang 1-3) + search 'ratio', user gửi 2026-10-26"
+  - name: fcf_growth_yoy
+    wq_id: null
+    wq_title: null
+    wq_dataset: null
+    status: none
+    note: "Tỷ số nền tảng tự tính. Không có field WQ tương ứng trong 200 field phổ biến nhất của toàn bộ 4367 field (10 trang, đến ~1.400 alpha) và 150 field đầu của Company Fundamental; tìm 'ratio' chỉ ra current_ratio. Kết luận có ngưỡng: có thể còn field WQ ít dùng (<1.400 alpha) chưa quét; trên WQ viết bằng toán tử từ field gốc."
+    evidence: "Data Explorer: danh sách mọi dataset sắp Alphas (trang 1-4) + Company Fundamental (trang 1-3) + search 'ratio', user gửi 2026-10-26"
+  - name: fcf_margin
+    wq_id: null
+    wq_title: null
+    wq_dataset: null
+    status: none
+    note: "Tỷ số nền tảng tự tính. Không có field WQ tương ứng trong 200 field phổ biến nhất của toàn bộ 4367 field (10 trang, đến ~1.400 alpha) và 150 field đầu của Company Fundamental; tìm 'ratio' chỉ ra current_ratio. Kết luận có ngưỡng: có thể còn field WQ ít dùng (<1.400 alpha) chưa quét; trên WQ viết bằng toán tử từ field gốc."
+    evidence: "Data Explorer: danh sách mọi dataset sắp Alphas (trang 1-4) + Company Fundamental (trang 1-3) + search 'ratio', user gửi 2026-10-26"
+  - name: fcf_to_earnings
+    wq_id: null
+    wq_title: null
+    wq_dataset: null
+    status: none
+    note: "Tỷ số nền tảng tự tính. Không có field WQ tương ứng trong 200 field phổ biến nhất của toàn bộ 4367 field (10 trang, đến ~1.400 alpha) và 150 field đầu của Company Fundamental; tìm 'ratio' chỉ ra current_ratio. Kết luận có ngưỡng: có thể còn field WQ ít dùng (<1.400 alpha) chưa quét; trên WQ viết bằng toán tử từ field gốc."
+    evidence: "Data Explorer: danh sách mọi dataset sắp Alphas (trang 1-4) + Company Fundamental (trang 1-3) + search 'ratio', user gửi 2026-10-26"
+  - name: fixed_asset_turnover
+    wq_id: null
+    wq_title: null
+    wq_dataset: null
+    status: none
+    note: "Tỷ số nền tảng tự tính. Không có field WQ tương ứng trong 200 field phổ biến nhất của toàn bộ 4367 field (10 trang, đến ~1.400 alpha) và 150 field đầu của Company Fundamental; tìm 'ratio' chỉ ra current_ratio. Kết luận có ngưỡng: có thể còn field WQ ít dùng (<1.400 alpha) chưa quét; trên WQ viết bằng toán tử từ field gốc."
+    evidence: "Data Explorer: danh sách mọi dataset sắp Alphas (trang 1-4) + Company Fundamental (trang 1-3) + search 'ratio', user gửi 2026-10-26"
+  - name: gross_margin
+    wq_id: null
+    wq_title: null
+    wq_dataset: null
+    status: none
+    note: "Tỷ số nền tảng tự tính. Không có field WQ tương ứng trong 200 field phổ biến nhất của toàn bộ 4367 field (10 trang, đến ~1.400 alpha) và 150 field đầu của Company Fundamental; tìm 'ratio' chỉ ra current_ratio. Kết luận có ngưỡng: có thể còn field WQ ít dùng (<1.400 alpha) chưa quét; trên WQ viết bằng toán tử từ field gốc."
+    evidence: "Data Explorer: danh sách mọi dataset sắp Alphas (trang 1-4) + Company Fundamental (trang 1-3) + search 'ratio', user gửi 2026-10-26"
+  - name: gross_profit_growth_yoy
+    wq_id: null
+    wq_title: null
+    wq_dataset: null
+    status: none
+    note: "Tỷ số nền tảng tự tính. Không có field WQ tương ứng trong 200 field phổ biến nhất của toàn bộ 4367 field (10 trang, đến ~1.400 alpha) và 150 field đầu của Company Fundamental; tìm 'ratio' chỉ ra current_ratio. Kết luận có ngưỡng: có thể còn field WQ ít dùng (<1.400 alpha) chưa quét; trên WQ viết bằng toán tử từ field gốc."
+    evidence: "Data Explorer: danh sách mọi dataset sắp Alphas (trang 1-4) + Company Fundamental (trang 1-3) + search 'ratio', user gửi 2026-10-26"
+  - name: gross_profit_on_assets
+    wq_id: null
+    wq_title: null
+    wq_dataset: null
+    status: none
+    note: "Tỷ số nền tảng tự tính. Không có field WQ tương ứng trong 200 field phổ biến nhất của toàn bộ 4367 field (10 trang, đến ~1.400 alpha) và 150 field đầu của Company Fundamental; tìm 'ratio' chỉ ra current_ratio. Kết luận có ngưỡng: có thể còn field WQ ít dùng (<1.400 alpha) chưa quét; trên WQ viết bằng toán tử từ field gốc."
+    evidence: "Data Explorer: danh sách mọi dataset sắp Alphas (trang 1-4) + Company Fundamental (trang 1-3) + search 'ratio', user gửi 2026-10-26"
+  - name: interest_burden
+    wq_id: null
+    wq_title: null
+    wq_dataset: null
+    status: none
+    note: "Tỷ số nền tảng tự tính. Không có field WQ tương ứng trong 200 field phổ biến nhất của toàn bộ 4367 field (10 trang, đến ~1.400 alpha) và 150 field đầu của Company Fundamental; tìm 'ratio' chỉ ra current_ratio. Kết luận có ngưỡng: có thể còn field WQ ít dùng (<1.400 alpha) chưa quét; trên WQ viết bằng toán tử từ field gốc."
+    evidence: "Data Explorer: danh sách mọi dataset sắp Alphas (trang 1-4) + Company Fundamental (trang 1-3) + search 'ratio', user gửi 2026-10-26"
+  - name: interest_coverage
+    wq_id: null
+    wq_title: null
+    wq_dataset: null
+    status: none
+    note: "Tỷ số nền tảng tự tính. Không có field WQ tương ứng trong 200 field phổ biến nhất của toàn bộ 4367 field (10 trang, đến ~1.400 alpha) và 150 field đầu của Company Fundamental; tìm 'ratio' chỉ ra current_ratio. Kết luận có ngưỡng: có thể còn field WQ ít dùng (<1.400 alpha) chưa quét; trên WQ viết bằng toán tử từ field gốc."
+    evidence: "Data Explorer: danh sách mọi dataset sắp Alphas (trang 1-4) + Company Fundamental (trang 1-3) + search 'ratio', user gửi 2026-10-26"
+  - name: net_debt
+    wq_id: null
+    wq_title: null
+    wq_dataset: null
+    status: none
+    note: "Tỷ số nền tảng tự tính. Không có field WQ tương ứng trong 200 field phổ biến nhất của toàn bộ 4367 field (10 trang, đến ~1.400 alpha) và 150 field đầu của Company Fundamental; tìm 'ratio' chỉ ra current_ratio. Kết luận có ngưỡng: có thể còn field WQ ít dùng (<1.400 alpha) chưa quét; trên WQ viết bằng toán tử từ field gốc."
+    evidence: "Data Explorer: danh sách mọi dataset sắp Alphas (trang 1-4) + Company Fundamental (trang 1-3) + search 'ratio', user gửi 2026-10-26"
+  - name: net_debt_to_ebitda
+    wq_id: null
+    wq_title: null
+    wq_dataset: null
+    status: none
+    note: "Tỷ số nền tảng tự tính. Không có field WQ tương ứng trong 200 field phổ biến nhất của toàn bộ 4367 field (10 trang, đến ~1.400 alpha) và 150 field đầu của Company Fundamental; tìm 'ratio' chỉ ra current_ratio. Kết luận có ngưỡng: có thể còn field WQ ít dùng (<1.400 alpha) chưa quét; trên WQ viết bằng toán tử từ field gốc."
+    evidence: "Data Explorer: danh sách mọi dataset sắp Alphas (trang 1-4) + Company Fundamental (trang 1-3) + search 'ratio', user gửi 2026-10-26"
+  - name: net_debt_to_equity
+    wq_id: null
+    wq_title: null
+    wq_dataset: null
+    status: none
+    note: "Tỷ số nền tảng tự tính. Không có field WQ tương ứng trong 200 field phổ biến nhất của toàn bộ 4367 field (10 trang, đến ~1.400 alpha) và 150 field đầu của Company Fundamental; tìm 'ratio' chỉ ra current_ratio. Kết luận có ngưỡng: có thể còn field WQ ít dùng (<1.400 alpha) chưa quét; trên WQ viết bằng toán tử từ field gốc."
+    evidence: "Data Explorer: danh sách mọi dataset sắp Alphas (trang 1-4) + Company Fundamental (trang 1-3) + search 'ratio', user gửi 2026-10-26"
+  - name: net_income_growth_yoy
+    wq_id: null
+    wq_title: null
+    wq_dataset: null
+    status: none
+    note: "Tỷ số nền tảng tự tính. Không có field WQ tương ứng trong 200 field phổ biến nhất của toàn bộ 4367 field (10 trang, đến ~1.400 alpha) và 150 field đầu của Company Fundamental; tìm 'ratio' chỉ ra current_ratio. Kết luận có ngưỡng: có thể còn field WQ ít dùng (<1.400 alpha) chưa quét; trên WQ viết bằng toán tử từ field gốc."
+    evidence: "Data Explorer: danh sách mọi dataset sắp Alphas (trang 1-4) + Company Fundamental (trang 1-3) + search 'ratio', user gửi 2026-10-26"
+  - name: net_margin
+    wq_id: null
+    wq_title: null
+    wq_dataset: null
+    status: none
+    note: "Tỷ số nền tảng tự tính. Không có field WQ tương ứng trong 200 field phổ biến nhất của toàn bộ 4367 field (10 trang, đến ~1.400 alpha) và 150 field đầu của Company Fundamental; tìm 'ratio' chỉ ra current_ratio. Kết luận có ngưỡng: có thể còn field WQ ít dùng (<1.400 alpha) chưa quét; trên WQ viết bằng toán tử từ field gốc."
+    evidence: "Data Explorer: danh sách mọi dataset sắp Alphas (trang 1-4) + Company Fundamental (trang 1-3) + search 'ratio', user gửi 2026-10-26"
+  - name: net_margin_common
+    wq_id: null
+    wq_title: null
+    wq_dataset: null
+    status: none
+    note: "Tỷ số nền tảng tự tính. Không có field WQ tương ứng trong 200 field phổ biến nhất của toàn bộ 4367 field (10 trang, đến ~1.400 alpha) và 150 field đầu của Company Fundamental; tìm 'ratio' chỉ ra current_ratio. Kết luận có ngưỡng: có thể còn field WQ ít dùng (<1.400 alpha) chưa quét; trên WQ viết bằng toán tử từ field gốc."
+    evidence: "Data Explorer: danh sách mọi dataset sắp Alphas (trang 1-4) + Company Fundamental (trang 1-3) + search 'ratio', user gửi 2026-10-26"
+  - name: nopat
+    wq_id: null
+    wq_title: null
+    wq_dataset: null
+    status: none
+    note: "Tỷ số nền tảng tự tính. Không có field WQ tương ứng trong 200 field phổ biến nhất của toàn bộ 4367 field (10 trang, đến ~1.400 alpha) và 150 field đầu của Company Fundamental; tìm 'ratio' chỉ ra current_ratio. Kết luận có ngưỡng: có thể còn field WQ ít dùng (<1.400 alpha) chưa quét; trên WQ viết bằng toán tử từ field gốc."
+    evidence: "Data Explorer: danh sách mọi dataset sắp Alphas (trang 1-4) + Company Fundamental (trang 1-3) + search 'ratio', user gửi 2026-10-26"
+  - name: operating_margin
+    wq_id: null
+    wq_title: null
+    wq_dataset: null
+    status: none
+    note: "Tỷ số nền tảng tự tính. Không có field WQ tương ứng trong 200 field phổ biến nhất của toàn bộ 4367 field (10 trang, đến ~1.400 alpha) và 150 field đầu của Company Fundamental; tìm 'ratio' chỉ ra current_ratio. Kết luận có ngưỡng: có thể còn field WQ ít dùng (<1.400 alpha) chưa quét; trên WQ viết bằng toán tử từ field gốc."
+    evidence: "Data Explorer: danh sách mọi dataset sắp Alphas (trang 1-4) + Company Fundamental (trang 1-3) + search 'ratio', user gửi 2026-10-26"
+  - name: payables_turnover
+    wq_id: null
+    wq_title: null
+    wq_dataset: null
+    status: none
+    note: "Tỷ số nền tảng tự tính. Không có field WQ tương ứng trong 200 field phổ biến nhất của toàn bộ 4367 field (10 trang, đến ~1.400 alpha) và 150 field đầu của Company Fundamental; tìm 'ratio' chỉ ra current_ratio. Kết luận có ngưỡng: có thể còn field WQ ít dùng (<1.400 alpha) chưa quét; trên WQ viết bằng toán tử từ field gốc."
+    evidence: "Data Explorer: danh sách mọi dataset sắp Alphas (trang 1-4) + Company Fundamental (trang 1-3) + search 'ratio', user gửi 2026-10-26"
+  - name: pb_ratio
+    wq_id: null
+    wq_title: null
+    wq_dataset: null
+    status: none
+    note: "Tỷ số nền tảng tự tính. Không có field WQ tương ứng trong 200 field phổ biến nhất của toàn bộ 4367 field (10 trang, đến ~1.400 alpha) và 150 field đầu của Company Fundamental; tìm 'ratio' chỉ ra current_ratio. Kết luận có ngưỡng: có thể còn field WQ ít dùng (<1.400 alpha) chưa quét; trên WQ viết bằng toán tử từ field gốc."
+    evidence: "Data Explorer: danh sách mọi dataset sắp Alphas (trang 1-4) + Company Fundamental (trang 1-3) + search 'ratio', user gửi 2026-10-26"
+  - name: pe_ratio
+    wq_id: news_pe_ratio
+    wq_title: "Reported price-to-earnings ratio for the calendar day of the session"
+    wq_dataset: "US News Data"
+    status: approx
+    note: "Matrix, 3383 alpha, coverage 97%. Nằm ở dataset US News Data (không phải Company Fundamental): P/E 'reported' theo ngày phiên, cách tính (EPS TTM hay năm, giá nào) chưa biết. Đây là tỷ số duy nhất kiểu định giá thấy được đến ~1.400 alpha; chưa thấy P/B, P/S. Cần đối chiếu số với pe_ratio của nền tảng."
+    evidence: "Data Explorer: danh sách mọi dataset sắp Alphas (trang 5), user gửi 2026-10-26"
+  - name: price_to_cfo
+    wq_id: null
+    wq_title: null
+    wq_dataset: null
+    status: none
+    note: "Tỷ số nền tảng tự tính. Không có field WQ tương ứng trong 200 field phổ biến nhất của toàn bộ 4367 field (10 trang, đến ~1.400 alpha) và 150 field đầu của Company Fundamental; tìm 'ratio' chỉ ra current_ratio. Kết luận có ngưỡng: có thể còn field WQ ít dùng (<1.400 alpha) chưa quét; trên WQ viết bằng toán tử từ field gốc."
+    evidence: "Data Explorer: danh sách mọi dataset sắp Alphas (trang 1-4) + Company Fundamental (trang 1-3) + search 'ratio', user gửi 2026-10-26"
+  - name: price_to_fcf
+    wq_id: null
+    wq_title: null
+    wq_dataset: null
+    status: none
+    note: "Tỷ số nền tảng tự tính. Không có field WQ tương ứng trong 200 field phổ biến nhất của toàn bộ 4367 field (10 trang, đến ~1.400 alpha) và 150 field đầu của Company Fundamental; tìm 'ratio' chỉ ra current_ratio. Kết luận có ngưỡng: có thể còn field WQ ít dùng (<1.400 alpha) chưa quét; trên WQ viết bằng toán tử từ field gốc."
+    evidence: "Data Explorer: danh sách mọi dataset sắp Alphas (trang 1-4) + Company Fundamental (trang 1-3) + search 'ratio', user gửi 2026-10-26"
+  - name: ps_ratio
+    wq_id: null
+    wq_title: null
+    wq_dataset: null
+    status: none
+    note: "Tỷ số nền tảng tự tính. Không có field WQ tương ứng trong 200 field phổ biến nhất của toàn bộ 4367 field (10 trang, đến ~1.400 alpha) và 150 field đầu của Company Fundamental; tìm 'ratio' chỉ ra current_ratio. Kết luận có ngưỡng: có thể còn field WQ ít dùng (<1.400 alpha) chưa quét; trên WQ viết bằng toán tử từ field gốc."
+    evidence: "Data Explorer: danh sách mọi dataset sắp Alphas (trang 1-4) + Company Fundamental (trang 1-3) + search 'ratio', user gửi 2026-10-26"
+  - name: quick_ratio
+    wq_id: null
+    wq_title: null
+    wq_dataset: null
+    status: none
+    note: "Tỷ số nền tảng tự tính. Không có field WQ tương ứng trong 200 field phổ biến nhất của toàn bộ 4367 field (10 trang, đến ~1.400 alpha) và 150 field đầu của Company Fundamental; tìm 'ratio' chỉ ra current_ratio. Kết luận có ngưỡng: có thể còn field WQ ít dùng (<1.400 alpha) chưa quét; trên WQ viết bằng toán tử từ field gốc."
+    evidence: "Data Explorer: danh sách mọi dataset sắp Alphas (trang 1-4) + Company Fundamental (trang 1-3) + search 'ratio', user gửi 2026-10-26"
+  - name: rd_intensity
+    wq_id: null
+    wq_title: null
+    wq_dataset: null
+    status: none
+    note: "Tỷ số nền tảng tự tính. Không có field WQ tương ứng trong 200 field phổ biến nhất của toàn bộ 4367 field (10 trang, đến ~1.400 alpha) và 150 field đầu của Company Fundamental; tìm 'ratio' chỉ ra current_ratio. Kết luận có ngưỡng: có thể còn field WQ ít dùng (<1.400 alpha) chưa quét; trên WQ viết bằng toán tử từ field gốc."
+    evidence: "Data Explorer: danh sách mọi dataset sắp Alphas (trang 1-4) + Company Fundamental (trang 1-3) + search 'ratio', user gửi 2026-10-26"
+  - name: receivables_turnover
+    wq_id: null
+    wq_title: null
+    wq_dataset: null
+    status: none
+    note: "Tỷ số nền tảng tự tính. Không có field WQ tương ứng trong 200 field phổ biến nhất của toàn bộ 4367 field (10 trang, đến ~1.400 alpha) và 150 field đầu của Company Fundamental; tìm 'ratio' chỉ ra current_ratio. Kết luận có ngưỡng: có thể còn field WQ ít dùng (<1.400 alpha) chưa quét; trên WQ viết bằng toán tử từ field gốc."
+    evidence: "Data Explorer: danh sách mọi dataset sắp Alphas (trang 1-4) + Company Fundamental (trang 1-3) + search 'ratio', user gửi 2026-10-26"
+  - name: revenue_growth_yoy
+    wq_id: null
+    wq_title: null
+    wq_dataset: null
+    status: none
+    note: "Tỷ số nền tảng tự tính. Không có field WQ tương ứng trong 200 field phổ biến nhất của toàn bộ 4367 field (10 trang, đến ~1.400 alpha) và 150 field đầu của Company Fundamental; tìm 'ratio' chỉ ra current_ratio. Kết luận có ngưỡng: có thể còn field WQ ít dùng (<1.400 alpha) chưa quét; trên WQ viết bằng toán tử từ field gốc."
+    evidence: "Data Explorer: danh sách mọi dataset sắp Alphas (trang 1-4) + Company Fundamental (trang 1-3) + search 'ratio', user gửi 2026-10-26"
+  - name: roce
+    wq_id: null
+    wq_title: null
+    wq_dataset: null
+    status: none
+    note: "Tỷ số nền tảng tự tính. Không có field WQ tương ứng trong 200 field phổ biến nhất của toàn bộ 4367 field (10 trang, đến ~1.400 alpha) và 150 field đầu của Company Fundamental; tìm 'ratio' chỉ ra current_ratio. Kết luận có ngưỡng: có thể còn field WQ ít dùng (<1.400 alpha) chưa quét; trên WQ viết bằng toán tử từ field gốc."
+    evidence: "Data Explorer: danh sách mọi dataset sắp Alphas (trang 1-4) + Company Fundamental (trang 1-3) + search 'ratio', user gửi 2026-10-26"
+  - name: roic
+    wq_id: null
+    wq_title: null
+    wq_dataset: null
+    status: none
+    note: "Tỷ số nền tảng tự tính. Không có field WQ tương ứng trong 200 field phổ biến nhất của toàn bộ 4367 field (10 trang, đến ~1.400 alpha) và 150 field đầu của Company Fundamental; tìm 'ratio' chỉ ra current_ratio. Kết luận có ngưỡng: có thể còn field WQ ít dùng (<1.400 alpha) chưa quét; trên WQ viết bằng toán tử từ field gốc."
+    evidence: "Data Explorer: danh sách mọi dataset sắp Alphas (trang 1-4) + Company Fundamental (trang 1-3) + search 'ratio', user gửi 2026-10-26"
+  - name: sga_intensity
+    wq_id: null
+    wq_title: null
+    wq_dataset: null
+    status: none
+    note: "Tỷ số nền tảng tự tính. Không có field WQ tương ứng trong 200 field phổ biến nhất của toàn bộ 4367 field (10 trang, đến ~1.400 alpha) và 150 field đầu của Company Fundamental; tìm 'ratio' chỉ ra current_ratio. Kết luận có ngưỡng: có thể còn field WQ ít dùng (<1.400 alpha) chưa quét; trên WQ viết bằng toán tử từ field gốc."
+    evidence: "Data Explorer: danh sách mọi dataset sắp Alphas (trang 1-4) + Company Fundamental (trang 1-3) + search 'ratio', user gửi 2026-10-26"
+  - name: shares_growth_yoy
+    wq_id: null
+    wq_title: null
+    wq_dataset: null
+    status: none
+    note: "Tỷ số nền tảng tự tính. Không có field WQ tương ứng trong 200 field phổ biến nhất của toàn bộ 4367 field (10 trang, đến ~1.400 alpha) và 150 field đầu của Company Fundamental; tìm 'ratio' chỉ ra current_ratio. Kết luận có ngưỡng: có thể còn field WQ ít dùng (<1.400 alpha) chưa quét; trên WQ viết bằng toán tử từ field gốc."
+    evidence: "Data Explorer: danh sách mọi dataset sắp Alphas (trang 1-4) + Company Fundamental (trang 1-3) + search 'ratio', user gửi 2026-10-26"
+  - name: standardized_unexpected_earnings
+    wq_id: null
+    wq_title: null
+    wq_dataset: null
+    status: none
+    note: "Tỷ số nền tảng tự tính. Không có field WQ tương ứng trong 200 field phổ biến nhất của toàn bộ 4367 field (10 trang, đến ~1.400 alpha) và 150 field đầu của Company Fundamental; tìm 'ratio' chỉ ra current_ratio. Kết luận có ngưỡng: có thể còn field WQ ít dùng (<1.400 alpha) chưa quét; trên WQ viết bằng toán tử từ field gốc."
+    evidence: "Data Explorer: danh sách mọi dataset sắp Alphas (trang 1-4) + Company Fundamental (trang 1-3) + search 'ratio', user gửi 2026-10-26"
+  - name: stock_comp_to_revenue
+    wq_id: null
+    wq_title: null
+    wq_dataset: null
+    status: none
+    note: "Tỷ số nền tảng tự tính. Không có field WQ tương ứng trong 200 field phổ biến nhất của toàn bộ 4367 field (10 trang, đến ~1.400 alpha) và 150 field đầu của Company Fundamental; tìm 'ratio' chỉ ra current_ratio. Kết luận có ngưỡng: có thể còn field WQ ít dùng (<1.400 alpha) chưa quét; trên WQ viết bằng toán tử từ field gốc."
+    evidence: "Data Explorer: danh sách mọi dataset sắp Alphas (trang 1-4) + Company Fundamental (trang 1-3) + search 'ratio', user gửi 2026-10-26"
+  - name: tax_rate_effective
+    wq_id: null
+    wq_title: null
+    wq_dataset: null
+    status: none
+    note: "Tỷ số nền tảng tự tính. Không có field WQ tương ứng trong 200 field phổ biến nhất của toàn bộ 4367 field (10 trang, đến ~1.400 alpha) và 150 field đầu của Company Fundamental; tìm 'ratio' chỉ ra current_ratio. Kết luận có ngưỡng: có thể còn field WQ ít dùng (<1.400 alpha) chưa quét; trên WQ viết bằng toán tử từ field gốc."
+    evidence: "Data Explorer: danh sách mọi dataset sắp Alphas (trang 1-4) + Company Fundamental (trang 1-3) + search 'ratio', user gửi 2026-10-26"
+  - name: total_assets_growth_yoy
+    wq_id: null
+    wq_title: null
+    wq_dataset: null
+    status: none
+    note: "Tỷ số nền tảng tự tính. Không có field WQ tương ứng trong 200 field phổ biến nhất của toàn bộ 4367 field (10 trang, đến ~1.400 alpha) và 150 field đầu của Company Fundamental; tìm 'ratio' chỉ ra current_ratio. Kết luận có ngưỡng: có thể còn field WQ ít dùng (<1.400 alpha) chưa quét; trên WQ viết bằng toán tử từ field gốc."
+    evidence: "Data Explorer: danh sách mọi dataset sắp Alphas (trang 1-4) + Company Fundamental (trang 1-3) + search 'ratio', user gửi 2026-10-26"
+  - name: vendor_industry
+    wq_id: null
+    wq_title: null
+    wq_dataset: null
+    status: none
+    note: "Tỷ số nền tảng tự tính. Không có field WQ tương ứng trong 200 field phổ biến nhất của toàn bộ 4367 field (10 trang, đến ~1.400 alpha) và 150 field đầu của Company Fundamental; tìm 'ratio' chỉ ra current_ratio. Kết luận có ngưỡng: có thể còn field WQ ít dùng (<1.400 alpha) chưa quét; trên WQ viết bằng toán tử từ field gốc."
+    evidence: "Data Explorer: danh sách mọi dataset sắp Alphas (trang 1-4) + Company Fundamental (trang 1-3) + search 'ratio', user gửi 2026-10-26"
+  - name: vendor_sector
+    wq_id: null
+    wq_title: null
+    wq_dataset: null
+    status: none
+    note: "Tỷ số nền tảng tự tính. Không có field WQ tương ứng trong 200 field phổ biến nhất của toàn bộ 4367 field (10 trang, đến ~1.400 alpha) và 150 field đầu của Company Fundamental; tìm 'ratio' chỉ ra current_ratio. Kết luận có ngưỡng: có thể còn field WQ ít dùng (<1.400 alpha) chưa quét; trên WQ viết bằng toán tử từ field gốc."
+    evidence: "Data Explorer: danh sách mọi dataset sắp Alphas (trang 1-4) + Company Fundamental (trang 1-3) + search 'ratio', user gửi 2026-10-26"
+  - name: working_capital_to_assets
+    wq_id: null
+    wq_title: null
+    wq_dataset: null
+    status: none
+    note: "Tỷ số nền tảng tự tính. Không có field WQ tương ứng trong 200 field phổ biến nhất của toàn bộ 4367 field (10 trang, đến ~1.400 alpha) và 150 field đầu của Company Fundamental; tìm 'ratio' chỉ ra current_ratio. Kết luận có ngưỡng: có thể còn field WQ ít dùng (<1.400 alpha) chưa quét; trên WQ viết bằng toán tử từ field gốc."
+    evidence: "Data Explorer: danh sách mọi dataset sắp Alphas (trang 1-4) + Company Fundamental (trang 1-3) + search 'ratio', user gửi 2026-10-26"
+  - name: operating_expense
+    wq_id: operating_expense
+    wq_title: "Operating Expense - Total"
+    wq_dataset: "Company Fundamental Data for Equity"
+    status: approx
+    note: "Compustat XOPR là COGS + SG&A. SF1 opex là SG&A + R&D + chi phí hoạt động khác và không gồm giá vốn, nên hai bên có thể lệch nhiều."
+    evidence: "docs/research/wq-field-candidates.md; Data Explorer, user gửi 2026-10-26"
+  - name: ebit
+    wq_id: ebit
+    wq_title: "Earnings Before Interest and Taxes"
+    wq_dataset: "Company Fundamental Data for Equity"
+    status: approx
+    note: "SF1 ebit khác với ebit_ttm trong fam_ttm_body.sql (bằng pretax + interest, cộng 4 quý). Field mới là con số theo quý."
+    evidence: "docs/research/wq-field-candidates.md; Data Explorer, user gửi 2026-10-26"
+  - name: non_current_liabilities
+    wq_id: fnd6_newqv1300_lltq
+    wq_title: "Long-Term Liabilities (Total)"
+    wq_dataset: "Company Fundamental Data for Equity"
+    status: approx
+    note: "Nợ phải trả dài hạn (liabilitiesnc của SF1). Biến thể WQ fnd6_newqv1300_lltq."
+    evidence: "docs/research/wq-field-candidates.md; Data Explorer, user gửi 2026-10-26"
+  - name: income_before_extraordinary
+    wq_id: income_beforeextra
+    wq_title: "Income Before Extraordinary Items"
+    wq_dataset: "Company Fundamental Data for Equity"
+    status: approx
+    note: "dùng net_income của standardize (netinc, phần thuộc công ty mẹ), KHÔNG dùng field catalog net_income (consolinc). Compustat IB tính sau lợi ích cổ đông thiểu số và trước hoạt động không liên tục, nên netinc − netincdis là xấp xỉ gần nhất."
+    evidence: "docs/research/wq-field-candidates.md; Data Explorer, user gửi 2026-10-26"
+  - name: cash
+    wq_id: cash
+    wq_title: "Cash"
+    wq_dataset: "Company Fundamental Data for Equity"
+    status: approx
+    note: "là cashneq thuần. Field cash_equivalents đang có là cashneq + investmentsc."
+    evidence: "docs/research/wq-field-candidates.md; Data Explorer, user gửi 2026-10-26"
+  - name: sales_per_share
+    wq_id: sales_ps
+    wq_title: "Sales per Share (Quarterly)"
+    wq_dataset: "Company Fundamental Data for Equity"
+    status: approx
+    note: "nền split dùng đúng cách của book_value_per_share (common_equity / shares_basic). Tính ở __fam_fundamental, nơi đã có revenue và shares_basic ở nền ngày, để không phải sửa mart ratios. Không dùng SF1 sps: cột này nằm ở std_ac_vendor_financial_metric, không thuộc đường ống fundamental, và chia theo sharesweight của vendor."
+    evidence: "docs/research/wq-field-candidates.md; Data Explorer, user gửi 2026-10-26"
+  - name: historical_volatility_10
+    wq_id: historical_volatility_10
+    wq_title: "Historical close-to-close volatility (N ngày lịch)"
+    wq_dataset: "Volatility Data"
+    status: approx
+    note: "Annualized close-to-close historical volatility over 10 calendar days, ddof=1, factor sqrt(252)."
+    evidence: "docs/research/wq-field-candidates.md; Data Explorer, user gửi 2026-10-26"
+  - name: historical_volatility_20
+    wq_id: historical_volatility_20
+    wq_title: "Historical close-to-close volatility (N ngày lịch)"
+    wq_dataset: "Volatility Data"
+    status: approx
+    note: "Annualized close-to-close historical volatility over 20 calendar days, ddof=1, factor sqrt(252)."
+    evidence: "docs/research/wq-field-candidates.md; Data Explorer, user gửi 2026-10-26"
+  - name: historical_volatility_30
+    wq_id: historical_volatility_30
+    wq_title: "Historical close-to-close volatility (N ngày lịch)"
+    wq_dataset: "Volatility Data"
+    status: approx
+    note: "Annualized close-to-close historical volatility over 30 calendar days, ddof=1, factor sqrt(252)."
+    evidence: "docs/research/wq-field-candidates.md; Data Explorer, user gửi 2026-10-26"
+  - name: historical_volatility_60
+    wq_id: historical_volatility_60
+    wq_title: "Historical close-to-close volatility (N ngày lịch)"
+    wq_dataset: "Volatility Data"
+    status: approx
+    note: "Annualized close-to-close historical volatility over 60 calendar days, ddof=1, factor sqrt(252)."
+    evidence: "docs/research/wq-field-candidates.md; Data Explorer, user gửi 2026-10-26"
+  - name: historical_volatility_90
+    wq_id: historical_volatility_90
+    wq_title: "Historical close-to-close volatility (N ngày lịch)"
+    wq_dataset: "Volatility Data"
+    status: approx
+    note: "Annualized close-to-close historical volatility over 90 calendar days, ddof=1, factor sqrt(252)."
+    evidence: "docs/research/wq-field-candidates.md; Data Explorer, user gửi 2026-10-26"
+  - name: historical_volatility_120
+    wq_id: historical_volatility_120
+    wq_title: "Historical close-to-close volatility (N ngày lịch)"
+    wq_dataset: "Volatility Data"
+    status: approx
+    note: "Annualized close-to-close historical volatility over 120 calendar days, ddof=1, factor sqrt(252)."
+    evidence: "docs/research/wq-field-candidates.md; Data Explorer, user gửi 2026-10-26"
+  - name: historical_volatility_150
+    wq_id: historical_volatility_150
+    wq_title: "Historical close-to-close volatility (N ngày lịch)"
+    wq_dataset: "Volatility Data"
+    status: approx
+    note: "Annualized close-to-close historical volatility over 150 calendar days, ddof=1, factor sqrt(252)."
+    evidence: "docs/research/wq-field-candidates.md; Data Explorer, user gửi 2026-10-26"
+  - name: historical_volatility_180
+    wq_id: historical_volatility_180
+    wq_title: "Historical close-to-close volatility (N ngày lịch)"
+    wq_dataset: "Volatility Data"
+    status: approx
+    note: "Annualized close-to-close historical volatility over 180 calendar days, ddof=1, factor sqrt(252)."
+    evidence: "docs/research/wq-field-candidates.md; Data Explorer, user gửi 2026-10-26"
+  - name: parkinson_volatility_10
+    wq_id: parkinson_volatility_10
+    wq_title: "Parkinson volatility (high-low)"
+    wq_dataset: "Volatility Data"
+    status: approx
+    note: "Parkinson high-low volatility over 10 calendar days, annualized by sqrt(252)."
+    evidence: "docs/research/wq-field-candidates.md; Data Explorer, user gửi 2026-10-26"
+  - name: parkinson_volatility_20
+    wq_id: parkinson_volatility_20
+    wq_title: "Parkinson volatility (high-low)"
+    wq_dataset: "Volatility Data"
+    status: unverified
+    note: "Parkinson high-low volatility over 20 calendar days, annualized by sqrt(252). Unverified vì chưa thấy trên WQ."
+    evidence: "docs/research/wq-field-candidates.md; Data Explorer, user gửi 2026-10-26"
+  - name: parkinson_volatility_30
+    wq_id: parkinson_volatility_30
+    wq_title: "Parkinson volatility (high-low)"
+    wq_dataset: "Volatility Data"
+    status: approx
+    note: "Parkinson high-low volatility over 30 calendar days, annualized by sqrt(252)."
+    evidence: "docs/research/wq-field-candidates.md; Data Explorer, user gửi 2026-10-26"
+  - name: parkinson_volatility_60
+    wq_id: parkinson_volatility_60
+    wq_title: "Parkinson volatility (high-low)"
+    wq_dataset: "Volatility Data"
+    status: approx
+    note: "Parkinson high-low volatility over 60 calendar days, annualized by sqrt(252)."
+    evidence: "docs/research/wq-field-candidates.md; Data Explorer, user gửi 2026-10-26"
+  - name: parkinson_volatility_90
+    wq_id: parkinson_volatility_90
+    wq_title: "Parkinson volatility (high-low)"
+    wq_dataset: "Volatility Data"
+    status: approx
+    note: "Parkinson high-low volatility over 90 calendar days, annualized by sqrt(252)."
+    evidence: "docs/research/wq-field-candidates.md; Data Explorer, user gửi 2026-10-26"
+  - name: parkinson_volatility_120
+    wq_id: parkinson_volatility_120
+    wq_title: "Parkinson volatility (high-low)"
+    wq_dataset: "Volatility Data"
+    status: approx
+    note: "Parkinson high-low volatility over 120 calendar days, annualized by sqrt(252)."
+    evidence: "docs/research/wq-field-candidates.md; Data Explorer, user gửi 2026-10-26"
+  - name: parkinson_volatility_150
+    wq_id: parkinson_volatility_150
+    wq_title: "Parkinson volatility (high-low)"
+    wq_dataset: "Volatility Data"
+    status: approx
+    note: "Parkinson high-low volatility over 150 calendar days, annualized by sqrt(252)."
+    evidence: "docs/research/wq-field-candidates.md; Data Explorer, user gửi 2026-10-26"
+  - name: parkinson_volatility_180
+    wq_id: parkinson_volatility_180
+    wq_title: "Parkinson volatility (high-low)"
+    wq_dataset: "Volatility Data"
+    status: approx
+    note: "Parkinson high-low volatility over 180 calendar days, annualized by sqrt(252)."
+    evidence: "docs/research/wq-field-candidates.md; Data Explorer, user gửi 2026-10-26"
+  - name: beta_last_30_days_spy
+    wq_id: beta_last_30_days_spy
+    wq_title: null
+    wq_dataset: "Systematic Risk Metrics"
+    status: approx
+    note: "Rolling beta vs SPY over 30 calendar days = cov(r, m) / var(m) trên các cặp hợp lệ."
+    evidence: "docs/research/wq-field-candidates.md; Data Explorer, user gửi 2026-10-26"
+  - name: beta_last_60_days_spy
+    wq_id: beta_last_60_days_spy
+    wq_title: "Rolling beta so với SPY (hồi quy 60/360 ngày lịch)"
+    wq_dataset: "Systematic Risk Metrics"
+    status: approx
+    note: "Rolling beta vs SPY over 60 calendar days = cov(r, m) / var(m) trên các cặp hợp lệ."
+    evidence: "docs/research/wq-field-candidates.md; Data Explorer, user gửi 2026-10-26"
+  - name: beta_last_90_days_spy
+    wq_id: beta_last_90_days_spy
+    wq_title: null
+    wq_dataset: "Systematic Risk Metrics"
+    status: approx
+    note: "Rolling beta vs SPY over 90 calendar days = cov(r, m) / var(m) trên các cặp hợp lệ."
+    evidence: "docs/research/wq-field-candidates.md; Data Explorer, user gửi 2026-10-26"
+  - name: beta_last_360_days_spy
+    wq_id: beta_last_360_days_spy
+    wq_title: "Rolling beta so với SPY (hồi quy 60/360 ngày lịch)"
+    wq_dataset: "Systematic Risk Metrics"
+    status: approx
+    note: "Rolling beta vs SPY over 360 calendar days = cov(r, m) / var(m) trên các cặp hợp lệ."
+    evidence: "docs/research/wq-field-candidates.md; Data Explorer, user gửi 2026-10-26"
+  - name: correlation_last_30_days_spy
+    wq_id: correlation_last_30_days_spy
+    wq_title: null
+    wq_dataset: "Systematic Risk Metrics"
+    status: approx
+    note: "Rolling correlation vs SPY over 30 calendar days = cov(r, m) / (sigma_r * sigma_m)."
+    evidence: "docs/research/wq-field-candidates.md; Data Explorer, user gửi 2026-10-26"
+  - name: correlation_last_60_days_spy
+    wq_id: correlation_last_60_days_spy
+    wq_title: null
+    wq_dataset: "Systematic Risk Metrics"
+    status: approx
+    note: "Rolling correlation vs SPY over 60 calendar days = cov(r, m) / (sigma_r * sigma_m)."
+    evidence: "docs/research/wq-field-candidates.md; Data Explorer, user gửi 2026-10-26"
+  - name: correlation_last_360_days_spy
+    wq_id: correlation_last_360_days_spy
+    wq_title: null
+    wq_dataset: "Systematic Risk Metrics"
+    status: approx
+    note: "Rolling correlation vs SPY over 360 calendar days = cov(r, m) / (sigma_r * sigma_m)."
+    evidence: "docs/research/wq-field-candidates.md; Data Explorer, user gửi 2026-10-26"
+  - name: systematic_risk_last_60_days
+    wq_id: systematic_risk_last_60_days
+    wq_title: null
+    wq_dataset: "Systematic Risk Metrics"
+    status: unverified
+    note: "Systematic risk over 60 calendar days = abs(beta) * sigma_m * sqrt(252)."
+    evidence: "docs/research/wq-field-candidates.md; Data Explorer, user gửi 2026-10-26"
+  - name: systematic_risk_last_90_days
+    wq_id: systematic_risk_last_90_days
+    wq_title: null
+    wq_dataset: "Systematic Risk Metrics"
+    status: unverified
+    note: "Systematic risk over 90 calendar days = abs(beta) * sigma_m * sqrt(252)."
+    evidence: "docs/research/wq-field-candidates.md; Data Explorer, user gửi 2026-10-26"
+  - name: systematic_risk_last_360_days
+    wq_id: systematic_risk_last_360_days
+    wq_title: null
+    wq_dataset: "Systematic Risk Metrics"
+    status: unverified
+    note: "Systematic risk over 360 calendar days = abs(beta) * sigma_m * sqrt(252)."
+    evidence: "docs/research/wq-field-candidates.md; Data Explorer, user gửi 2026-10-26"
+  - name: unsystematic_risk_last_30_days
+    wq_id: unsystematic_risk_last_30_days
+    wq_title: null
+    wq_dataset: "Systematic Risk Metrics"
+    status: unverified
+    note: "Unsystematic risk over 30 calendar days = sqrt(max(sigma_r^2 - beta^2*sigma_m^2, 0)) * sqrt(252)."
+    evidence: "docs/research/wq-field-candidates.md; Data Explorer, user gửi 2026-10-26"
+  - name: unsystematic_risk_last_60_days
+    wq_id: unsystematic_risk_last_60_days
+    wq_title: null
+    wq_dataset: "Systematic Risk Metrics"
+    status: unverified
+    note: "Unsystematic risk over 60 calendar days = sqrt(max(sigma_r^2 - beta^2*sigma_m^2, 0)) * sqrt(252)."
+    evidence: "docs/research/wq-field-candidates.md; Data Explorer, user gửi 2026-10-26"
+  - name: unsystematic_risk_last_90_days
+    wq_id: unsystematic_risk_last_90_days
+    wq_title: null
+    wq_dataset: "Systematic Risk Metrics"
+    status: unverified
+    note: "Unsystematic risk over 90 calendar days = sqrt(max(sigma_r^2 - beta^2*sigma_m^2, 0)) * sqrt(252)."
+    evidence: "docs/research/wq-field-candidates.md; Data Explorer, user gửi 2026-10-26"
+  - name: unsystematic_risk_last_360_days
+    wq_id: unsystematic_risk_last_360_days
+    wq_title: null
+    wq_dataset: "Systematic Risk Metrics"
+    status: unverified
+    note: "Unsystematic risk over 360 calendar days = sqrt(max(sigma_r^2 - beta^2*sigma_m^2, 0)) * sqrt(252)."
+    evidence: "docs/research/wq-field-candidates.md; Data Explorer, user gửi 2026-10-26"
+  - name: atr14
+    wq_id: news_atr14
+    wq_title: "14-day ATR"
+    wq_dataset: "US News Data"
+    status: approx
+    note: "14-session simple average of True Range in current price basis (SMA, không phải Wilder)."
+    evidence: "docs/research/wq-field-candidates.md; Data Explorer, user gửi 2026-10-26"
+  - name: atr_ratio
+    wq_id: news_atr_ratio
+    wq_title: "tỷ lệ range hôm nay / ATR 20 ngày"
+    wq_dataset: "US News Data"
+    status: unverified
+    note: "True range ratio = (H[d] - L[d]) / ATR20_prior[d]."
+    evidence: "docs/research/wq-field-candidates.md; Data Explorer, user gửi 2026-10-26"
+  - name: adv30
+    wq_id: news_mov_vol
+    wq_title: "trung bình 30 ngày volume"
+    wq_dataset: "US News Data"
+    status: approx
+    note: "30-session average volume prior to current session in current split basis."
+    evidence: "docs/research/wq-field-candidates.md; Data Explorer, user gửi 2026-10-26"
+  - name: volume_sum_252
+    wq_id: fnd6_cshtr
+    wq_title: "Common Shares Traded - Annual"
+    wq_dataset: "Company Fundamental Data for Equity"
+    status: approx
+    note: "Rolling 252-session volume sum in current split basis. WQ là số theo năm tài chính, đây là tổng trượt 252 phiên."
+    evidence: "docs/research/wq-field-candidates.md; Data Explorer, user gửi 2026-10-26"
+  - name: adjustment_factor_daily
+    wq_id: adjfactor
+    wq_title: "Adjustment factor applied to historical prices and dividends for splits and corporate actions"
+    wq_dataset: "Price Volume Data for Equity"
+    status: unverified
+    note: "Daily price basis adjustment factor ratio G[d-1] / G[d]. Chưa biết WQ công bố hệ số của ngày hay hệ số tích luỹ."
+    evidence: "docs/research/wq-field-candidates.md; Data Explorer, user gửi 2026-10-26"

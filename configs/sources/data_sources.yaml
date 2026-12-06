@@ -1,0 +1,286 @@
+version: 1
+
+defaults:
+  request:
+    timeout_seconds: 30
+    max_retries: 3
+    retry_backoff_factor: 2
+    rate_limit_backoff_seconds: 60
+  landing:
+    bucket: lakehouse
+    prefix: landing
+    object_template: "{prefix}/{source}/{endpoint}/dt={run_date}/{partition_key}.json"
+
+metadata_conventions:
+  enabled_values: [true, false]
+  scope_values: [macro_series, bulk_file, filtered_pages, symbol_bars]
+
+sources:
+  sharadar:
+    display_name: Sharadar
+    base_url: https://api.sharadar.com/v1.0
+    provider_type: market_data_api
+    docs_url: https://sharadar.com/llms.txt
+    coverage_notes: >
+      Giá, báo cáo tài chính, danh mục, sự kiện và sở hữu của cổ phiếu Mỹ, gồm cả mã đã huỷ
+      niêm yết. Mỗi bảng có hai mode: backfill (file bulk 10 năm) và incremental. Đo 2026-10-05:
+      sort chỉ nhận một cột dạng `ticker.asc` và chỉ có hiệu lực khi request có bộ lọc; offset
+      bị chặn ở 500.000 -- nên delta phân trang theo `ticker.gte`, không theo offset.
+      Đo 2026-10-14: API Sharadar lặng lẽ chỉ trả một năm gần nhất khi request không có `ticker=`
+      và không có bộ lọc `date` (nguyên nhân gốc của lỗi S1/S2, spec 2026-10-14 §2.1). Do đó,
+      mọi endpoint delta lọc tường minh theo `date.gte`.
+    auth:
+      type: header
+      header_name: x-api-key
+      env_var: SHARADAR_API_KEY
+    rate_limit:
+      request_delay_seconds: 0.25
+    serialize_tasks: true
+    endpoints:
+      tickers:
+        path: /data/tickers
+        domain: security_master
+        grain: one row per (table, permaticker, ticker)
+        enabled: true
+        publication: {day_offset: 0, time_et: "17:30", cadence: sparse}
+        pull: {time_et: "23:45", slot_id: sharadar_1745}
+        landing: {format: csv}
+        modes:
+          backfill: &sharadar_bulk {scope: bulk_file, params: {years: 10}}
+          incremental: *sharadar_bulk
+      stocks:
+        path: /data/stocks
+        domain: price_volume
+        grain: one row per (ticker, date)
+        enabled: true
+        publication: {day_offset: 0, time_et: "17:30", cadence: per_session}
+        pull: {time_et: "23:45", slot_id: sharadar_1745}
+        landing: {format: csv}
+        modes:
+          backfill: *sharadar_bulk
+          incremental:
+            scope: filtered_pages
+            params: &sharadar_page_params {format: csv, limit: 10000}
+            window: {param: "date.gte", origin_column: date, settle_window_days: 10}
+            page: &sharadar_paging {sort_column: ticker}
+      funds:
+        path: /data/funds
+        domain: price_volume
+        grain: one row per (ticker, date)
+        enabled: true
+        publication: {day_offset: 0, time_et: "17:30", cadence: per_session}
+        pull: {time_et: "23:45", slot_id: sharadar_1745}
+        landing: {format: csv}
+        modes:
+          backfill:
+            scope: filtered_pages
+            params: {format: csv, limit: 10000, ticker: SPY, date.gte: "2016-01-01"}
+            window: {param: "date.gte", origin_column: date, settle_window_days: 10}
+            page: *sharadar_paging
+          incremental:
+            scope: filtered_pages
+            params: {format: csv, limit: 10000, ticker: SPY}
+            window: {param: "date.gte", origin_column: date, settle_window_days: 10}
+            page: *sharadar_paging
+      daily:
+        path: /data/daily
+        domain: valuation
+        grain: one row per (ticker, date)
+        enabled: true
+        publication: {day_offset: 0, time_et: "19:00", cadence: per_session}
+        pull: {time_et: "23:45", slot_id: sharadar_1745}
+        landing: {format: csv}
+        modes:
+          backfill: *sharadar_bulk
+          incremental:
+            scope: filtered_pages
+            params: *sharadar_page_params
+            window: {param: "date.gte", origin_column: date, settle_window_days: 10}
+            page: *sharadar_paging
+      fundamentals:
+        path: /data/fundamentals
+        domain: fundamentals
+        grain: one row per (ticker, dimension, date, reportperiod)
+        enabled: true
+        publication: {day_offset: 0, time_et: "17:30", cadence: sparse}
+        pull: {time_et: "23:45", slot_id: sharadar_1745}
+        landing: {format: csv}
+        modes:
+          backfill: *sharadar_bulk
+          incremental:
+            scope: filtered_pages
+            params: *sharadar_page_params
+            window: {param: "date.gte", origin_column: date, settle_window_days: 30}
+            page: *sharadar_paging
+      insiders:
+        path: /data/insiders
+        domain: ownership
+        grain: one row per (ticker, date, formtype, ownername, rownum)
+        enabled: true
+        publication: {day_offset: 1, time_et: "02:00", cadence: sparse}
+        landing: {format: csv}
+        modes:
+          backfill: *sharadar_bulk
+          incremental:
+            scope: filtered_pages
+            params: *sharadar_page_params
+            window: {param: "date.gte", origin_column: date, settle_window_days: 30}
+            page: *sharadar_paging
+      actions:
+        path: /data/actions
+        domain: corporate_actions
+        grain: one row per (date, action, ticker, name, contraticker, contraname)
+        enabled: true
+        publication: {day_offset: 0, time_et: "17:30", cadence: sparse}
+        pull: {time_et: "23:45", slot_id: sharadar_1745}
+        landing: {format: csv}
+        modes:
+          backfill: *sharadar_bulk
+          incremental:
+            scope: filtered_pages
+            params: *sharadar_page_params
+            window: {param: "date.gte", origin_column: date, settle_window_days: 10}
+            page: *sharadar_paging
+      events:
+        path: /data/events
+        domain: corporate_actions
+        grain: one row per (date, ticker)
+        enabled: true
+        publication: {day_offset: 0, time_et: "19:00", cadence: sparse}
+        pull: {time_et: "23:45", slot_id: sharadar_1745}
+        landing: {format: csv}
+        modes:
+          backfill: *sharadar_bulk
+          incremental:
+            scope: filtered_pages
+            params: *sharadar_page_params
+            window: {param: "date.gte", origin_column: date, settle_window_days: 10}
+            page: *sharadar_paging
+      sp500:
+        path: /data/sp500
+        domain: index_membership
+        grain: one row per (date, action, ticker)
+        enabled: true
+        publication: {day_offset: 0, time_et: "19:00", cadence: sparse}
+        pull: {time_et: "23:45", slot_id: sharadar_1745}
+        landing: {format: csv}
+        modes:
+          backfill: *sharadar_bulk
+          incremental:
+            scope: filtered_pages
+            params: *sharadar_page_params
+            window: {param: "date.gte", origin_column: date, settle_window_days: 10}
+            page: *sharadar_paging
+      holdings_ticker:
+        path: /data/holdings_ticker
+        domain: ownership
+        grain: one row per (date, ticker)
+        enabled: true
+        publication: {day_offset: 1, time_et: "04:00", cadence: sparse}
+        landing: {format: csv}
+        modes:
+          backfill: *sharadar_bulk
+          incremental:
+            scope: filtered_pages
+            params: *sharadar_page_params
+            window: {param: "date.gte", origin_column: date, settle_window_days: 75}
+            page: *sharadar_paging
+
+  fred:
+    display_name: FRED / ALFRED (Federal Reserve Bank of St. Louis)
+    base_url: https://api.stlouisfed.org/fred
+    provider_type: macro_data_api
+    docs_url: https://fred.stlouisfed.org/docs/api/fred/series_observations.html
+    coverage_notes: >
+      Chuỗi macro kèm lịch sử sửa số. realtime_start/realtime_end mở hết cỡ để mỗi quan sát
+      đi kèm mọi vintage -- standardize dựng macro point-in-time từ đó.
+    auth:
+      type: query_param
+      param_name: api_key
+      env_var: FRED_API_KEY
+    rate_limit:
+      request_delay_seconds: 0.6
+    endpoints:
+      series_observations:
+        path: /series/observations
+        scope: macro_series
+        runtime_set: fred_macro_series
+        domain: macro
+        grain: one row per (series_id, date, realtime_start)
+        enabled: true
+        window: {param: realtime_start, origin_column: realtime_start, settle_window_days: 30, request_floor: full_history}
+        params:
+          series_id: "{series_id}"
+          file_type: json
+          realtime_start: "1776-07-04"
+          realtime_end: "9999-12-31"
+          observation_start: "2010-01-01"
+        vintage_windows:
+          vintage_dates_path: /series/vintagedates
+          max_vintages_per_request: 1500
+          no_vintage_series: [SP500]
+        landing: {partition_key: "{series_id}", object_template: "{prefix}/{source}/{endpoint}/dt={run_date}/slot={slot_id}/{partition_key}.json"}
+
+  alpaca:
+    display_name: Alpaca Market Data
+    base_url: https://data.alpaca.markets/v2
+    provider_type: market_data_api
+    docs_url: https://docs.alpaca.markets/llms.txt
+    coverage_notes: >
+      Bar ngày cổ phiếu Mỹ feed SIP (toàn thị trường), có VWAP theo ngày: nguồn duy nhất của field `vwap`
+      (giá khớp lệnh của engine, nguyên nhân C-07). Gói miễn phí: lịch sử từ 2016, 200 lượt gọi / phút,
+      dữ liệu cũ hơn 15 phút. Đo 2026-10-12: một mã không hợp lệ làm cả lô trả 400; mã đã huỷ niêm yết
+      phải gọi bằng mã lúc còn giao dịch (Sharadar ghi `BIGGQ`, `BRKL1`; Alpaca nhận `BIG`, `BRKL`).
+    auth:
+      type: header
+      headers:
+        - {header_name: APCA-API-KEY-ID, env_var: APCA_API_KEY_ID}
+        - {header_name: APCA-API-SECRET-KEY, env_var: APCA_API_SECRET_KEY}
+    rate_limit:
+      request_delay_seconds: 0.4
+    serialize_tasks: true
+    endpoints:
+      daily_bars:
+        path: /stocks/bars
+        domain: price_volume
+        grain: one row per (symbol, date)
+        enabled: true
+        publication: {day_offset: 1, time_et: "00:15", cadence: per_session}
+        landing: {format: csv}
+        modes:
+          backfill:
+            scope: symbol_bars
+            params: {timeframe: 1Day, feed: sip, adjustment: raw, limit: 10000, start: "2016-01-01"}
+            symbols: {from_source: sharadar, from_endpoint: tickers, batch_size: 40}
+          incremental:
+            scope: symbol_bars
+            params: {timeframe: 1Day, feed: sip, adjustment: raw, limit: 10000}
+            window: {param: start, origin_column: date, settle_window_days: 10}
+            symbols: {from_source: sharadar, from_endpoint: tickers, batch_size: 200}
+
+runtime_sets:
+  fred_macro_series:
+    - DFF
+    - SOFR
+    - CPIAUCSL
+    - CPILFESL
+    - PCEPI
+    - PCEPILFE
+    - PPIACO
+    - GDP
+    - A191RL1Q225SBEA
+    - UNRATE
+    - PAYEMS
+    - ICSA
+    - RSAFS
+    - DGS1MO
+    - DGS3MO
+    - DGS2
+    - DGS5
+    - DGS10
+    - DGS30
+    - BAMLH0A0HYM2
+    - BAMLC0A0CM
+    - VIXCLS
+    - SP500
+    - DTWEXBGS

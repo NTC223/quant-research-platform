@@ -1,0 +1,176 @@
+dataset: raw_sharadar_holdings_ticker
+layer: raw
+source: sharadar
+source_endpoint: holdings_ticker
+target_table: lakehouse.raw.raw_sharadar_holdings_ticker
+grain: one row per (permaticker, date) per version (valid_from_run, valid_to_run)
+payload:
+  format: csv
+columns:
+- name: date
+  source: date
+  type: date
+  nullable: false
+- name: ticker
+  source: ticker
+  type: string
+  nullable: false
+- name: name
+  source: name
+  type: string
+  nullable: true
+- name: shrholders
+  source: shrholders
+  type: bigint
+  nullable: true
+- name: cllholders
+  source: cllholders
+  type: bigint
+  nullable: true
+- name: putholders
+  source: putholders
+  type: bigint
+  nullable: true
+- name: wntholders
+  source: wntholders
+  type: bigint
+  nullable: true
+- name: dbtholders
+  source: dbtholders
+  type: bigint
+  nullable: true
+- name: prfholders
+  source: prfholders
+  type: bigint
+  nullable: true
+- name: fndholders
+  source: fndholders
+  type: bigint
+  nullable: true
+- name: undholders
+  source: undholders
+  type: bigint
+  nullable: true
+- name: shrunits
+  source: shrunits
+  type: double
+  nullable: true
+- name: cllunits
+  source: cllunits
+  type: double
+  nullable: true
+- name: putunits
+  source: putunits
+  type: double
+  nullable: true
+- name: wntunits
+  source: wntunits
+  type: double
+  nullable: true
+- name: dbtunits
+  source: dbtunits
+  type: double
+  nullable: true
+- name: prfunits
+  source: prfunits
+  type: double
+  nullable: true
+- name: fndunits
+  source: fndunits
+  type: double
+  nullable: true
+- name: undunits
+  source: undunits
+  type: double
+  nullable: true
+- name: shrvalue
+  source: shrvalue
+  type: double
+  nullable: true
+- name: cllvalue
+  source: cllvalue
+  type: double
+  nullable: true
+- name: putvalue
+  source: putvalue
+  type: double
+  nullable: true
+- name: wntvalue
+  source: wntvalue
+  type: double
+  nullable: true
+- name: dbtvalue
+  source: dbtvalue
+  type: double
+  nullable: true
+- name: prfvalue
+  source: prfvalue
+  type: double
+  nullable: true
+- name: fndvalue
+  source: fndvalue
+  type: double
+  nullable: true
+- name: undvalue
+  source: undvalue
+  type: double
+  nullable: true
+- name: totalvalue
+  source: totalvalue
+  type: double
+  nullable: true
+- name: percentoftotal
+  source: percentoftotal
+  type: double
+  nullable: true
+metadata_columns:
+- name: source
+  type: string
+  nullable: false
+- name: source_endpoint
+  type: string
+  nullable: false
+- name: requested_at
+  type: timestamp
+  nullable: false
+- name: landing_key
+  type: string
+  nullable: false
+- name: origin_date
+  type: date
+  nullable: false
+- name: permaticker
+  type: bigint
+  nullable: false
+- name: attr_hash
+  type: bigint
+  nullable: false
+- name: load_mode
+  type: string
+  nullable: false
+- name: valid_from_run
+  type: date
+  nullable: false
+- name: valid_to_run
+  type: date
+  nullable: true
+primary_key:
+- date
+- ticker
+scd2:
+  key:
+  - permaticker
+  - date
+  origin_column: date
+  volatile_columns:
+  - ticker
+  - name
+  resolve:
+    source_table:
+    - SEP
+    - SFP
+    - SF3B
+    - SF2
+    - SF1
+    date_column: date
+    window: filing

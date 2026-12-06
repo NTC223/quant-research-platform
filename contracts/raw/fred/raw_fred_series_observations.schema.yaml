@@ -1,0 +1,74 @@
+dataset: raw_fred_series_observations
+layer: raw
+source: fred
+source_endpoint: series_observations
+target_table: lakehouse.raw.raw_fred_series_observations
+grain: one row per (series_id, date, realtime_start) per version (valid_from_run, valid_to_run)
+payload:
+  root: payload.observations
+  explode: true
+columns:
+- name: series_id
+  source: '@partition_key'
+  type: string
+  nullable: false
+- name: date
+  source: date
+  type: date
+  nullable: false
+- name: realtime_start
+  source: realtime_start
+  type: date
+  nullable: false
+- name: realtime_end
+  source: realtime_end
+  type: date
+  nullable: true
+- name: value
+  source: value
+  type: string
+  nullable: true
+metadata_columns:
+- name: source
+  type: string
+  nullable: false
+- name: source_endpoint
+  type: string
+  nullable: false
+- name: requested_at
+  type: timestamp
+  nullable: false
+- name: response_status
+  type: integer
+  nullable: false
+- name: landing_key
+  type: string
+  nullable: false
+- name: origin_date
+  type: date
+  nullable: false
+- name: attr_hash
+  type: bigint
+  nullable: false
+- name: load_mode
+  type: string
+  nullable: false
+- name: valid_from_run
+  type: date
+  nullable: false
+- name: valid_to_run
+  type: date
+  nullable: true
+primary_key:
+- series_id
+- date
+- realtime_start
+scd2:
+  key:
+  - series_id
+  - date
+  - realtime_start
+  origin_column: realtime_start
+  volatile_columns:
+  - realtime_end
+

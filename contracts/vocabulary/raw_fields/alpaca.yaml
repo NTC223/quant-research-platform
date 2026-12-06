@@ -1,0 +1,48 @@
+version: 1
+source: alpaca
+fields:
+- api: /stocks/bars
+  endpoint: daily_bars
+  field: symbol
+  type: string
+  meaning: Mã cổ phiếu của bar giao dịch (feed SIP).
+- api: /stocks/bars
+  endpoint: daily_bars
+  field: date
+  type: date
+  meaning: Ngày giao dịch của bar giá.
+- api: /stocks/bars
+  endpoint: daily_bars
+  field: open
+  type: double
+  meaning: Giá mở cửa chưa điều chỉnh (raw).
+- api: /stocks/bars
+  endpoint: daily_bars
+  field: high
+  type: double
+  meaning: Giá cao nhất trong ngày chưa điều chỉnh (raw).
+- api: /stocks/bars
+  endpoint: daily_bars
+  field: low
+  type: double
+  meaning: Giá thấp nhất trong ngày chưa điều chỉnh (raw).
+- api: /stocks/bars
+  endpoint: daily_bars
+  field: close
+  type: double
+  meaning: Giá đóng cửa chưa điều chỉnh (raw).
+- api: /stocks/bars
+  endpoint: daily_bars
+  field: volume
+  type: double
+  meaning: Khối lượng giao dịch trong ngày (raw).
+- api: /stocks/bars
+  endpoint: daily_bars
+  field: vwap
+  type: double
+  meaning: Giá bình quân gia quyền theo khối lượng (VWAP) trong ngày feed SIP.
+- api: /stocks/bars
+  endpoint: daily_bars
+  field: trade_count
+  type: bigint
+  meaning: Số lượng lệnh khớp (trade count) trong ngày.

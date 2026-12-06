@@ -1,0 +1,255 @@
+version: 1
+source_spec: docs/superpowers/specs/2026-08-10-concept-model-44-api-design.md
+mappings:
+  - {source: fred, endpoint: series_observations, field: date, concept: Macro Observation, role: event_date, raw_name: date}
+  - {source: fred, endpoint: series_observations, field: realtime_start, concept: Macro Observation, role: known_from_date, raw_name: realtime_start}
+  - {source: fred, endpoint: series_observations, field: realtime_end, concept: Macro Observation, role: attribute, raw_name: realtime_end, not_modeled: ngày hết hiệu lực của một bản số liệu; bảng dựng chuỗi phiên bản từ realtime_start}
+  - {source: fred, endpoint: series_observations, field: value, concept: Macro Observation, role: attribute, raw_name: value}
+  - {source: sharadar, endpoint: tickers, field: table, concept: Listing, role: identity, raw_name: source_table}
+  - {source: sharadar, endpoint: tickers, field: permaticker, concept: Security, role: identity, raw_name: permaticker}
+  - {source: sharadar, endpoint: tickers, field: ticker, concept: Listing, role: identity, raw_name: ticker}
+  - {source: sharadar, endpoint: tickers, field: name, concept: Legal Entity, role: attribute, raw_name: name}
+  - {source: sharadar, endpoint: tickers, field: exchange, concept: Exchange Venue, role: reference, raw_name: exchange}
+  - {source: sharadar, endpoint: tickers, field: isdelisted, concept: Security, role: attribute, raw_name: isdelisted}
+  - {source: sharadar, endpoint: tickers, field: category, concept: Security, role: attribute, raw_name: category}
+  - {source: sharadar, endpoint: tickers, field: cusips, concept: Security Identifier, role: attribute, raw_name: cusips}
+  - {source: sharadar, endpoint: tickers, field: siccode, concept: Industry Classification System, role: reference, raw_name: siccode}
+  - {source: sharadar, endpoint: tickers, field: sicsector, concept: Industry Classification System, role: reference, raw_name: sicsector}
+  - {source: sharadar, endpoint: tickers, field: sicindustry, concept: Industry Classification System, role: reference, raw_name: sicindustry}
+  - {source: sharadar, endpoint: tickers, field: figi, concept: Security Identifier, role: attribute, raw_name: figi}
+  - {source: sharadar, endpoint: tickers, field: famaindustry, concept: Industry Classification System, role: reference, raw_name: famaindustry}
+  - {source: sharadar, endpoint: tickers, field: sector, concept: Sector, role: identity, raw_name: sector}
+  - {source: sharadar, endpoint: tickers, field: industry, concept: Industry, role: identity, raw_name: industry}
+  - {source: sharadar, endpoint: tickers, field: scalemarketcap, concept: Legal Entity, role: attribute, raw_name: scalemarketcap, not_modeled: 'phân hạng quy mô, nhà cung cấp ghi là thử nghiệm và chỉ là ảnh chụp hiện tại (nhìn trước tương lai)'}
+  - {source: sharadar, endpoint: tickers, field: scalerevenue, concept: Legal Entity, role: attribute, raw_name: scalerevenue, not_modeled: 'phân hạng quy mô, nhà cung cấp ghi là thử nghiệm và chỉ là ảnh chụp hiện tại (nhìn trước tương lai)'}
+  - {source: sharadar, endpoint: tickers, field: relatedtickers, concept: Listing, role: reference, raw_name: relatedtickers, not_modeled: danh sách mã liên quan dạng chuỗi tự do; đổi mã đã có ở bảng sự kiện}
+  - {source: sharadar, endpoint: tickers, field: currency, concept: Currency, role: reference, raw_name: currency}
+  - {source: sharadar, endpoint: tickers, field: location, concept: Legal Entity, role: attribute, raw_name: location}
+  - {source: sharadar, endpoint: tickers, field: lastupdated, concept: Listing, role: lineage, raw_name: lastupdated, not_modeled: ngày nhà cung cấp sửa dòng; đổi hồi tố nên không dùng làm mốc thời gian}
+  - {source: sharadar, endpoint: tickers, field: firstadded, concept: Listing, role: lineage, raw_name: firstadded, not_modeled: ngày nhà cung cấp thêm mã vào kho của họ; không phải sự kiện của chứng khoán}
+  - {source: sharadar, endpoint: tickers, field: firstpricedate, concept: Security, role: attribute, raw_name: firstpricedate}
+  - {source: sharadar, endpoint: tickers, field: lastpricedate, concept: Security, role: attribute, raw_name: lastpricedate}
+  - {source: sharadar, endpoint: tickers, field: firstquarter, concept: Security, role: attribute, raw_name: firstquarter}
+  - {source: sharadar, endpoint: tickers, field: lastquarter, concept: Security, role: attribute, raw_name: lastquarter, not_modeled: quý cuối có số liệu báo cáo; suy được từ chính bảng báo cáo}
+  - {source: sharadar, endpoint: tickers, field: secfilings, concept: Legal Entity, role: attribute, raw_name: secfilings}
+  - {source: sharadar, endpoint: tickers, field: companysite, concept: Legal Entity, role: attribute, raw_name: companysite}
+  - {source: sharadar, endpoint: stocks, field: ticker, concept: Daily Price Bar, role: identity, raw_name: ticker}
+  - {source: sharadar, endpoint: stocks, field: date, concept: Daily Price Bar, role: event_date, raw_name: date}
+  - {source: sharadar, endpoint: stocks, field: open, concept: Daily Price Bar, role: attribute, raw_name: split_adj_open}
+  - {source: sharadar, endpoint: stocks, field: high, concept: Daily Price Bar, role: attribute, raw_name: split_adj_high}
+  - {source: sharadar, endpoint: stocks, field: low, concept: Daily Price Bar, role: attribute, raw_name: split_adj_low}
+  - {source: sharadar, endpoint: stocks, field: close, concept: Daily Price Bar, role: attribute, raw_name: split_adj_close}
+  - {source: sharadar, endpoint: stocks, field: volume, concept: Daily Price Bar, role: attribute, raw_name: volume}
+  - {source: sharadar, endpoint: stocks, field: closeadj, concept: Daily Price Bar, role: attribute, raw_name: close}
+  - {source: sharadar, endpoint: stocks, field: closeunadj, concept: Daily Price Bar, role: attribute, raw_name: raw_close}
+  - {source: sharadar, endpoint: stocks, field: lastupdated, concept: Daily Price Bar, role: lineage, raw_name: lastupdated, not_modeled: ngày nhà cung cấp sửa dòng; đổi hồi tố nên không dùng làm mốc thời gian}
+  - {source: sharadar, endpoint: funds, field: ticker, concept: Daily Price Bar, role: identity, raw_name: ticker}
+  - {source: sharadar, endpoint: funds, field: date, concept: Daily Price Bar, role: event_date, raw_name: date}
+  - {source: sharadar, endpoint: funds, field: open, concept: Daily Price Bar, role: attribute, raw_name: split_adj_open}
+  - {source: sharadar, endpoint: funds, field: high, concept: Daily Price Bar, role: attribute, raw_name: split_adj_high}
+  - {source: sharadar, endpoint: funds, field: low, concept: Daily Price Bar, role: attribute, raw_name: split_adj_low}
+  - {source: sharadar, endpoint: funds, field: close, concept: Daily Price Bar, role: attribute, raw_name: split_adj_close}
+  - {source: sharadar, endpoint: funds, field: volume, concept: Daily Price Bar, role: attribute, raw_name: volume}
+  - {source: sharadar, endpoint: funds, field: closeadj, concept: Daily Price Bar, role: attribute, raw_name: close}
+  - {source: sharadar, endpoint: funds, field: closeunadj, concept: Daily Price Bar, role: attribute, raw_name: raw_close}
+  - {source: sharadar, endpoint: funds, field: lastupdated, concept: Daily Price Bar, role: lineage, raw_name: lastupdated, not_modeled: ngày nhà cung cấp sửa dòng; đổi hồi tố nên không dùng làm mốc thời gian}
+  - {source: sharadar, endpoint: daily, field: ticker, concept: Market Cap Observation, role: identity, raw_name: ticker, not_modeled: 'đã quy về security_id qua permaticker'}
+  - {source: sharadar, endpoint: daily, field: date, concept: Market Cap Observation, role: event_date, raw_name: date}
+  - {source: sharadar, endpoint: daily, field: lastupdated, concept: Market Cap Observation, role: lineage, raw_name: lastupdated, not_modeled: ngày nhà cung cấp sửa dòng; đổi hồi tố nên không dùng làm mốc thời gian}
+  - {source: sharadar, endpoint: daily, field: ev, concept: Valuation Metric, role: attribute, raw_name: ev}
+  - {source: sharadar, endpoint: daily, field: evebit, concept: Valuation Metric, role: attribute, raw_name: evebit}
+  - {source: sharadar, endpoint: daily, field: evebitda, concept: Valuation Metric, role: attribute, raw_name: evebitda}
+  - {source: sharadar, endpoint: daily, field: marketcap, concept: Market Cap Observation, role: attribute, raw_name: marketcap}
+  - {source: sharadar, endpoint: daily, field: pb, concept: Valuation Metric, role: attribute, raw_name: pb}
+  - {source: sharadar, endpoint: daily, field: pe, concept: Valuation Metric, role: attribute, raw_name: pe}
+  - {source: sharadar, endpoint: daily, field: ps, concept: Valuation Metric, role: attribute, raw_name: ps}
+  - {source: sharadar, endpoint: fundamentals, field: ticker, concept: Listing, role: identity, raw_name: ticker}
+  - {source: sharadar, endpoint: fundamentals, field: dimension, concept: Fiscal Period, role: identity, raw_name: dimension}
+  - {source: sharadar, endpoint: fundamentals, field: calendardate, concept: Fiscal Period, role: identity, raw_name: calendardate}
+  - {source: sharadar, endpoint: fundamentals, field: date, concept: Financial Report Document, role: known_from_date, raw_name: date}
+  - {source: sharadar, endpoint: fundamentals, field: reportperiod, concept: Fiscal Period, role: event_date, raw_name: reportperiod}
+  - {source: sharadar, endpoint: fundamentals, field: fiscalperiod, concept: Fiscal Period, role: identity, raw_name: fiscalperiod}
+  - {source: sharadar, endpoint: fundamentals, field: lastupdated, concept: Financial Report Document, role: lineage, raw_name: lastupdated, not_modeled: ngày nhà cung cấp sửa dòng; đổi hồi tố nên không dùng làm mốc thời gian}
+  - {source: sharadar, endpoint: fundamentals, field: accoci, concept: Balance Sheet Statement, role: attribute, raw_name: accoci}
+  - {source: sharadar, endpoint: fundamentals, field: assets, concept: Balance Sheet Statement, role: attribute, raw_name: assets}
+  - {source: sharadar, endpoint: fundamentals, field: assetsavg, concept: Vendor Financial Metric, role: attribute, raw_name: assetsavg}
+  - {source: sharadar, endpoint: fundamentals, field: assetsc, concept: Balance Sheet Statement, role: attribute, raw_name: assetsc}
+  - {source: sharadar, endpoint: fundamentals, field: assetsnc, concept: Balance Sheet Statement, role: attribute, raw_name: assetsnc}
+  - {source: sharadar, endpoint: fundamentals, field: assetturnover, concept: Vendor Financial Metric, role: attribute, raw_name: assetturnover}
+  - {source: sharadar, endpoint: fundamentals, field: bvps, concept: Vendor Financial Metric, role: attribute, raw_name: bvps}
+  - {source: sharadar, endpoint: fundamentals, field: capex, concept: Cash Flow Statement, role: attribute, raw_name: capex}
+  - {source: sharadar, endpoint: fundamentals, field: cashneq, concept: Balance Sheet Statement, role: attribute, raw_name: cashneq}
+  - {source: sharadar, endpoint: fundamentals, field: cashnequsd, concept: Vendor Financial Metric, role: attribute, raw_name: cashnequsd}
+  - {source: sharadar, endpoint: fundamentals, field: cor, concept: Income Statement, role: attribute, raw_name: cor}
+  - {source: sharadar, endpoint: fundamentals, field: consolinc, concept: Income Statement, role: attribute, raw_name: consolinc}
+  - {source: sharadar, endpoint: fundamentals, field: currentratio, concept: Vendor Financial Metric, role: attribute, raw_name: currentratio}
+  - {source: sharadar, endpoint: fundamentals, field: de, concept: Vendor Financial Metric, role: attribute, raw_name: de}
+  - {source: sharadar, endpoint: fundamentals, field: debt, concept: Balance Sheet Statement, role: attribute, raw_name: debt}
+  - {source: sharadar, endpoint: fundamentals, field: debtc, concept: Balance Sheet Statement, role: attribute, raw_name: debtc}
+  - {source: sharadar, endpoint: fundamentals, field: debtnc, concept: Balance Sheet Statement, role: attribute, raw_name: debtnc}
+  - {source: sharadar, endpoint: fundamentals, field: debtusd, concept: Vendor Financial Metric, role: attribute, raw_name: debtusd}
+  - {source: sharadar, endpoint: fundamentals, field: deferredrev, concept: Balance Sheet Statement, role: attribute, raw_name: deferredrev}
+  - {source: sharadar, endpoint: fundamentals, field: depamor, concept: Cash Flow Statement, role: attribute, raw_name: depamor}
+  - {source: sharadar, endpoint: fundamentals, field: deposits, concept: Balance Sheet Statement, role: attribute, raw_name: deposits}
+  - {source: sharadar, endpoint: fundamentals, field: divyield, concept: Vendor Financial Metric, role: attribute, raw_name: divyield}
+  - {source: sharadar, endpoint: fundamentals, field: dps, concept: Income Statement, role: attribute, raw_name: dps}
+  - {source: sharadar, endpoint: fundamentals, field: ebit, concept: Income Statement, role: attribute, raw_name: ebit}
+  - {source: sharadar, endpoint: fundamentals, field: ebitda, concept: Income Statement, role: attribute, raw_name: ebitda}
+  - {source: sharadar, endpoint: fundamentals, field: ebitdamargin, concept: Vendor Financial Metric, role: attribute, raw_name: ebitdamargin}
+  - {source: sharadar, endpoint: fundamentals, field: ebitdausd, concept: Vendor Financial Metric, role: attribute, raw_name: ebitdausd}
+  - {source: sharadar, endpoint: fundamentals, field: ebitusd, concept: Vendor Financial Metric, role: attribute, raw_name: ebitusd}
+  - {source: sharadar, endpoint: fundamentals, field: ebt, concept: Income Statement, role: attribute, raw_name: ebt}
+  - {source: sharadar, endpoint: fundamentals, field: eps, concept: Income Statement, role: attribute, raw_name: eps}
+  - {source: sharadar, endpoint: fundamentals, field: epsdil, concept: Income Statement, role: attribute, raw_name: epsdil}
+  - {source: sharadar, endpoint: fundamentals, field: epsusd, concept: Vendor Financial Metric, role: attribute, raw_name: epsusd}
+  - {source: sharadar, endpoint: fundamentals, field: equity, concept: Balance Sheet Statement, role: attribute, raw_name: equity}
+  - {source: sharadar, endpoint: fundamentals, field: equityavg, concept: Vendor Financial Metric, role: attribute, raw_name: equityavg}
+  - {source: sharadar, endpoint: fundamentals, field: equityusd, concept: Vendor Financial Metric, role: attribute, raw_name: equityusd}
+  - {source: sharadar, endpoint: fundamentals, field: ev, concept: Valuation Metric, role: attribute, raw_name: ev}
+  - {source: sharadar, endpoint: fundamentals, field: evebit, concept: Valuation Metric, role: attribute, raw_name: evebit}
+  - {source: sharadar, endpoint: fundamentals, field: evebitda, concept: Valuation Metric, role: attribute, raw_name: evebitda}
+  - {source: sharadar, endpoint: fundamentals, field: fcf, concept: Vendor Financial Metric, role: attribute, raw_name: fcf}
+  - {source: sharadar, endpoint: fundamentals, field: fcfps, concept: Vendor Financial Metric, role: attribute, raw_name: fcfps}
+  - {source: sharadar, endpoint: fundamentals, field: fxusd, concept: Vendor Financial Metric, role: attribute, raw_name: fxusd}
+  - {source: sharadar, endpoint: fundamentals, field: gp, concept: Income Statement, role: attribute, raw_name: gp}
+  - {source: sharadar, endpoint: fundamentals, field: grossmargin, concept: Vendor Financial Metric, role: attribute, raw_name: grossmargin}
+  - {source: sharadar, endpoint: fundamentals, field: intangibles, concept: Balance Sheet Statement, role: attribute, raw_name: intangibles}
+  - {source: sharadar, endpoint: fundamentals, field: intexp, concept: Income Statement, role: attribute, raw_name: intexp}
+  - {source: sharadar, endpoint: fundamentals, field: invcap, concept: Vendor Financial Metric, role: attribute, raw_name: invcap}
+  - {source: sharadar, endpoint: fundamentals, field: invcapavg, concept: Vendor Financial Metric, role: attribute, raw_name: invcapavg}
+  - {source: sharadar, endpoint: fundamentals, field: inventory, concept: Balance Sheet Statement, role: attribute, raw_name: inventory}
+  - {source: sharadar, endpoint: fundamentals, field: investments, concept: Balance Sheet Statement, role: attribute, raw_name: investments}
+  - {source: sharadar, endpoint: fundamentals, field: investmentsc, concept: Balance Sheet Statement, role: attribute, raw_name: investmentsc}
+  - {source: sharadar, endpoint: fundamentals, field: investmentsnc, concept: Balance Sheet Statement, role: attribute, raw_name: investmentsnc}
+  - {source: sharadar, endpoint: fundamentals, field: liabilities, concept: Balance Sheet Statement, role: attribute, raw_name: liabilities}
+  - {source: sharadar, endpoint: fundamentals, field: liabilitiesc, concept: Balance Sheet Statement, role: attribute, raw_name: liabilitiesc}
+  - {source: sharadar, endpoint: fundamentals, field: liabilitiesnc, concept: Balance Sheet Statement, role: attribute, raw_name: liabilitiesnc}
+  - {source: sharadar, endpoint: fundamentals, field: marketcap, concept: Market Cap Observation, role: attribute, raw_name: marketcap}
+  - {source: sharadar, endpoint: fundamentals, field: ncf, concept: Cash Flow Statement, role: attribute, raw_name: ncf}
+  - {source: sharadar, endpoint: fundamentals, field: ncfbus, concept: Cash Flow Statement, role: attribute, raw_name: ncfbus}
+  - {source: sharadar, endpoint: fundamentals, field: ncfcommon, concept: Cash Flow Statement, role: attribute, raw_name: ncfcommon}
+  - {source: sharadar, endpoint: fundamentals, field: ncfdebt, concept: Cash Flow Statement, role: attribute, raw_name: ncfdebt}
+  - {source: sharadar, endpoint: fundamentals, field: ncfdiv, concept: Cash Flow Statement, role: attribute, raw_name: ncfdiv}
+  - {source: sharadar, endpoint: fundamentals, field: ncff, concept: Cash Flow Statement, role: attribute, raw_name: ncff}
+  - {source: sharadar, endpoint: fundamentals, field: ncfi, concept: Cash Flow Statement, role: attribute, raw_name: ncfi}
+  - {source: sharadar, endpoint: fundamentals, field: ncfinv, concept: Cash Flow Statement, role: attribute, raw_name: ncfinv}
+  - {source: sharadar, endpoint: fundamentals, field: ncfo, concept: Cash Flow Statement, role: attribute, raw_name: ncfo}
+  - {source: sharadar, endpoint: fundamentals, field: ncfx, concept: Cash Flow Statement, role: attribute, raw_name: ncfx}
+  - {source: sharadar, endpoint: fundamentals, field: netinc, concept: Income Statement, role: attribute, raw_name: netinc}
+  - {source: sharadar, endpoint: fundamentals, field: netinccmn, concept: Income Statement, role: attribute, raw_name: netinccmn}
+  - {source: sharadar, endpoint: fundamentals, field: netinccmnusd, concept: Vendor Financial Metric, role: attribute, raw_name: netinccmnusd}
+  - {source: sharadar, endpoint: fundamentals, field: netincdis, concept: Income Statement, role: attribute, raw_name: netincdis}
+  - {source: sharadar, endpoint: fundamentals, field: netincnci, concept: Income Statement, role: attribute, raw_name: netincnci}
+  - {source: sharadar, endpoint: fundamentals, field: netmargin, concept: Vendor Financial Metric, role: attribute, raw_name: netmargin}
+  - {source: sharadar, endpoint: fundamentals, field: opex, concept: Income Statement, role: attribute, raw_name: opex}
+  - {source: sharadar, endpoint: fundamentals, field: opinc, concept: Income Statement, role: attribute, raw_name: opinc}
+  - {source: sharadar, endpoint: fundamentals, field: payables, concept: Balance Sheet Statement, role: attribute, raw_name: payables}
+  - {source: sharadar, endpoint: fundamentals, field: payoutratio, concept: Vendor Financial Metric, role: attribute, raw_name: payoutratio}
+  - {source: sharadar, endpoint: fundamentals, field: pb, concept: Valuation Metric, role: attribute, raw_name: pb}
+  - {source: sharadar, endpoint: fundamentals, field: pe, concept: Valuation Metric, role: attribute, raw_name: pe}
+  - {source: sharadar, endpoint: fundamentals, field: pe1, concept: Vendor Financial Metric, role: attribute, raw_name: pe1}
+  - {source: sharadar, endpoint: fundamentals, field: ppnenet, concept: Balance Sheet Statement, role: attribute, raw_name: ppnenet}
+  - {source: sharadar, endpoint: fundamentals, field: prefdivis, concept: Income Statement, role: attribute, raw_name: prefdivis}
+  - {source: sharadar, endpoint: fundamentals, field: price, concept: Vendor Financial Metric, role: attribute, raw_name: price}
+  - {source: sharadar, endpoint: fundamentals, field: ps, concept: Valuation Metric, role: attribute, raw_name: ps}
+  - {source: sharadar, endpoint: fundamentals, field: ps1, concept: Vendor Financial Metric, role: attribute, raw_name: ps1}
+  - {source: sharadar, endpoint: fundamentals, field: receivables, concept: Balance Sheet Statement, role: attribute, raw_name: receivables}
+  - {source: sharadar, endpoint: fundamentals, field: retearn, concept: Balance Sheet Statement, role: attribute, raw_name: retearn}
+  - {source: sharadar, endpoint: fundamentals, field: revenue, concept: Income Statement, role: attribute, raw_name: revenue}
+  - {source: sharadar, endpoint: fundamentals, field: revenueusd, concept: Vendor Financial Metric, role: attribute, raw_name: revenueusd}
+  - {source: sharadar, endpoint: fundamentals, field: rnd, concept: Income Statement, role: attribute, raw_name: rnd}
+  - {source: sharadar, endpoint: fundamentals, field: roa, concept: Vendor Financial Metric, role: attribute, raw_name: roa}
+  - {source: sharadar, endpoint: fundamentals, field: roe, concept: Vendor Financial Metric, role: attribute, raw_name: roe}
+  - {source: sharadar, endpoint: fundamentals, field: roic, concept: Vendor Financial Metric, role: attribute, raw_name: roic}
+  - {source: sharadar, endpoint: fundamentals, field: ros, concept: Vendor Financial Metric, role: attribute, raw_name: ros}
+  - {source: sharadar, endpoint: fundamentals, field: sbcomp, concept: Cash Flow Statement, role: attribute, raw_name: sbcomp}
+  - {source: sharadar, endpoint: fundamentals, field: sgna, concept: Income Statement, role: attribute, raw_name: sgna}
+  - {source: sharadar, endpoint: fundamentals, field: sharefactor, concept: Share Count Observation, role: attribute, raw_name: sharefactor}
+  - {source: sharadar, endpoint: fundamentals, field: sharesbas, concept: Share Count Observation, role: attribute, raw_name: sharesbas}
+  - {source: sharadar, endpoint: fundamentals, field: shareswa, concept: Income Statement, role: attribute, raw_name: shareswa}
+  - {source: sharadar, endpoint: fundamentals, field: shareswadil, concept: Income Statement, role: attribute, raw_name: shareswadil}
+  - {source: sharadar, endpoint: fundamentals, field: sps, concept: Vendor Financial Metric, role: attribute, raw_name: sps}
+  - {source: sharadar, endpoint: fundamentals, field: tangibles, concept: Vendor Financial Metric, role: attribute, raw_name: tangibles}
+  - {source: sharadar, endpoint: fundamentals, field: taxassets, concept: Balance Sheet Statement, role: attribute, raw_name: taxassets}
+  - {source: sharadar, endpoint: fundamentals, field: taxexp, concept: Income Statement, role: attribute, raw_name: taxexp}
+  - {source: sharadar, endpoint: fundamentals, field: taxliabilities, concept: Balance Sheet Statement, role: attribute, raw_name: taxliabilities}
+  - {source: sharadar, endpoint: fundamentals, field: tbvps, concept: Vendor Financial Metric, role: attribute, raw_name: tbvps}
+  - {source: sharadar, endpoint: fundamentals, field: workingcapital, concept: Vendor Financial Metric, role: attribute, raw_name: workingcapital}
+  - {source: sharadar, endpoint: actions, field: date, concept: Corporate Action, role: event_date, raw_name: date}
+  - {source: sharadar, endpoint: actions, field: action, concept: Corporate Action, role: identity, raw_name: action}
+  - {source: sharadar, endpoint: actions, field: ticker, concept: Corporate Action, role: identity, raw_name: ticker}
+  - {source: sharadar, endpoint: actions, field: name, concept: Legal Entity, role: attribute, raw_name: name}
+  - {source: sharadar, endpoint: actions, field: value, concept: Corporate Action, role: attribute, raw_name: value}
+  - {source: sharadar, endpoint: actions, field: contraticker, concept: Corporate Action, role: reference, raw_name: contraticker}
+  - {source: sharadar, endpoint: actions, field: contraname, concept: Legal Entity, role: attribute, raw_name: contraname}
+  - {source: sharadar, endpoint: events, field: ticker, concept: Material Event, role: identity, raw_name: ticker}
+  - {source: sharadar, endpoint: events, field: date, concept: Material Event, role: known_from_date, raw_name: date}
+  - {source: sharadar, endpoint: events, field: eventcodes, concept: Material Event, role: attribute, raw_name: eventcodes}
+  - {source: sharadar, endpoint: sp500, field: date, concept: Index Membership, role: event_date, raw_name: date}
+  - {source: sharadar, endpoint: sp500, field: action, concept: Index Membership, role: identity, raw_name: action}
+  - {source: sharadar, endpoint: sp500, field: ticker, concept: Index Membership, role: identity, raw_name: ticker}
+  - {source: sharadar, endpoint: sp500, field: name, concept: Legal Entity, role: attribute, raw_name: name, not_modeled: tên công ty lặp lại; tên chuẩn lấy từ bảng tickers}
+  - {source: sharadar, endpoint: sp500, field: contraticker, concept: Index Membership, role: reference, raw_name: contraticker, not_modeled: 'mã đối ứng khi thay thành phần; chỉ là ghi chú, thành viên đã tính từ added/removed'}
+  - {source: sharadar, endpoint: sp500, field: contraname, concept: Legal Entity, role: attribute, raw_name: contraname, not_modeled: tên công ty lặp lại; tên chuẩn lấy từ bảng tickers}
+  - {source: sharadar, endpoint: sp500, field: note, concept: Index Membership, role: attribute, raw_name: note}
+  - {source: sharadar, endpoint: insiders, field: ticker, concept: Insider Transaction, role: identity, raw_name: ticker, not_modeled: 'đã quy về security_id qua permaticker'}
+  - {source: sharadar, endpoint: insiders, field: date, concept: Insider Transaction, role: known_from_date, raw_name: date}
+  - {source: sharadar, endpoint: insiders, field: formtype, concept: Insider Transaction, role: identity, raw_name: formtype}
+  - {source: sharadar, endpoint: insiders, field: ownername, concept: Corporate Insider, role: identity, raw_name: ownername}
+  - {source: sharadar, endpoint: insiders, field: officertitle, concept: Insider Transaction, role: attribute, raw_name: officertitle}
+  - {source: sharadar, endpoint: insiders, field: isdirector, concept: Insider Transaction, role: attribute, raw_name: isdirector}
+  - {source: sharadar, endpoint: insiders, field: isofficer, concept: Insider Transaction, role: attribute, raw_name: isofficer}
+  - {source: sharadar, endpoint: insiders, field: istenpercentowner, concept: Insider Transaction, role: attribute, raw_name: istenpercentowner}
+  - {source: sharadar, endpoint: insiders, field: transactiondate, concept: Insider Transaction, role: event_date, raw_name: transactiondate}
+  - {source: sharadar, endpoint: insiders, field: securityadcode, concept: Insider Transaction, role: attribute, raw_name: securityadcode}
+  - {source: sharadar, endpoint: insiders, field: transactioncode, concept: Insider Transaction Type, role: reference, raw_name: transactioncode}
+  - {source: sharadar, endpoint: insiders, field: sharesownedbeforetransaction, concept: Insider Transaction, role: attribute, raw_name: sharesownedbeforetransaction}
+  - {source: sharadar, endpoint: insiders, field: transactionshares, concept: Insider Transaction, role: attribute, raw_name: transactionshares}
+  - {source: sharadar, endpoint: insiders, field: sharesownedfollowingtransaction, concept: Insider Transaction, role: attribute, raw_name: sharesownedfollowingtransaction}
+  - {source: sharadar, endpoint: insiders, field: transactionpricepershare, concept: Insider Transaction, role: attribute, raw_name: transactionpricepershare}
+  - {source: sharadar, endpoint: insiders, field: transactionvalue, concept: Insider Transaction, role: attribute, raw_name: transactionvalue}
+  - {source: sharadar, endpoint: insiders, field: securitytitle, concept: Insider Transaction, role: attribute, raw_name: securitytitle}
+  - {source: sharadar, endpoint: insiders, field: directorindirect, concept: Insider Transaction, role: attribute, raw_name: directorindirect}
+  - {source: sharadar, endpoint: insiders, field: natureofownership, concept: Insider Transaction, role: attribute, raw_name: natureofownership}
+  - {source: sharadar, endpoint: insiders, field: dateexercisable, concept: Insider Transaction, role: attribute, raw_name: dateexercisable}
+  - {source: sharadar, endpoint: insiders, field: priceexercisable, concept: Insider Transaction, role: attribute, raw_name: priceexercisable}
+  - {source: sharadar, endpoint: insiders, field: expirationdate, concept: Insider Transaction, role: attribute, raw_name: expirationdate}
+  - {source: sharadar, endpoint: insiders, field: rownum, concept: Insider Transaction, role: identity, raw_name: rownum}
+  - {source: sharadar, endpoint: holdings_ticker, field: date, concept: Institutional Holding Summary, role: event_date, raw_name: date}
+  - {source: sharadar, endpoint: holdings_ticker, field: ticker, concept: Institutional Holding Summary, role: identity, raw_name: ticker, not_modeled: 'đã quy về security_id qua permaticker'}
+  - {source: sharadar, endpoint: holdings_ticker, field: name, concept: Legal Entity, role: attribute, raw_name: name, not_modeled: tên công ty lặp lại; tên chuẩn lấy từ bảng tickers}
+  - {source: sharadar, endpoint: holdings_ticker, field: shrholders, concept: Institutional Holding Summary, role: attribute, raw_name: shrholders}
+  - {source: sharadar, endpoint: holdings_ticker, field: cllholders, concept: Institutional Holding Summary, role: attribute, raw_name: cllholders}
+  - {source: sharadar, endpoint: holdings_ticker, field: putholders, concept: Institutional Holding Summary, role: attribute, raw_name: putholders}
+  - {source: sharadar, endpoint: holdings_ticker, field: wntholders, concept: Institutional Holding Summary, role: attribute, raw_name: wntholders}
+  - {source: sharadar, endpoint: holdings_ticker, field: dbtholders, concept: Institutional Holding Summary, role: attribute, raw_name: dbtholders}
+  - {source: sharadar, endpoint: holdings_ticker, field: prfholders, concept: Institutional Holding Summary, role: attribute, raw_name: prfholders}
+  - {source: sharadar, endpoint: holdings_ticker, field: fndholders, concept: Institutional Holding Summary, role: attribute, raw_name: fndholders}
+  - {source: sharadar, endpoint: holdings_ticker, field: undholders, concept: Institutional Holding Summary, role: attribute, raw_name: undholders}
+  - {source: sharadar, endpoint: holdings_ticker, field: shrunits, concept: Institutional Holding Summary, role: attribute, raw_name: shrunits}
+  - {source: sharadar, endpoint: holdings_ticker, field: cllunits, concept: Institutional Holding Summary, role: attribute, raw_name: cllunits}
+  - {source: sharadar, endpoint: holdings_ticker, field: putunits, concept: Institutional Holding Summary, role: attribute, raw_name: putunits}
+  - {source: sharadar, endpoint: holdings_ticker, field: wntunits, concept: Institutional Holding Summary, role: attribute, raw_name: wntunits}
+  - {source: sharadar, endpoint: holdings_ticker, field: dbtunits, concept: Institutional Holding Summary, role: attribute, raw_name: dbtunits}
+  - {source: sharadar, endpoint: holdings_ticker, field: prfunits, concept: Institutional Holding Summary, role: attribute, raw_name: prfunits}
+  - {source: sharadar, endpoint: holdings_ticker, field: fndunits, concept: Institutional Holding Summary, role: attribute, raw_name: fndunits}
+  - {source: sharadar, endpoint: holdings_ticker, field: undunits, concept: Institutional Holding Summary, role: attribute, raw_name: undunits}
+  - {source: sharadar, endpoint: holdings_ticker, field: shrvalue, concept: Institutional Holding Summary, role: attribute, raw_name: shrvalue}
+  - {source: sharadar, endpoint: holdings_ticker, field: cllvalue, concept: Institutional Holding Summary, role: attribute, raw_name: cllvalue}
+  - {source: sharadar, endpoint: holdings_ticker, field: putvalue, concept: Institutional Holding Summary, role: attribute, raw_name: putvalue}
+  - {source: sharadar, endpoint: holdings_ticker, field: wntvalue, concept: Institutional Holding Summary, role: attribute, raw_name: wntvalue}
+  - {source: sharadar, endpoint: holdings_ticker, field: dbtvalue, concept: Institutional Holding Summary, role: attribute, raw_name: dbtvalue}
+  - {source: sharadar, endpoint: holdings_ticker, field: prfvalue, concept: Institutional Holding Summary, role: attribute, raw_name: prfvalue}
+  - {source: sharadar, endpoint: holdings_ticker, field: fndvalue, concept: Institutional Holding Summary, role: attribute, raw_name: fndvalue}
+  - {source: sharadar, endpoint: holdings_ticker, field: undvalue, concept: Institutional Holding Summary, role: attribute, raw_name: undvalue}
+  - {source: sharadar, endpoint: holdings_ticker, field: totalvalue, concept: Institutional Holding Summary, role: attribute, raw_name: totalvalue}
+  - {source: sharadar, endpoint: holdings_ticker, field: percentoftotal, concept: Institutional Holding Summary, role: attribute, raw_name: percentoftotal}
+  - {source: alpaca, endpoint: daily_bars, field: symbol, concept: Alpaca Daily Bar, role: identity, raw_name: symbol}
+  - {source: alpaca, endpoint: daily_bars, field: date, concept: Alpaca Daily Bar, role: event_date, raw_name: date}
+  - {source: alpaca, endpoint: daily_bars, field: open, concept: Alpaca Daily Bar, role: attribute, raw_name: raw_open}
+  - {source: alpaca, endpoint: daily_bars, field: high, concept: Alpaca Daily Bar, role: attribute, raw_name: raw_high}
+  - {source: alpaca, endpoint: daily_bars, field: low, concept: Alpaca Daily Bar, role: attribute, raw_name: raw_low}
+  - {source: alpaca, endpoint: daily_bars, field: close, concept: Alpaca Daily Bar, role: attribute, raw_name: raw_close}
+  - {source: alpaca, endpoint: daily_bars, field: volume, concept: Alpaca Daily Bar, role: attribute, raw_name: raw_volume}
+  - {source: alpaca, endpoint: daily_bars, field: vwap, concept: Alpaca Daily Bar, role: attribute, raw_name: raw_vwap}
+  - {source: alpaca, endpoint: daily_bars, field: trade_count, concept: Alpaca Daily Bar, role: attribute, raw_name: trade_count}
