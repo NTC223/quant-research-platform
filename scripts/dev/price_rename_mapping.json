@@ -1,0 +1,15 @@
+{
+  "rename": {
+    "raw.raw_sharadar_stocks": {"closeunadj": "raw_close", "open": "split_adj_open", "high": "split_adj_high", "low": "split_adj_low", "close": "split_adj_close", "closeadj": "close"},
+    "raw.raw_alpaca_daily_bars": {"open": "raw_open", "high": "raw_high", "low": "raw_low", "close": "raw_close", "volume": "raw_volume", "vwap": "raw_vwap"},
+    "standardize.std_tx_daily_price_bar": {"open": "raw_open", "high": "raw_high", "low": "raw_low", "close": "raw_close", "volume": "raw_volume"},
+    "curated.__fam_price": {"open": "raw_open", "high": "raw_high", "low": "raw_low", "close": "raw_close", "volume": "raw_volume", "adj_open": "open", "adj_high": "high", "adj_low": "low", "adj_close": "close", "adj_volume": "volume"},
+    "curated.curated_alpha_fields_daily": {"open": "raw_open", "high": "raw_high", "low": "raw_low", "close": "raw_close", "volume": "raw_volume", "adj_open": "open", "adj_high": "high", "adj_low": "low", "adj_close": "close", "adj_volume": "volume", "vwap": "raw_vwap"},
+    "curated.__fam_vwap": {"vwap": "raw_vwap"}
+  },
+  "allow_changed": {},
+  "dropped": {
+    "curated.__fam_price": ["adj_dollar_volume"],
+    "curated.curated_alpha_fields_daily": ["adj_dollar_volume"]
+  }
+}

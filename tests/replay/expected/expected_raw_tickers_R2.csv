@@ -1,0 +1,8 @@
+source_table,permaticker,valid_from_run,valid_to_run,ticker,name,isdelisted,lastpricedate
+SEP,900003,2026-11-06,2026-11-12,FXC,Gamma Ltd,N,2026-11-27
+SEP,900003,2026-11-12,,FXC_NEW,Gamma Ltd,N,2026-11-27
+SEP,900004,2026-11-06,2026-11-12,FXD,Delta Co,N,2026-11-27
+SEP,900004,2026-11-12,,FXD_NEW,Delta Co,N,2026-11-27
+SEP,900007,2026-11-06,,FXG,Eta Holdings,Y,2016-11-15
+SEP,900009,2026-11-06,2026-11-12,NANO,Forge Nano,N,2026-11-27
+SEP,900009,2026-11-12,,NANO,Forge Nano,N,2026-11-27

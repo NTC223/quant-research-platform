@@ -1,0 +1,6 @@
+permaticker,date,action,contraticker,contraname,valid_from_run,valid_to_run,value
+900002,2026-11-10,dividend,N/A,N/A,2026-11-12,,0.25
+900003,2026-11-12,tickerchangefrom,FXC,N/A,2026-11-12,,
+900003,2026-11-12,tickerchangeto,FXC_NEW,N/A,2026-11-12,,
+900004,2026-11-12,tickerchangefrom,FXD,N/A,2026-11-12,,
+900004,2026-11-12,tickerchangeto,FXD_NEW,N/A,2026-11-12,,
