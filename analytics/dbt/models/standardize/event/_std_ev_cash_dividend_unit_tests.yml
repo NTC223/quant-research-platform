@@ -1,0 +1,172 @@
+unit_tests:
+  - name: dividend_raw_basis_same_across_vintages
+    description: >
+      I6 / Review Focus 2. Cổ tức không hưởng quyền 2026-09-15 (thứ Ba), 1,00 USD/cp nền thô. R0 giao value 1,00 (chưa có split);
+      R1 giao lại value 0,50 (đã chia 2:1). Cả hai quy về 1,00 -> một phiên bản standardize.
+    model: std_ev_cash_dividend
+    given:
+      - input: source('raw', 'raw_load_log')
+        rows:
+          - {source: sharadar, endpoint: stocks, run_date: 2026-09-21, mode: backfill}
+          - {source: sharadar, endpoint: stocks, run_date: 2026-10-03, mode: incremental}
+      - input: source('raw', 'raw_sharadar_stocks')
+        rows:
+          - {permaticker: 7, date: 2026-09-14, raw_close: 100.0, split_adj_close: 100.0, valid_from_run: 2026-09-21, valid_to_run: 2026-10-03}
+          - {permaticker: 7, date: 2026-09-14, raw_close: 100.0, split_adj_close: 50.0,  valid_from_run: 2026-10-03, valid_to_run: null}
+      - input: source('raw', 'raw_sharadar_funds')
+        rows: []
+      - input: source('raw', 'raw_sharadar_actions')
+        rows:
+          - {permaticker: 7, ticker: SEVN, date: 2026-09-15, action: dividend, value: 1.00, contraticker: null, contraname: null, valid_from_run: 2026-09-21, valid_to_run: 2026-10-03, load_mode: backfill, requested_at: '2026-09-21 20:00:00'}
+          - {permaticker: 7, ticker: SEVN, date: 2026-09-15, action: dividend, value: 0.50, contraticker: null, contraname: null, valid_from_run: 2026-10-03, valid_to_run: null, load_mode: incremental, requested_at: '2026-10-03 20:00:00'}
+          - {permaticker: 7, ticker: SEVN, date: 2026-10-01, action: split, value: 2.0, contraticker: null, contraname: null, valid_from_run: 2026-10-03, valid_to_run: null, load_mode: incremental, requested_at: '2026-10-03 20:00:00'}
+      - input: source('raw', 'raw_sharadar_tickers')
+        rows:
+          - {source_table: SEP, permaticker: 7, ticker: SEVN, currency: USD, valid_from_run: 2026-09-21, valid_to_run: null}
+      - input: ref('std_pd_security_identifier')
+        rows:
+          - {scheme: sharadar_permaticker, identifier_value: '7', security_id: S7}
+      - input: ref('std_pd_security')
+        rows:
+          - {security_id: S7, cik: '7'}
+      - input: ref('std_cm_session_calendar')
+        rows:
+          - {calendar_date: 2026-09-14, is_session: true}
+          - {calendar_date: 2026-09-15, is_session: true}
+          - {calendar_date: 2026-09-21, is_session: true}
+          - {calendar_date: 2026-10-01, is_session: true}
+          - {calendar_date: 2026-10-02, is_session: true}
+          - {calendar_date: 2026-10-03, is_session: false}
+    expect:
+      rows:
+        - {security_id: S7, ex_dividend_date: 2026-09-15, dividend: 1.0}
+
+  - name: dividend_before_window_uses_anchor
+    description: >
+      mốc neo w, D7 bước 5: raw_load_log stocks có R0 = 09-21, R1 = 10-03, R2 = 10-20 -> S(R2) = 10-03 - 10 = 09-23.
+      Cổ tức 2026-09-15 chỉ có MỘT phiên bản raw, giao ở R2 với load_mode: incremental, value 0,50 (đã chia).
+      stocks: phiên 09-14 chỉ có phiên bản R0 (nền cũ, không dùng); phiên 2026-10-02 có phiên bản R2 (raw 60, split_adj 60);
+      d = 09-14 < S -> w = 10-02; split 10-01 (value 2, phiên bản R2) in (09-14, 10-02] -> P = 2 -> dividend = 1.0.
+    model: std_ev_cash_dividend
+    given:
+      - input: source('raw', 'raw_load_log')
+        rows:
+          - {source: sharadar, endpoint: stocks, run_date: 2026-09-21, mode: backfill}
+          - {source: sharadar, endpoint: stocks, run_date: 2026-10-03, mode: incremental}
+          - {source: sharadar, endpoint: stocks, run_date: 2026-10-20, mode: incremental}
+      - input: source('raw', 'raw_sharadar_stocks')
+        rows:
+          - {permaticker: 7, date: 2026-09-14, raw_close: 100.0, split_adj_close: 100.0, valid_from_run: 2026-09-21, valid_to_run: null}
+          - {permaticker: 7, date: 2026-10-02, raw_close: 60.0, split_adj_close: 60.0, valid_from_run: 2026-10-20, valid_to_run: null}
+      - input: source('raw', 'raw_sharadar_funds')
+        rows: []
+      - input: source('raw', 'raw_sharadar_actions')
+        rows:
+          - {permaticker: 7, ticker: SEVN, date: 2026-09-15, action: dividend, value: 0.50, contraticker: null, contraname: null, valid_from_run: 2026-10-20, valid_to_run: null, load_mode: incremental, requested_at: '2026-10-20 20:00:00'}
+          - {permaticker: 7, ticker: SEVN, date: 2026-10-01, action: split, value: 2.0, contraticker: null, contraname: null, valid_from_run: 2026-10-20, valid_to_run: null, load_mode: incremental, requested_at: '2026-10-20 20:00:00'}
+      - input: source('raw', 'raw_sharadar_tickers')
+        rows:
+          - {source_table: SEP, permaticker: 7, ticker: SEVN, currency: USD, valid_from_run: 2026-09-21, valid_to_run: null}
+      - input: ref('std_pd_security_identifier')
+        rows:
+          - {scheme: sharadar_permaticker, identifier_value: '7', security_id: S7}
+      - input: ref('std_pd_security')
+        rows:
+          - {security_id: S7, cik: '7'}
+      - input: ref('std_cm_session_calendar')
+        rows:
+          - {calendar_date: 2026-09-14, is_session: true}
+          - {calendar_date: 2026-09-15, is_session: true}
+          - {calendar_date: 2026-10-01, is_session: true}
+          - {calendar_date: 2026-10-02, is_session: true}
+          - {calendar_date: 2026-10-20, is_session: true}
+    expect:
+      rows:
+        - {security_id: S7, ex_dividend_date: 2026-09-15, dividend: 1.0}
+
+  - name: dividend_ex_date_after_holiday
+    description: >
+      ngày không hưởng quyền 2026-09-08 (thứ Ba, sau Lễ Lao động thứ Hai 09-07). stocks có phiên 2026-09-04
+      (thứ Sáu, raw 100, split_adj 100, phiên bản R0) và không có 09-05..09-07.
+      Phiên before = 09-04 -> f = 1 -> value 1,00 ra 1,00, không null.
+    model: std_ev_cash_dividend
+    given:
+      - input: source('raw', 'raw_load_log')
+        rows:
+          - {source: sharadar, endpoint: stocks, run_date: 2026-09-21, mode: backfill}
+      - input: source('raw', 'raw_sharadar_stocks')
+        rows:
+          - {permaticker: 7, date: 2026-09-04, raw_close: 100.0, split_adj_close: 100.0, valid_from_run: 2026-09-21, valid_to_run: null}
+      - input: source('raw', 'raw_sharadar_funds')
+        rows: []
+      - input: source('raw', 'raw_sharadar_actions')
+        rows:
+          - {permaticker: 7, ticker: SEVN, date: 2026-09-08, action: dividend, value: 1.00, contraticker: null, contraname: null, valid_from_run: 2026-09-21, valid_to_run: null, load_mode: backfill, requested_at: '2026-09-21 20:00:00'}
+      - input: source('raw', 'raw_sharadar_tickers')
+        rows:
+          - {source_table: SEP, permaticker: 7, ticker: SEVN, currency: USD, valid_from_run: 2026-09-21, valid_to_run: null}
+      - input: ref('std_pd_security_identifier')
+        rows:
+          - {scheme: sharadar_permaticker, identifier_value: '7', security_id: S7}
+      - input: ref('std_pd_security')
+        rows:
+          - {security_id: S7, cik: '7'}
+      - input: ref('std_cm_session_calendar')
+        rows:
+          - {calendar_date: 2026-09-04, is_session: true}
+          - {calendar_date: 2026-09-07, is_session: false}
+          - {calendar_date: 2026-09-08, is_session: true}
+          - {calendar_date: 2026-09-21, is_session: true}
+    expect:
+      rows:
+        - {security_id: S7, ex_dividend_date: 2026-09-08, dividend: 1.0}
+
+  - name: dividend_ex_date_session_distinguishes_before_vs_on_or_before
+    description: >
+      Phân biệt quy tắc 'before' (đúng, Spec §5) và 'on_or_before' (sai):
+      Ngày không hưởng quyền 2026-09-15 (thứ Ba), cũng là ngày split 2:1 có hiệu lực.
+      stocks có phiên 2026-09-14 (trước ex_date) và phiên 2026-09-15 (đúng ex_date) với giá khác nhau:
+        - 2026-09-14 (trước split): raw_close 100.0, split_adj_close 50.0 (f = 50/100 = 0.5)
+        - 2026-09-15 (ngày split): raw_close 50.0, split_adj_close 50.0 (f = 50/50 = 1.0)
+      raw_sharadar_actions giao cổ tức value 0.50 (trên nền cổ phiếu mới sau split).
+      Phép tính tay:
+        1. Quy tắc ĐÚNG ('before'):
+           - Phiên chọn: max(date < 2026-09-15) = 2026-09-14
+           - factor_close = 50.0, factor_closeunadj = 100.0
+           - dividend nền thô = round(0.50 * 100.0 / 50.0, 4) = 1.0
+        2. Quy tắc SAI ('on_or_before'):
+           - Phiên chọn: max(date <= 2026-09-15) = 2026-09-15
+           - factor_close = 50.0, factor_closeunadj = 50.0
+           - dividend nền thô = round(0.50 * 50.0 / 50.0, 4) = 0.50 (sai khác 1.0)
+    model: std_ev_cash_dividend
+    given:
+      - input: source('raw', 'raw_load_log')
+        rows:
+          - {source: sharadar, endpoint: stocks, run_date: 2026-09-21, mode: backfill}
+      - input: source('raw', 'raw_sharadar_stocks')
+        rows:
+          - {permaticker: 7, date: 2026-09-14, raw_close: 100.0, split_adj_close: 50.0, valid_from_run: 2026-09-21, valid_to_run: null}
+          - {permaticker: 7, date: 2026-09-15, raw_close: 50.0,  split_adj_close: 50.0, valid_from_run: 2026-09-21, valid_to_run: null}
+      - input: source('raw', 'raw_sharadar_funds')
+        rows: []
+      - input: source('raw', 'raw_sharadar_actions')
+        rows:
+          - {permaticker: 7, ticker: SEVN, date: 2026-09-15, action: dividend, value: 0.50, contraticker: null, contraname: null, valid_from_run: 2026-09-21, valid_to_run: null, load_mode: backfill, requested_at: '2026-09-21 20:00:00'}
+          - {permaticker: 7, ticker: SEVN, date: 2026-09-15, action: split, value: 2.0, contraticker: null, contraname: null, valid_from_run: 2026-09-21, valid_to_run: null, load_mode: backfill, requested_at: '2026-09-21 20:00:00'}
+      - input: source('raw', 'raw_sharadar_tickers')
+        rows:
+          - {source_table: SEP, permaticker: 7, ticker: SEVN, currency: USD, valid_from_run: 2026-09-21, valid_to_run: null}
+      - input: ref('std_pd_security_identifier')
+        rows:
+          - {scheme: sharadar_permaticker, identifier_value: '7', security_id: S7}
+      - input: ref('std_pd_security')
+        rows:
+          - {security_id: S7, cik: '7'}
+      - input: ref('std_cm_session_calendar')
+        rows:
+          - {calendar_date: 2026-09-14, is_session: true}
+          - {calendar_date: 2026-09-15, is_session: true}
+          - {calendar_date: 2026-09-21, is_session: true}
+    expect:
+      rows:
+        - {security_id: S7, ex_dividend_date: 2026-09-15, dividend: 1.0}

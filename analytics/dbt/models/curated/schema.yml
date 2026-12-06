@@ -1,0 +1,446 @@
+version: 2
+
+models:
+  - name: curated_dim_date
+    description: Lịch giao dịch cho engine snap biên và đếm lookback theo phiên. Thêm thuộc tính lịch cho BI (B4, spec §8.1).
+    columns:
+      - name: date
+        data_tests: [not_null, unique]
+      - name: is_trading_day
+        data_tests: [not_null]
+      - name: next_trading_day
+      - name: prev_trading_day
+      - name: loaded_at
+        data_tests: [not_null]
+      - name: year
+        data_tests: [not_null]
+      - name: quarter
+        data_tests: [not_null]
+      - name: month
+        data_tests: [not_null]
+      - name: day_of_week
+        data_tests: [not_null]
+      - name: is_month_end
+        data_tests: [not_null]
+      - name: is_quarter_end
+        data_tests: [not_null]
+
+  - name: curated_universe_membership
+    description: >
+      Rank ADV point-in-time và cờ universe membership theo quy tắc tư cách phiên trước, xếp hạng
+      trong nhóm đủ tư cách và vùng đệm (spec 2026-10-11-universe-brain-parity). Khoá (date, security_id).
+      Tập ứng viên là chứng khoán thuộc khoảng candidate_from..candidate_to theo ngày (__universe_candidate_interval);
+      một chứng khoán chỉ có dòng trong những ngày nó có thanh giá và là ứng viên. Số thành viên mỗi ngày nằm giữa top_n và exit_rank.
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns: [date, security_id]
+    columns:
+      - name: date
+        data_tests: [not_null]
+      - name: security_id
+        data_tests: [not_null]
+      - name: dollar_volume_rank
+        description: >
+          row_number() trong nhóm đủ tư cách theo is_eligible desc, adv_63 desc, security_id asc --
+          mã không đủ tư cách xếp sau mọi mã đủ tư cách để cột luôn không null và duy nhất mỗi ngày (spec U6).
+        data_tests: [not_null]
+      - name: in_top3000
+        description: >
+          Thành viên rổ TOP3000 theo thời điểm, tham số ở configs/universes/universe.yaml (spec 2026-10-16).
+        data_tests: [not_null]
+      - name: in_top2000
+        description: >
+          Thành viên rổ TOP2000 theo thời điểm, tham số ở configs/universes/universe.yaml (spec 2026-10-16).
+        data_tests: [not_null]
+      - name: in_top1000
+        description: >
+          Thành viên rổ TOP1000 theo thời điểm, tham số ở configs/universes/universe.yaml (spec 2026-10-16).
+        data_tests: [not_null]
+      - name: in_top500
+        description: >
+          Thành viên rổ TOP500 theo thời điểm, tham số ở configs/universes/universe.yaml (spec 2026-10-16).
+        data_tests: [not_null]
+      - name: in_top200
+        description: >
+          Thành viên rổ TOP200 theo thời điểm, tham số ở configs/universes/universe.yaml (spec 2026-10-16).
+        data_tests: [not_null]
+      - name: in_topsp500
+        description: >
+          Thành viên rổ TOPSP500 theo thời điểm, tham số ở configs/universes/universe.yaml (spec 2026-10-16).
+        data_tests: [not_null]
+      - name: loaded_at
+        data_tests: [not_null]
+
+
+  - name: curated_fields_price_daily
+    description: >
+      Mart họ giá cho engine -- các field giá và khối lượng theo chứng khoán, hai hệ số nền tiến
+      (price_basis_factor, split_basis_factor), khoá (date, security_id).
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns: [date, security_id]
+    columns:
+      - name: date
+        data_tests: [not_null]
+      - name: security_id
+        data_tests: [not_null]
+      - name: adv20
+        description: >
+          Trung bình khối lượng trên 20 ngày giao dịch TRƯỚC ĐÓ, KHÔNG gồm phiên hiện tại (BRAIN "adv20",
+          cổng A, spec 2026-10-16 §4.1/§5, R11-06, R16-15), quy về nền split của CHÍNH ngày đó
+          (spec 2026-10-13-price-basis-as-of-date §3.3), không phải nền neo cuối kho.
+          Đòi đủ 20 quan sát non-null trước đó, nên 20 ngày đầu mỗi mã là NULL có chủ ý.
+      - name: typical_price
+        description: >
+          Giá điển hình (raw_high + raw_low + raw_close) / 3 thấy trong chính ngày đó, nền thô
+          (spec 2026-10-13-price-basis-as-of-date §3.3).
+      - name: prev_close
+        description: >
+          raw_close của phiên trước quy về nền của ngày hôm nay (giá trị thấy trong chính ngày đó,
+          spec 2026-10-13-price-basis-as-of-date §3.3), không phải nền neo cuối kho.
+      - name: price_basis_factor
+        description: >
+          Hệ số tích luỹ TIẾN G của giá (chia tách và phân phối), nhân dồn từ dòng giá đầu của chứng khoán tới
+          ngày này, gồm ngày này (spec 2026-10-13-price-basis-as-of-date §3.2). Chỉ TỶ SỐ giữa hai ngày có nghĩa.
+        data_tests: [not_null]
+      - name: split_basis_factor
+        description: >
+          Hệ số tích luỹ TIẾN Gs chỉ của chia tách, nhân dồn từ dòng giá đầu tới ngày này, gồm ngày này
+          (spec 2026-10-13-price-basis-as-of-date §3.2). Chỉ TỶ SỐ giữa hai ngày có nghĩa.
+        data_tests: [not_null]
+      - name: split
+        description: >
+          Tỉ lệ chia tách (numerator/denominator, 2:1 -> 2.0), tại ngày giao dịch hiệu lực, bằng 1 mọi
+          ngày khác (đo trên BRAIN: R12-01, R22-08).
+        data_tests: [not_null]
+      - name: dividend
+        description: >
+          Cổ tức tiền mặt USD/cổ phiếu tại ngày ex đã snap về phiên giao dịch, bằng 0 mọi ngày khác
+          (đo trên BRAIN: C-10). KHÔNG gồm giá trị spinoff (spinoff chỉ vào hệ số điều chỉnh giá).
+        data_tests: [not_null]
+      - name: loaded_at
+        data_tests: [not_null]
+
+  - name: curated_fields_vwap_daily
+    description: >
+      Mart họ VWAP cho engine -- raw_vwap theo chứng khoán, khoá (date, security_id).
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns: [date, security_id]
+    columns:
+      - name: date
+        data_tests: [not_null]
+      - name: security_id
+        data_tests: [not_null]
+      - name: raw_vwap
+        description: >
+          Giá bình quân theo khối lượng trong ngày chưa điều chỉnh (raw VWAP), nguồn Alpaca SIP (C-07);
+          ngày thiếu bar Alpaca bù bằng typical price (raw_high + raw_low + raw_close) / 3.
+      - name: loaded_at
+        data_tests: [not_null]
+      - name: num_trades
+        description: >
+          Số lệnh khớp trong ngày (trade_count), nguồn Alpaca SIP; null vào ngày không có bar Alpaca (Q7).
+
+  - name: curated_fields_fundamental_daily
+    description: >
+      Mart họ báo cáo tài chính cho engine -- 43 field báo cáo tài chính theo chứng khoán, khoá (date, security_id).
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns: [date, security_id]
+    columns:
+      - name: date
+        data_tests: [not_null]
+      - name: security_id
+        data_tests: [not_null]
+      - name: shares_outstanding
+        description: >
+          Số cổ phiếu trên bìa báo cáo gần nhất đã nộp, quy về nền split của ngày đó: một split có
+          hiệu lực sau ngày nộp nhân số này ngay từ ngày hiệu lực, không chờ báo cáo kế tiếp.
+      - name: eps_diluted
+        description: >
+          EPS pha loãng công ty báo cáo cho quý gần nhất đã nộp, quy về nền split của ngày đó.
+      - name: free_cash_flow
+        description: >
+          operating_cash_flow + capital_expenditure. capex của Sharadar là capex ròng có dấu (âm khi
+          chi), nên phép cộng cho đúng dòng tiền tự do kể cả ở kỳ thu thanh lý vượt chi.
+      - name: total_equity
+        description: >
+          Vốn thuộc cổ đông công ty mẹ (equity_parent). Cùng giá trị với common_equity: nguồn không
+          tách cổ phần ưu đãi.
+      - name: loaded_at
+        data_tests: [not_null]
+
+  - name: curated_fields_group_daily
+    description: >
+      Mart họ phân nhóm/ngành cho engine -- 6 field phân nhóm theo chứng khoán, khoá (date, security_id).
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns: [date, security_id]
+    columns:
+      - name: date
+        data_tests: [not_null]
+      - name: security_id
+        data_tests: [not_null]
+      - name: vendor_sector
+        description: >
+          Phân loại ngành cấp 1 theo taxonomy của nhà cung cấp (vendor taxonomy, không phải GICS chuẩn).
+      - name: vendor_industry
+        description: >
+          Phân loại ngành cấp 2 theo taxonomy của nhà cung cấp (vendor taxonomy, không phải GICS chuẩn).
+      - name: market
+        description: >
+          Market grouping (BRAIN) -- thị trường niêm yết. Mọi chứng khoán của nguồn hiện tại là 'US'.
+          KHÔNG liên quan tới setting neutralization='market' (setting đó nghĩa là trung hoà toàn thị trường).
+      - name: exchange
+        description: >
+          Exchange grouping (BRAIN) -- sàn niêm yết tại ngày đó, từ std_ar_listing.exchange_code.
+      - name: country
+        description: >
+          Country grouping (BRAIN) -- mã quốc gia ISO của pháp nhân, từ std_ip_legal_entity.country_code,
+          nối qua cik của chứng khoán.
+      - name: loaded_at
+        data_tests: [not_null]
+      - name: fama_industry
+        description: >
+          Phân loại ngành 49 nhóm Fama-French, ánh xạ từ SIC qua std_ip_legal_entity.
+
+  - name: curated_fields_ratios_daily
+    description: >
+      Mart họ tỷ số tài chính cho engine -- 70 field tỷ số theo chứng khoán, khoá (date, security_id).
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns: [date, security_id]
+    columns:
+      - name: date
+        data_tests: [not_null]
+      - name: security_id
+        data_tests: [not_null]
+      - name: market_cap
+        description: >
+          Vốn hoá thị trường = close thô * shares_outstanding * share_factor (số cổ phiếu trên bìa
+          báo cáo, as-of ngày nộp, đã quy về nền split của ngày đó). Với ADR và class phụ, đã áp
+          sharefactor từ 2026-10-09; sharefactor = 0 là factor nhỏ bị vendor làm tròn về 0, coi là
+          không biết (NULL); share_factor NULL thì market_cap NULL.
+      - name: cap
+        description: >
+          Daily market capitalization in MILLIONS (BRAIN 'cap') = market_cap / 1e6.
+      - name: sharesout
+        description: >
+          Số cổ phiếu lưu hành tính bằng TRIỆU (BRAIN 'sharesout') = shares_outstanding / 1e6.
+      - name: loaded_at
+        data_tests: [not_null]
+
+  - name: curated_fields_rolling_daily
+    description: >
+      Mart họ rolling fields cho engine -- 35 field cửa sổ trượt theo chứng khoán, khoá (date, security_id) (spec 2026-10-26 §4.2, §6.1).
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns: [date, security_id]
+    columns:
+      - name: date
+        data_tests: [not_null]
+      - name: security_id
+        data_tests: [not_null]
+      - name: loaded_at
+        data_tests: [not_null]
+
+  - name: curated_macro_daily
+    description: >
+      Field vĩ mô grain (date) -- không có khoá chứng khoán, engine broadcast-join lúc load. Mỗi ngày
+      lấy quan sát mới nhất đã biết của từng series, rồi phiên bản (vintage) mới nhất của quan sát đó.
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns: [date]
+    columns:
+      - name: date
+        data_tests: [not_null]
+      - name: loaded_at
+        data_tests: [not_null]
+
+  - name: __fam_price
+    description: >
+      Họ giá ở lưới ngày (date, security_id). Nguồn std_tx_daily_price_bar là chuỗi version
+      bitemporal: khi nhà cung cấp đính chính một thanh giá đã phát hành, bảng đó giữ CẢ HAI version
+      ở cùng (security_id, trade_date) -- test grain của nó là (security_id, trade_date, known_from).
+      fam_price_body phải collapse version trước khi dùng; nếu không, `bars` và `cumulative` mỗi bên
+      nhân đôi rồi join thành 4 dòng/ngày và lỗi chảy thẳng xuống curated_universe_membership.
+      Hai cột nội bộ split_adj_factor và total_distribution không phải field catalog.
+    columns:
+      - name: date
+        data_tests: [not_null]
+      - name: security_id
+        data_tests: [not_null]
+      - name: split_adj_factor
+        description: >
+          Tích price_factor (mẫu / tử) của mọi split có hiệu lực SAU ngày này; bằng 1 khi không còn
+          split nào về sau. Các họ báo cáo dùng nó để quy EPS và số cổ phiếu về nền của từng ngày.
+        data_tests: [not_null]
+      - name: price_basis_factor
+        description: >
+          Hệ số tích luỹ TIẾN G của giá (chia tách trước, phân phối sau), nhân dồn từ dòng đầu của chứng khoán
+          tới ngày này, gồm ngày này (spec 2026-10-13-price-basis-as-of-date §3.2). Với d < t,
+          price_basis_factor[d] / price_basis_factor[t] bằng adj_factor[d] / adj_factor[t].
+        data_tests: [not_null]
+      - name: split_basis_factor
+        description: >
+          Hệ số tích luỹ TIẾN Gs chỉ của chia tách, cùng cách nhân dồn với price_basis_factor (spec §3.2).
+        data_tests: [not_null]
+      - name: typical_price_asof
+        description: >
+          (raw_high + raw_low + raw_close) / 3, giá trị thấy trong chính ngày đó (spec §3.3).
+      - name: prev_close_asof
+        description: >
+          prev_close (nền neo cuối kho) chia adj_factor: raw_close hôm trước quy về nền hôm nay (spec §3.3).
+      - name: adv20_asof
+        description: >
+          adv20 (nền neo cuối kho) nhân split_adj_factor: trung bình 20 phiên trước của raw_volume quy về nền của
+          chính ngày đó (spec §3.3, R11-06, R16-15). NULL khi chưa đủ 20 quan sát trước đó.
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns: [date, security_id]
+
+  - name: __fam_vwap
+    description: >
+      Họ VWAP ở lưới ngày (date, security_id), nguồn Alpaca SIP (C-07) kết hợp thanh giá __fam_price.
+      raw_vwap = coalesce(raw_close * vwap_to_close, (raw_high + raw_low + raw_close) / 3).
+    columns:
+      - name: date
+        data_tests: [not_null]
+      - name: security_id
+        data_tests: [not_null]
+      - name: raw_vwap
+        description: Giá VWAP chưa điều chỉnh, không null khi thanh giá có.
+        data_tests: [not_null]
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns: [date, security_id]
+
+  - name: __spine_daily
+    description: Lưới (date, security_id) mà mọi họ field nối lên; đọc từ curated_universe_membership.
+    columns:
+      - name: date
+        data_tests: [not_null]
+      - name: security_id
+        data_tests: [not_null]
+
+  - name: __fam_statement_periodic
+    description: >
+      Ba bảng báo cáo quý gộp về một dòng mỗi (security_id, period_end_date, known_from). Dòng năm
+      (period = FY) bị loại; trước khi tự nộp lần đầu chứng khoán thừa hưởng báo cáo của mã cùng CIK,
+      từ lúc tự nộp trở đi chỉ dùng dòng của chính nó. Cột _adj là đại lượng mỗi-cổ-phiếu và số cổ phiếu
+      đã quy về nền split chung.
+    columns:
+      - name: security_id
+        data_tests: [not_null]
+      - name: period_end_date
+        data_tests: [not_null]
+      - name: known_from
+        data_tests: [not_null]
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns: [security_id, period_end_date, known_from]
+
+  - name: __fam_share_count_periodic
+    description: >
+      Số cổ phiếu trên bìa báo cáo, một dòng mỗi (security_id, observation_date, known_from), trải ra
+      mọi chứng khoán universe của công ty. shares_outstanding_adj đã quy về nền split chung (neo
+      tại ngày nộp).
+    columns:
+      - name: security_id
+        data_tests: [not_null]
+      - name: observation_date
+        data_tests: [not_null]
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns: [security_id, observation_date, known_from]
+
+  - name: __fam_fundamental
+    description: >
+      Báo cáo tài chính ở lưới ngày: kỳ mới nhất đã nộp tính tới ngày đó (collapse_asof shape A,
+      max_staleness_days=180), EPS và số cổ phiếu quy về nền split của ngày đó.
+    columns:
+      - name: date
+        data_tests: [not_null]
+      - name: security_id
+        data_tests: [not_null]
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns: [date, security_id]
+
+  - name: __fam_ttm_periodic
+    description: >
+      Đại lượng trung gian TTM/avg ở grain kỳ (security_id, period_end_date, known_from).
+      Nội bộ -- không cái nào là field catalog. Xem spec 2026-08-27 §4.2.
+    columns:
+      - name: security_id
+        data_tests: [not_null]
+      - name: period_end_date
+        data_tests: [not_null]
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns: [security_id, period_end_date, known_from]
+
+  - name: __fam_ttm
+    description: >
+      __fam_ttm_periodic hạ về lưới ngày bằng collapse_asof shape A,
+      max_staleness_days=180 khớp __fam_fundamental.
+    columns:
+      - name: date
+        data_tests: [not_null]
+      - name: security_id
+        data_tests: [not_null]
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns: [date, security_id]
+
+  - name: __fam_earnings_periodic
+    description: >
+      SUE ở grain kỳ (security_id, period_end_date, known_from), tính từ eps_diluted của báo cáo
+      quý. Thời điểm biết là ngày nộp 10-Q/10-K (spec 2026-10-05-sharadar-curated-catalog D4),
+      không phải ngày 8-K công bố kết quả.
+    columns:
+      - name: security_id
+        data_tests: [not_null]
+      - name: period_end_date
+        data_tests: [not_null]
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns: [security_id, period_end_date, known_from]
+
+  - name: __fam_earnings
+    description: >
+      __fam_earnings_periodic hạ về lưới ngày bằng collapse_asof shape A,
+      max_staleness_days=180 khớp __fam_fundamental.
+    columns:
+      - name: date
+        data_tests: [not_null]
+      - name: security_id
+        data_tests: [not_null]
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns: [date, security_id]
+
+  - name: __fam_group
+    description: >
+      Nhóm và dimension ở lưới ngày: sàn từ phiên bản niêm yết có hiệu lực tại ngày đó, ngành và
+      quốc gia từ pháp nhân (qua cik của chứng khoán).
+    columns:
+      - name: date
+        data_tests: [not_null]
+      - name: security_id
+        data_tests: [not_null]
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns: [date, security_id]
+
+  - name: __fam_ratios
+    description: Tỷ số B2 tới B10 ở lưới ngày, dựng từ các họ khác; không đọc standardize.
+    columns:
+      - name: date
+        data_tests: [not_null]
+      - name: security_id
+        data_tests: [not_null]
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns: [date, security_id]

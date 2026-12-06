@@ -1,0 +1,298 @@
+unit_tests:
+  - name: rewrite_floor_uses_previous_run
+    model: std_cm_rewrite_floor_probe
+    given:
+      - input: source('raw', 'raw_load_log')
+        rows:
+          - {source: sharadar, endpoint: stocks, run_date: 2026-10-20, mode: backfill}
+          - {source: sharadar, endpoint: stocks, run_date: 2026-10-21, mode: incremental}
+          - {source: sharadar, endpoint: daily,  run_date: 2026-10-21, mode: incremental}
+    expect:
+      rows:
+        - {floor_date: 2026-10-01}
+  - name: rewrite_floor_null_with_only_r0
+    model: std_cm_rewrite_floor_probe
+    given:
+      - input: source('raw', 'raw_load_log')
+        rows:
+          - {source: sharadar, endpoint: stocks, run_date: 2026-10-20, mode: backfill}
+    expect:
+      rows:
+        - {floor_date: null}
+  - name: rewrite_floor_crosses_month
+    model: std_cm_rewrite_floor_probe
+    given:
+      - input: source('raw', 'raw_load_log')
+        rows:
+          - {source: sharadar, endpoint: stocks, run_date: 2026-10-05, mode: incremental}
+          - {source: sharadar, endpoint: stocks, run_date: 2026-10-06, mode: incremental}
+    expect:
+      rows:
+        - {floor_date: 2026-09-01}
+  - name: rewrite_floor_combined_mode_backfill_incremental
+    description: >
+      Kiểm cận = trunc(R_prev - W, 'MM') với mode gộp 'backfill+incremental' trong raw_load_log (Task 3 đã bỏ hẳn correction).
+      R = 2026-10-25 (incremental), R_prev = 2026-09-20 (backfill+incremental), W = 10 -> Cận = trunc(2026-09-10, 'MM') = 2026-09-01.
+      Ngày được chọn để cài sai (lấy R thay R_prev) ra 2026-10-01 (tháng 10); bỏ sót mode gộp ra 2026-08-01 (tháng 8).
+    model: std_cm_rewrite_floor_probe
+    given:
+      - input: source('raw', 'raw_load_log')
+        rows:
+          - {source: sharadar, endpoint: stocks, run_date: 2026-08-25, mode: backfill}
+          - {source: sharadar, endpoint: stocks, run_date: 2026-09-20, mode: backfill+incremental}
+          - {source: sharadar, endpoint: stocks, run_date: 2026-10-25, mode: incremental}
+    expect:
+      rows:
+        - {floor_date: 2026-09-01}
+
+  - name: rewrite_floor_prefers_the_dag_plan
+    description: >
+      Plan C: DAG truyền cận ghi lại đã tính theo watermark của build cuối (pipelines/modeling/build_plan.py). Khi có var thì dùng
+      nó, bỏ qua raw_load_log (log ở đây cho cận 2026-10-01 nếu tính theo SQL).
+    model: std_cm_rewrite_floor_probe
+    overrides:
+      vars:
+        rewrite_floors: {sharadar: {stocks: '2026-08-01'}}
+    given:
+      - input: source('raw', 'raw_load_log')
+        rows:
+          - {source: sharadar, endpoint: stocks, run_date: 2026-10-20, mode: backfill}
+          - {source: sharadar, endpoint: stocks, run_date: 2026-10-21, mode: incremental}
+    expect:
+      rows:
+        - {floor_date: 2026-08-01}
+
+  - name: macro_observation_realtime_end_change_does_not_create_spurious_version
+    description: >
+      FRED (Task B6): một series có hai vintage (realtime_start 2026-09-01 giá trị 3.1; 2026-10-01 giá trị 3.2)
+      giao ở hai lượt; realtime_end của vintage đầu đổi giữa hai lượt (9999-12-31 -> 2026-09-30)
+      -> KHÔNG sinh phiên bản thứ ba; hiệu lực vintage đầu kết thúc tại 2026-10-01.
+    model: std_cm_macro_observation
+    given:
+      - input: ref('std_cm_macro_series')
+        rows:
+          - {series_id: CPIAUCSL, is_revisable: true, publication_lag_days: 15, first_vintage_date: 2020-01-01, publication_calendar: FED, publication_day_offset: null, publication_time_et: '08:30'}
+      - input: ref('std_cm_publisher_calendar')
+        rows:
+          - {calendar: FED, calendar_date: 2026-08-01, is_business_day: false}
+          - {calendar: FED, calendar_date: 2026-08-03, is_business_day: true}
+      - input: ref('std_cm_session_calendar')
+        rows:
+          - {calendar_date: 2026-08-31, is_session: true}
+          - {calendar_date: 2026-09-01, is_session: true}
+          - {calendar_date: 2026-10-01, is_session: true}
+      - input: source('raw', 'raw_load_log')
+        format: sql
+        rows: |
+          select
+            'fred' as source,
+            'series_observations' as endpoint,
+            date '2026-10-01' as run_date,
+            cast('2026-10-01T21:00:00Z' as timestamp) as requested_at_max
+      - input: source('raw', 'raw_fred_series_observations')
+        rows:
+          - {series_id: CPIAUCSL, date: 2026-08-01, realtime_start: 2026-09-01, realtime_end: 9999-12-31, value: '3.1', valid_from_run: 2026-09-01, valid_to_run: null}
+          - {series_id: CPIAUCSL, date: 2026-08-01, realtime_start: 2026-09-01, realtime_end: 2026-09-30, value: '3.1', valid_from_run: 2026-10-01, valid_to_run: null}
+          - {series_id: CPIAUCSL, date: 2026-08-01, realtime_start: 2026-10-01, realtime_end: 9999-12-31, value: '3.2', valid_from_run: 2026-10-01, valid_to_run: null}
+    expect:
+      rows:
+        - {series_id: CPIAUCSL, observation_date: 2026-08-01, observation_value: 3.1, vintage_date: 2026-09-01, source_run_date: 2026-09-01, known_from: 2026-08-31, known_from_basis: business_date}
+        - {series_id: CPIAUCSL, observation_date: 2026-08-01, observation_value: 3.2, vintage_date: 2026-10-01, source_run_date: 2026-10-01, known_from: 2026-10-01, known_from_basis: business_date}
+
+  - name: l2_known_from_matches_shared_cases
+    description: >
+      Kiểm chứng luật L2 (giờ chốt 09:00 ET) qua probe std_cm_l2_probe.
+      Bộ ca kiểm đồng bộ 1-1 với tests/fixtures/l2_cases.yaml (assert bởi tests/unit/analytics/test_l2_cases_in_sync.py).
+    model: std_cm_l2_probe
+    given:
+      - input: source('raw', 'raw_load_log')
+        format: sql
+        rows: |
+          select cast('2026-10-13T21:30:00Z' as timestamp) as published_at union all
+          select cast('2026-10-14T06:00:00Z' as timestamp) as published_at union all
+          select cast('2026-10-14T12:30:00Z' as timestamp) as published_at union all
+          select cast('2026-10-14T13:37:00Z' as timestamp) as published_at union all
+          select cast('2026-10-14T20:15:00Z' as timestamp) as published_at union all
+          select cast('2026-10-17T04:30:00Z' as timestamp) as published_at union all
+          select cast('2026-09-07T14:00:00Z' as timestamp) as published_at union all
+          select cast('2026-10-14T03:30:00Z' as timestamp) as published_at union all
+          select cast('2026-03-09T13:30:00Z' as timestamp) as published_at union all
+          select cast('2026-03-06T13:30:00Z' as timestamp) as published_at union all
+          select cast('2026-10-14T13:00:00Z' as timestamp) as published_at union all
+          select cast('2026-10-14T12:59:59Z' as timestamp) as published_at union all
+          select cast('2026-04-03T20:15:00Z' as timestamp) as published_at
+      - input: ref('std_cm_session_calendar')
+        rows:
+          - {calendar_date: 2026-03-05, is_session: true}
+          - {calendar_date: 2026-03-06, is_session: true}
+          - {calendar_date: 2026-03-09, is_session: true}
+          - {calendar_date: 2026-04-02, is_session: true}
+          - {calendar_date: 2026-04-03, is_session: false}
+          - {calendar_date: 2026-09-04, is_session: true}
+          - {calendar_date: 2026-09-07, is_session: false}
+          - {calendar_date: 2026-10-13, is_session: true}
+          - {calendar_date: 2026-10-14, is_session: true}
+          - {calendar_date: 2026-10-16, is_session: true}
+          - {calendar_date: 2026-10-17, is_session: false}
+    expect:
+      rows:
+        - {published_at: "2026-10-13T21:30:00Z", known_from: 2026-10-13}
+        - {published_at: "2026-10-14T06:00:00Z", known_from: 2026-10-13}
+        - {published_at: "2026-10-14T12:30:00Z", known_from: 2026-10-13}
+        - {published_at: "2026-10-14T13:37:00Z", known_from: 2026-10-14}
+        - {published_at: "2026-10-14T20:15:00Z", known_from: 2026-10-14}
+        - {published_at: "2026-10-17T04:30:00Z", known_from: 2026-10-16}
+        - {published_at: "2026-09-07T14:00:00Z", known_from: 2026-09-04}
+        - {published_at: "2026-10-14T03:30:00Z", known_from: 2026-10-13}
+        - {published_at: "2026-03-09T13:30:00Z", known_from: 2026-03-09}
+        - {published_at: "2026-03-06T13:30:00Z", known_from: 2026-03-05}
+        - {published_at: "2026-10-14T13:00:00Z", known_from: 2026-10-14}
+        - {published_at: "2026-10-14T12:59:59Z", known_from: 2026-10-13}
+        - {published_at: "2026-04-03T20:15:00Z", known_from: 2026-04-02}
+
+  - name: bvc_case_1_v1_business_date
+    description: >
+      Ca 1: V1 biz_date=2026-10-13, requested_at=2026-10-14 03:30Z (23:30 ET 13/10)
+      -> một dòng known_from=2026-10-13, basis business_date.
+    model: std_cm_bvc_probe
+    given:
+      - input: source('raw', 'raw_load_log')
+        format: sql
+        rows: |
+          select 'k1' as k, 'v1' as v, date '2026-10-13' as biz_date, date '2026-10-14' as run_date, cast('2026-10-14T03:30:00Z' as timestamp) as requested_at, cast(1 as bigint) as landing_key
+      - input: ref('std_cm_session_calendar')
+        rows:
+          - {calendar_date: 2026-10-12, is_session: true}
+          - {calendar_date: 2026-10-13, is_session: true}
+          - {calendar_date: 2026-10-14, is_session: true}
+    expect:
+      rows:
+        - {k: k1, v: v1, known_from: 2026-10-13, known_from_basis: business_date}
+
+  - name: bvc_case_2_v2_supersedes_v1_same_known_from
+    description: >
+      Ca 2: Thêm V2 khác v, requested_at=2026-10-14 04:30Z (00:30 ET 14/10, run_date=2026-10-14)
+      -> CHỈ một dòng known_from=2026-10-13 mang v của V2 (khử va chạm cùng ngày).
+    model: std_cm_bvc_probe
+    given:
+      - input: source('raw', 'raw_load_log')
+        format: sql
+        rows: |
+          select 'k1' as k, 'v1' as v, date '2026-10-13' as biz_date, date '2026-10-14' as run_date, cast('2026-10-14T03:30:00Z' as timestamp) as requested_at, cast(1 as bigint) as landing_key union all
+          select 'k1' as k, 'v2' as v, date '2026-10-13' as biz_date, date '2026-10-14' as run_date, cast('2026-10-14T04:30:00Z' as timestamp) as requested_at, cast(2 as bigint) as landing_key
+      - input: ref('std_cm_session_calendar')
+        rows:
+          - {calendar_date: 2026-10-12, is_session: true}
+          - {calendar_date: 2026-10-13, is_session: true}
+          - {calendar_date: 2026-10-14, is_session: true}
+    expect:
+      rows:
+        - {k: k1, v: v2, known_from: 2026-10-13}
+
+  - name: bvc_case_3_v2_pulled_saturday
+    description: >
+      Ca 3: V2 kéo 2026-10-17 04:30Z (00:30 ET thứ Bảy) -> known_from=2026-10-16 (phiên thứ Sáu trước đó).
+    model: std_cm_bvc_probe
+    given:
+      - input: source('raw', 'raw_load_log')
+        format: sql
+        rows: |
+          select 'k1' as k, 'v1' as v, date '2026-10-13' as biz_date, date '2026-10-14' as run_date, cast('2026-10-14T03:30:00Z' as timestamp) as requested_at, cast(1 as bigint) as landing_key union all
+          select 'k1' as k, 'v2' as v, date '2026-10-13' as biz_date, date '2026-10-17' as run_date, cast('2026-10-17T04:30:00Z' as timestamp) as requested_at, cast(2 as bigint) as landing_key
+      - input: ref('std_cm_session_calendar')
+        rows:
+          - {calendar_date: 2026-10-12, is_session: true}
+          - {calendar_date: 2026-10-13, is_session: true}
+          - {calendar_date: 2026-10-14, is_session: true}
+          - {calendar_date: 2026-10-16, is_session: true}
+          - {calendar_date: 2026-10-17, is_session: false}
+    expect:
+      rows:
+        - {k: k1, v: v1, known_from: 2026-10-13}
+        - {k: k1, v: v2, known_from: 2026-10-16}
+
+  - name: bvc_case_4_v2_null_requested_at_saturday
+    description: >
+      Ca 4: V2 requested_at null, run_date=2026-10-17 (thứ Bảy) -> fallback cuối ngày run_date -> known_from=2026-10-16.
+    model: std_cm_bvc_probe
+    given:
+      - input: source('raw', 'raw_load_log')
+        format: sql
+        rows: |
+          select 'k1' as k, 'v1' as v, date '2026-10-13' as biz_date, date '2026-10-14' as run_date, cast('2026-10-14T03:30:00Z' as timestamp) as requested_at, cast(1 as bigint) as landing_key union all
+          select 'k1' as k, 'v2' as v, date '2026-10-13' as biz_date, date '2026-10-17' as run_date, cast(null as timestamp) as requested_at, cast(2 as bigint) as landing_key
+      - input: ref('std_cm_session_calendar')
+        rows:
+          - {calendar_date: 2026-10-12, is_session: true}
+          - {calendar_date: 2026-10-13, is_session: true}
+          - {calendar_date: 2026-10-14, is_session: true}
+          - {calendar_date: 2026-10-16, is_session: true}
+          - {calendar_date: 2026-10-17, is_session: false}
+    expect:
+      rows:
+        - {k: k1, v: v1, known_from: 2026-10-13}
+        - {k: k1, v: v2, known_from: 2026-10-16}
+
+  - name: bvc_case_5_v1_clamped_future_biz_date
+    description: >
+      Ca 5: V1 biz_date ở tương lai 2026-10-29, kéo 2026-10-14 15:00Z -> known_from=2026-10-14 (kẹp), basis system_time.
+    model: std_cm_bvc_probe
+    given:
+      - input: source('raw', 'raw_load_log')
+        format: sql
+        rows: |
+          select 'k1' as k, 'v1' as v, date '2026-10-29' as biz_date, date '2026-10-14' as run_date, cast('2026-10-14T15:00:00Z' as timestamp) as requested_at, cast(1 as bigint) as landing_key
+      - input: ref('std_cm_session_calendar')
+        rows:
+          - {calendar_date: 2026-10-13, is_session: true}
+          - {calendar_date: 2026-10-14, is_session: true}
+          - {calendar_date: 2026-10-29, is_session: true}
+    expect:
+      rows:
+        - {k: k1, v: v1, known_from: 2026-10-14, known_from_basis: system_time}
+
+  - name: bvc_case_6_system_time_probe
+    description: >
+      Ca 6: first_known_from_is_system_time=true V1 kéo 2026-10-14 13:30Z (09:30 ET) -> known_from=2026-10-14, basis system_time.
+    model: std_cm_bvc_probe_system_time
+    given:
+      - input: source('raw', 'raw_load_log')
+        format: sql
+        rows: |
+          select 'k1' as k, 'v1' as v, date '2026-10-13' as biz_date, date '2026-10-14' as run_date, cast('2026-10-14T13:30:00Z' as timestamp) as requested_at, cast(1 as bigint) as landing_key
+      - input: ref('std_cm_session_calendar')
+        rows:
+          - {calendar_date: 2026-10-13, is_session: true}
+          - {calendar_date: 2026-10-14, is_session: true}
+    expect:
+      rows:
+        - {k: k1, v: v1, known_from: 2026-10-14, known_from_basis: system_time}
+
+  - name: bvc_case_7_roll_calendar_probe
+    description: >
+      Ca 7: Roll first_known_from_roll_calendar='FED', publication={'day_offset':1,'time_et':'04:00'}, first_known_from_expr='date_add(biz_date, 60)':
+      biz_date=2026-06-30, kéo 2026-10-01 08:00Z -> known_from=2026-08-31, basis assumed_filing_lag.
+    model: std_cm_bvc_probe_roll
+    given:
+      - input: source('raw', 'raw_load_log')
+        format: sql
+        rows: |
+          select 'k1' as k, 'v1' as v, date '2026-06-30' as biz_date, date '2026-10-01' as run_date, cast('2026-10-01T08:00:00Z' as timestamp) as requested_at, cast(1 as bigint) as landing_key
+      - input: ref('std_cm_publisher_calendar')
+        rows:
+          - {calendar: FED, calendar_date: 2026-08-29, is_business_day: false}
+          - {calendar: FED, calendar_date: 2026-08-31, is_business_day: true}
+          - {calendar: FED, calendar_date: 2026-09-01, is_business_day: true}
+      - input: ref('std_cm_session_calendar')
+        rows:
+          - {calendar_date: 2026-08-28, is_session: true}
+          - {calendar_date: 2026-08-31, is_session: true}
+          - {calendar_date: 2026-09-01, is_session: true}
+          - {calendar_date: 2026-09-30, is_session: true}
+          - {calendar_date: 2026-10-01, is_session: true}
+    expect:
+      rows:
+        - {k: k1, v: v1, known_from: 2026-08-31, known_from_basis: assumed_filing_lag}
+
+
+

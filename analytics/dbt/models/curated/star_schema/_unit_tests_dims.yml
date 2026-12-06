@@ -1,0 +1,70 @@
+unit_tests:
+  - name: test_security_identifier_distinct_keys_for_different_cusip
+    description: >
+      hai CUSIP cùng (security_id, scheme, valid_from) ra hai security_identifier_key khác nhau.
+    model: curated_dim_security_identifier
+    given:
+      - input: ref('std_pd_security_identifier')
+        rows:
+          - {security_id: 'S1', scheme: 'CUSIP', identifier_value: '111111111', valid_from: 2020-01-01, valid_to: null, valid_from_basis: 'business_date'}
+          - {security_id: 'S1', scheme: 'CUSIP', identifier_value: '222222222', valid_from: 2020-01-01, valid_to: null, valid_from_basis: 'business_date'}
+    expect:
+      rows:
+        - {security_id: 'S1', identifier_value: '111111111', security_identifier_key: 974428492951455192}
+        - {security_id: 'S1', identifier_value: '222222222', security_identifier_key: 8565877406230852923}
+
+  - name: test_financial_report_document_version_chain_and_company_key
+    description: >
+      hai phiên bản tài liệu cùng (reporting_security_id, fiscal_year, period) cho known_to của
+      bản đầu = known_from bản sau; company_key lấy phiên bản công ty có hiệu lực tại filing_date.
+      Tài liệu có filing_date trước valid_from đầu của công ty khớp phiên bản đầu (first_version_fallback=true).
+    model: curated_dim_financial_report_document
+    given:
+      - input: ref('std_do_financial_report_document')
+        rows:
+          - {reporting_security_id: 'S1', fiscal_year: 2023, period: 'Q1', filing_date: 2023-04-15, period_end_date: 2023-03-31, calendar_date: 2023-03-31, reported_currency: 'USD', report_dimension: 'ARQ', known_from: 2023-04-15}
+          - {reporting_security_id: 'S1', fiscal_year: 2023, period: 'Q1', filing_date: 2023-05-01, period_end_date: 2023-03-31, calendar_date: 2023-03-31, reported_currency: 'USD', report_dimension: 'ARQ', known_from: 2023-05-01}
+          - {reporting_security_id: 'S1', fiscal_year: 2019, period: 'FY', filing_date: 2019-03-01, period_end_date: 2018-12-31, calendar_date: 2018-12-31, reported_currency: 'USD', report_dimension: 'ARY', known_from: 2019-03-01}
+      - input: ref('std_pd_security')
+        rows:
+          - {security_id: 'S1', cik: 'CIK001'}
+      - input: ref('std_ip_legal_entity_version')
+        rows:
+          - {cik: 'CIK001', company_name: 'Company Old', sector_key: 'SEC1', industry_key: 'IND1', valid_from: 2020-01-01, valid_to: 2023-04-20, known_from: 2020-01-01}
+          - {cik: 'CIK001', company_name: 'Company New', sector_key: 'SEC1', industry_key: 'IND1', valid_from: 2023-04-20, valid_to: null, known_from: 2023-04-20}
+    expect:
+      rows:
+        - {reporting_security_id: 'S1', fiscal_year: 2023, period: 'Q1', known_from: 2023-04-15, known_to: 2023-05-01, is_current: false, company_key: 1018454345370435546, document_key: -2890939802504617108}
+        - {reporting_security_id: 'S1', fiscal_year: 2023, period: 'Q1', known_from: 2023-05-01, known_to: null, is_current: true, company_key: 1443649385297935050, document_key: 3370971796900517058}
+        - {reporting_security_id: 'S1', fiscal_year: 2019, period: 'FY', known_from: 2019-03-01, known_to: null, is_current: true, company_key: 1018454345370435546, document_key: -9107351850637350491}
+
+  - name: test_bridge_index_membership_version_chain_and_active_flag
+    description: >
+      một khoảng thành viên có hai phiên bản known_from (bản đầu valid_to null, bản sau đóng).
+      Đúng một dòng is_current, và is_active_member của dòng đó là false.
+    model: curated_bridge_index_membership
+    given:
+      - input: ref('std_ar_index_membership')
+        rows:
+          - {index_symbol: 'SP500', security_id: 'S1', valid_from: 2020-01-01, valid_to: null, announced_date: 2020-01-01, known_from: 2020-01-01}
+          - {index_symbol: 'SP500', security_id: 'S1', valid_from: 2020-01-01, valid_to: 2023-06-01, announced_date: 2020-01-01, known_from: 2023-06-01}
+    expect:
+      rows:
+        - {index_symbol: 'SP500', security_id: 'S1', valid_from: 2020-01-01, known_from: 2020-01-01, known_to: 2023-06-01, is_active_member: true, is_current: false}
+        - {index_symbol: 'SP500', security_id: 'S1', valid_from: 2020-01-01, known_from: 2023-06-01, known_to: null, is_active_member: false, is_current: true}
+
+  - name: test_dim_security_current_symbol_from_latest_listing
+    description: >
+      curated_dim_security.current_symbol = symbol của phiên bản std_ar_listing có valid_from lớn nhất.
+    model: curated_dim_security
+    given:
+      - input: ref('std_pd_security')
+        rows:
+          - {security_id: 'S1', cik: 'CIK001', security_name: 'Meta Platforms Inc', issuer_category: 'Stock', is_primary_class: true, is_delisted: false, price_currency: 'USD', first_price_date: 2012-05-18, last_price_date: 2026-11-01, first_quarter: '2012Q2'}
+      - input: ref('std_ar_listing')
+        rows:
+          - {security_id: 'S1', symbol: 'FB', exchange_code: 'NASDAQ', valid_from: 2012-05-18, valid_to: 2022-06-09, known_from: 2012-05-18}
+          - {security_id: 'S1', symbol: 'META', exchange_code: 'NASDAQ', valid_from: 2022-06-09, valid_to: null, known_from: 2022-06-09}
+    expect:
+      rows:
+        - {security_id: 'S1', current_symbol: 'META'}

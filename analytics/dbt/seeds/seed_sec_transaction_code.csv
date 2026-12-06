@@ -1,0 +1,21 @@
+transaction_code,description,category
+P,Open market or private purchase of non-derivative or derivative security,general
+S,Open market or private sale of non-derivative or derivative security,general
+V,Transaction voluntarily reported earlier than required,general
+A,Grant award or other acquisition pursuant to Rule 16b-3(d),rule_16b_3
+D,Disposition to the issuer of issuer equity securities pursuant to Rule 16b-3(e),rule_16b_3
+F,Payment of exercise price or tax liability by delivering or withholding securities,rule_16b_3
+I,Discretionary transaction in accordance with Rule 16b-3(f),rule_16b_3
+M,Exercise or conversion of derivative security exempted pursuant to Rule 16b-3,rule_16b_3
+C,Conversion of derivative security,derivative
+E,Expiration of short derivative position,derivative
+H,Expiration or cancellation of long derivative position with value received,derivative
+O,Exercise of out-of-the-money derivative security,derivative
+X,Exercise of in-the-money or at-the-money derivative security,derivative
+G,Bona fide gift,other_exempt
+L,Small acquisition under Rule 16a-6,other_exempt
+W,Acquisition or disposition by will or the laws of descent and distribution,other_exempt
+Z,Deposit into or withdrawal from voting trust,other_exempt
+J,Other acquisition or disposition,other
+K,Transaction in equity swap or instrument with similar characteristics,other
+U,Disposition pursuant to a tender of shares in a change of control transaction,other

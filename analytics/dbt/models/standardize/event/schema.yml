@@ -1,0 +1,322 @@
+version: 2
+
+models:
+  - name: std_ev_delisting_event
+    description: >
+      Delisting Event (ev area) -- one row per Listing that has delisted.
+      Exists specifically so std_ar_listing.valid_to has a real business
+      date to join against (rule N3: never infer listing status from a flag).
+      Ngày một chứng khoán ngừng giao dịch, kèm lý do khi nguồn biết.
+      Nguồn raw_sharadar_actions loại delisted / regulatorydelisting / voluntarydelisting /
+      bankruptcyliquidation, gộp theo ngày. Khoá (security_id, delisted_date, known_from): một
+      chứng khoán có thể bị huỷ niêm yết hơn một lần, nên security_id không duy nhất một mình.
+      Spec docs/superpowers/specs/2026-10-05-sharadar-standardize-design.md §6.1.
+      See spec docs/superpowers/specs/2026-08-12-intermediate-ip-ar-slice-design.md §6.
+      See docs/superpowers/specs/2026-08-17-intermediate-ev-slice-design.md §4. Điểm thời gian: observation (S9).
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns: [security_id, delisted_date, known_from]
+    columns:
+      - name: security_id
+        description: >
+          FK cứng tới std_pd_security.security_id. Với nguồn cũ cột này từng là symbol và phải
+          canh bằng một test ngưỡng; mọi dòng nay đi qua phép nối định danh nên không còn dòng mồ côi.
+        data_tests:
+          - not_null
+          - relationships:
+              to: ref('std_pd_security')
+              field: security_id
+      - name: delisted_date
+        description: event_date -- the date the Listing stopped trading. Ngày giao dịch cuối cùng của chứng khoán.
+        data_tests: [not_null]
+      - name: delisting_reason
+        description: >
+          'bankruptcy_liquidation', 'regulatory', 'voluntary', hoặc 'unspecified' khi nguồn chỉ có
+          dòng delisted (gồm cả trường hợp bị mua; bên mua ở std_ev_merger_acquisition).
+        data_tests:
+          - not_null
+          - accepted_values:
+              values: ['bankruptcy_liquidation', 'regulatory', 'voluntary', 'unspecified']
+      - name: vendor_market_cap
+        description: Vốn hoá cuối do Sharadar tính (USD). Số của nhà cung cấp; null ngoài cổ phiếu phổ thông chính.
+      - &event_source_run_date
+        name: source_run_date
+        description: Ngày chạy raw sinh ra phiên bản này.
+      - &event_known_from
+        name: known_from
+        description: >
+          Ngày sớm nhất một backtest được phép nhìn thấy dòng này; bản đầu là ngày sự kiện.
+          Transaction time: ta biết được giá trị này từ ngày nào. Nguồn không có ngày công bố
+          nên đây là run_date của lần raw ĐẦU TIÊN nhìn thấy đúng tập thuộc tính này.
+          Truy vấn as-of ngày d chỉ đọc dòng known_from <= d.
+        data_tests: [not_null]
+      - &event_known_from_basis
+        name: known_from_basis
+        description: >
+          Nguồn gốc của known_from Ở TỪNG DÒNG. 'business_date' = known_from lấy từ mốc thời
+          gian nghiệp vụ (ngày sự kiện). 'system_time' = lấy từ run_date, tức thời điểm
+          pipeline của ta bắt được (một lần nạp sau đó đổi nội dung của cùng một sự kiện),
+          nên nó MANG trọn độ trễ ingest. pit_basis là nhãn cấp bảng và không phân biệt được
+          hai ca này -- mọi bản đính chính (V2+) đều là 'system_time' kể cả ở bảng khai
+          pit_basis='filing'.
+        data_tests:
+          - not_null
+          - accepted_values:
+              values: ['business_date', 'system_time']
+
+  - name: std_ev_stock_split
+    description: >
+      Stock Split (ev area), event -- chia tách/gộp cổ phiếu và cổ tức bằng cổ phiếu, mỗi sự kiện
+      một dòng theo ngày hiệu lực. Nguồn raw_sharadar_actions loại split (KHÔNG đọc adrratiosplit).
+      Khoá (security_id, split_effective_date, known_from). numerator / denominator là số cổ phiếu
+      sau trên trước. Spec docs/superpowers/specs/2026-10-05-sharadar-standardize-design.md §6.1.
+      See docs/superpowers/specs/2026-08-17-intermediate-ev-slice-design.md §4. Điểm thời gian: observation (S9).
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns: [security_id, split_effective_date, known_from]
+    columns:
+      - name: security_id
+        description: FK tới std_pd_security.security_id.
+        data_tests:
+          - not_null
+          - relationships:
+              to: ref('std_pd_security')
+              field: security_id
+      - name: split_effective_date
+        description: Ngày split có hiệu lực (ngày giao dịch đầu tiên ở giá mới).
+        data_tests: [not_null]
+      - name: numerator
+        description: Số cổ phiếu sau split cho mỗi `denominator` cổ phiếu trước split. Nhỏ hơn 1 là reverse split.
+        data_tests: [not_null]
+      - name: denominator
+        description: Luôn bằng 1 với nguồn Sharadar.
+        data_tests: [not_null]
+      - name: source_run_date
+        description: Ngày chạy raw sinh ra phiên bản này.
+      - name: known_from
+        description: >
+          Ngày sớm nhất một backtest được phép nhìn thấy dòng này; bản đầu là ngày hiệu lực.
+          Truy vấn as-of ngày d chỉ đọc dòng known_from <= d.
+        data_tests: [not_null]
+      - name: known_from_basis
+        description: >
+          Nguồn gốc của known_from Ở TỪNG DÒNG. 'business_date' = known_from lấy từ mốc thời
+          gian nghiệp vụ (ngày hiệu lực). 'system_time' = lấy từ run_date, tức thời điểm
+          pipeline của ta bắt được (một lần nạp sau đó đổi nội dung của cùng một sự kiện),
+          nên nó MANG trọn độ trễ ingest. pit_basis là nhãn cấp bảng và không phân biệt được
+          hai ca này -- mọi bản đính chính (V2+) đều là 'system_time' kể cả ở bảng khai
+          pit_basis='filing'.
+        data_tests:
+          - not_null
+          - accepted_values:
+              values: ['business_date', 'system_time']
+
+  - name: std_ev_cash_dividend
+    description: >
+      Cash Dividend (ev area), event -- khoản chi trả tiền mặt cho người nắm giữ theo ngày không
+      hưởng quyền, NỀN THÔ (value của Sharadar đã chia split hồi tố, nhân lại bằng hệ số tại phiên
+      liền trước ngày không hưởng quyền). Nguồn raw_sharadar_actions loại dividend. Khoá
+      (security_id, ex_dividend_date, known_from). Sharadar không có ngày công bố / chốt / trả và
+      tần suất. Spec docs/superpowers/specs/2026-10-05-sharadar-standardize-design.md §5, §6.1.
+      See docs/superpowers/specs/2026-08-17-intermediate-ev-slice-design.md §4. Điểm thời gian: observation (S9).
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns: [security_id, ex_dividend_date, known_from]
+    columns:
+      - name: security_id
+        description: FK tới std_pd_security.security_id.
+        data_tests:
+          - not_null
+          - relationships:
+              to: ref('std_pd_security')
+              field: security_id
+      - name: ex_dividend_date
+        description: Ngày không hưởng quyền.
+        data_tests: [not_null]
+      - name: dividend
+        description: >
+          Cổ tức mỗi cổ phiếu như được trả tại thời điểm đó (nền thô). Null khi chứng khoán không
+          có dòng giá nào để lấy hệ số split. Số 0 của nguồn được chép nguyên (8 dòng, đo 2026-10-07).
+      - name: source_run_date
+        description: Ngày chạy raw sinh ra phiên bản này.
+      - name: known_from
+        description: >
+          Ngày sớm nhất một backtest được phép nhìn thấy dòng này; bản đầu là ngày không hưởng
+          quyền, vì nguồn không có ngày công bố. Truy vấn as-of ngày d chỉ đọc dòng
+          known_from <= d.
+        data_tests: [not_null]
+      - name: known_from_basis
+        description: >
+          Nguồn gốc của known_from Ở TỪNG DÒNG. 'business_date' = known_from lấy từ mốc thời
+          gian nghiệp vụ (ngày không hưởng quyền). 'system_time' = lấy từ run_date, tức thời
+          điểm pipeline của ta bắt được (một lần nạp sau đó đổi nội dung của cùng một sự kiện),
+          nên nó MANG trọn độ trễ ingest. pit_basis là nhãn cấp bảng và không phân biệt được
+          hai ca này -- mọi bản đính chính (V2+) đều là 'system_time' kể cả ở bảng khai
+          pit_basis='filing'.
+        data_tests:
+          - not_null
+          - accepted_values:
+              values: ['business_date', 'system_time']
+
+  - name: std_ev_merger_acquisition
+    description: >
+      Merger Acquisition (ev area), event -- một pháp nhân thâu tóm hoặc
+      sáp nhập với pháp nhân khác. Thâu tóm và sáp nhập, nhìn từ chứng khoán mang dòng. Nguồn
+      raw_sharadar_actions loại acquisitionby (security_id là công ty bị mua) và mergerfrom
+      (security_id là công ty còn lại). Khoá (security_id, event_date, counterparty_name,
+      known_from). Bên kia KHÔNG FK -- có thể là công ty tư nhân ngoài universe (spec D1),
+      và thường không có mã. Spec docs/superpowers/specs/2026-10-05-sharadar-standardize-design.md §6.1.
+      See docs/superpowers/specs/2026-08-17-intermediate-ev-slice-design.md §4. Điểm thời gian: observation (S9).
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns: [security_id, event_date, counterparty_name, known_from]
+    columns:
+      - name: security_id
+        description: FK tới std_pd_security.security_id.
+        data_tests:
+          - not_null
+          - relationships:
+              to: ref('std_pd_security')
+              field: security_id
+      - name: event_date
+        description: Ngày giao dịch cuối của công ty bị mua / công ty biến mất.
+        data_tests: [not_null]
+      - name: counterparty_name
+        description: Tên bên kia (bên mua, hoặc công ty biến mất). Thuộc khoá vì mã thường không có.
+        data_tests: [not_null]
+      - name: event_type
+        data_tests:
+          - not_null
+          - accepted_values:
+              values: ['acquired_by', 'merged_from']
+      - name: counterparty_symbol
+        description: Mã của bên kia nếu Sharadar có; null khi bên kia không niêm yết.
+      - *event_source_run_date
+      - *event_known_from
+      - *event_known_from_basis
+  - name: std_ev_material_event
+    description: >
+      Material Event (ev area): một dòng cho mỗi mã mục 8-K của một hồ sơ. Nguồn
+      raw_sharadar_events, cột eventcodes tách theo `|`. Khoá (cik, filing_date, event_code,
+      known_from); sự kiện thuộc về công ty nên mang cik, không mang security_id. Spec
+      docs/superpowers/specs/2026-10-05-sharadar-standardize-design.md §6.1, §6.3. Điểm thời gian: filing (S9).
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns: [cik, filing_date, event_code, known_from]
+    columns:
+      - name: cik
+        description: CIK hiện tại của chứng khoán mang dòng events. FK tới std_ip_legal_entity.cik.
+        data_tests:
+          - not_null
+          - relationships:
+              to: ref('std_ip_legal_entity')
+              field: cik
+      - name: filing_date
+        description: Ngày nộp 8-K (cột date của Sharadar), chưa làm tròn tới ngày giao dịch.
+        data_tests: [not_null]
+      - name: event_code
+        description: Mã mục 8-K theo Sharadar, bỏ dấu chấm (22 = mục 2.02, 71 = mục 7.01).
+        data_tests: [not_null]
+      - name: source_run_date
+        description: Ngày chạy raw sinh ra phiên bản này.
+      - name: known_from
+        description: >
+          Ngày sớm nhất một backtest được phép nhìn thấy dòng này; ngày nộp đẩy tới ngày giao dịch kế tiếp.
+          Transaction time: ta biết được giá trị này từ ngày nào. Truy vấn as-of ngày d chỉ đọc dòng known_from <= d.
+        data_tests: [not_null]
+      - name: known_from_basis
+        description: >
+          Nguồn gốc của known_from Ở TỪNG DÒNG. 'business_date' = known_from lấy từ ngày nộp.
+          'system_time' = lấy từ run_date; không xuất hiện ở bảng này vì một sự kiện không có nội dung để sửa.
+          pit_basis là nhãn cấp bảng và không phân biệt được hai ca này -- mọi bản đính chính (V2+) đều là
+          'system_time' kể cả ở bảng khai pit_basis='filing'.
+        data_tests:
+          - not_null
+          - accepted_values:
+              values: ['business_date', 'system_time']
+
+  - name: std_ev_symbol_change_event
+    description: >
+      Symbol Change Event (ev area), event -- một mã giao dịch được đổi tên. Đây là
+      một trong hai nguồn đóng/mở phiên bản của std_ar_listing. Lần đổi mã giao dịch
+      của một chứng khoán. Nguồn raw_sharadar_actions loại tickerchangefrom / tickerchangeto,
+      ghép theo ngày. Không gồm lần Sharadar tự đổi tên sang mã hậu tố số khi mã bị tái dùng.
+      Khoá (security_id, change_date, known_from).
+      Spec docs/superpowers/specs/2026-10-05-sharadar-standardize-design.md §4.2, §6.1.
+      See docs/superpowers/specs/2026-08-17-intermediate-ev-slice-design.md §4. Điểm thời gian: observation (S9).
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns: [security_id, change_date, known_from]
+    columns:
+      - name: security_id
+        description: FK tới std_pd_security.security_id.
+        data_tests:
+          - not_null
+          - relationships:
+              to: ref('std_pd_security')
+              field: security_id
+      - name: change_date
+        data_tests: [not_null]
+      - name: old_symbol
+        data_tests: [not_null]
+      - name: new_symbol
+        data_tests: [not_null]
+      - *event_source_run_date
+      - *event_known_from
+      - *event_known_from_basis
+  - name: std_ev_ipo_event
+    description: >
+      IPO Event (ev area): ngày một chứng khoán bắt đầu giao dịch. Nguồn raw_sharadar_actions
+      loại listed; chỉ có sự kiện từ 2016-09-30. Khoá (security_id, listing_date, known_from).
+      Spec docs/superpowers/specs/2026-10-05-sharadar-standardize-design.md §6.1.
+      See docs/superpowers/specs/2026-08-17-intermediate-ev-slice-design.md §4. Điểm thời gian: observation (S9).
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns: [security_id, listing_date, known_from]
+    columns:
+      - name: security_id
+        description: FK tới std_pd_security.security_id.
+        data_tests:
+          - not_null
+          - relationships:
+              to: ref('std_pd_security')
+              field: security_id
+      - name: listing_date
+        data_tests: [not_null]
+      - name: vendor_market_cap
+        description: Vốn hoá ban đầu do Sharadar tính (USD). Số của nhà cung cấp; null ngoài cổ phiếu phổ thông chính.
+      - *event_source_run_date
+      - *event_known_from
+      - *event_known_from_basis
+  - name: std_ev_spinoff
+    description: >
+      Spinoff (ev area): tách công ty, nhìn từ công ty mẹ. Nguồn raw_sharadar_actions loại
+      spinoff (tỷ lệ cổ phiếu) và spinoffdividend (giá trị USD), ghép theo (ngày, mã công ty con).
+      Khoá (security_id, spinoff_date, spunoff_symbol, known_from). Hai cột giá trị giữ nền của
+      nhà cung cấp; việc spinoff_value_per_share có chia split hồi tố hay không chưa xác định.
+      Spec docs/superpowers/specs/2026-10-05-sharadar-standardize-design.md §6.3. Điểm thời gian: observation (S9).
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns: [security_id, spinoff_date, spunoff_symbol, known_from]
+    columns:
+      - name: security_id
+        description: Công ty mẹ. FK tới std_pd_security.security_id.
+        data_tests:
+          - not_null
+          - relationships:
+              to: ref('std_pd_security')
+              field: security_id
+      - name: spinoff_date
+        data_tests: [not_null]
+      - name: spunoff_symbol
+        description: >
+          Mã của công ty con theo Sharadar. KHÔNG FK: công ty con có thể ngoài universe.
+        data_tests: [not_null]
+      - name: spunoff_name
+      - name: spinoff_ratio
+        description: Số cổ phiếu công ty con cho mỗi cổ phiếu công ty mẹ. Null khi nguồn thiếu dòng spinoff.
+      - name: spinoff_value_per_share
+        description: Giá trị USD của phần được chia cho mỗi cổ phiếu công ty mẹ. Null khi nguồn thiếu dòng spinoffdividend.
+      - *event_source_run_date
+      - *event_known_from
+      - *event_known_from_basis

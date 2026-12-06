@@ -1,0 +1,62 @@
+unit_tests:
+  - name: fam_earnings_periodic_contiguity_window_cuts
+    description: >
+      Task C1 (Spec 2026-11-18 §4, Báo cáo §5.7): kiểm tra tính liên tục của cửa sổ SUE (12 kỳ).
+      12 kỳ liền nhau với eps biến thiên -> SUE có giá trị;
+      12 kỳ nhưng có 1 khe không phải một quý (> 119 ngày) -> cửa sổ bị cắt, thiếu 8 sai phân -> SUE là NULL.
+    model: __fam_earnings_periodic
+    given:
+      - input: ref('__fam_statement_periodic')
+        rows:
+          - {security_id: S_SUE_CONTIGUOUS, period_end_date: 2020-03-31, known_from: 2020-05-15, eps_diluted_adj: 0.0}
+          - {security_id: S_SUE_CONTIGUOUS, period_end_date: 2020-06-30, known_from: 2020-08-15, eps_diluted_adj: 0.0}
+          - {security_id: S_SUE_CONTIGUOUS, period_end_date: 2020-09-30, known_from: 2020-11-15, eps_diluted_adj: 0.0}
+          - {security_id: S_SUE_CONTIGUOUS, period_end_date: 2020-12-31, known_from: 2021-02-15, eps_diluted_adj: 0.0}
+          - {security_id: S_SUE_CONTIGUOUS, period_end_date: 2021-03-31, known_from: 2021-05-15, eps_diluted_adj: 0.0}
+          - {security_id: S_SUE_CONTIGUOUS, period_end_date: 2021-06-30, known_from: 2021-08-15, eps_diluted_adj: 0.0}
+          - {security_id: S_SUE_CONTIGUOUS, period_end_date: 2021-09-30, known_from: 2021-11-15, eps_diluted_adj: -0.5}
+          - {security_id: S_SUE_CONTIGUOUS, period_end_date: 2021-12-31, known_from: 2022-02-15, eps_diluted_adj: 0.5}
+          - {security_id: S_SUE_CONTIGUOUS, period_end_date: 2022-03-31, known_from: 2022-05-15, eps_diluted_adj: -1.0}
+          - {security_id: S_SUE_CONTIGUOUS, period_end_date: 2022-06-30, known_from: 2022-08-15, eps_diluted_adj: 1.0}
+          - {security_id: S_SUE_CONTIGUOUS, period_end_date: 2022-09-30, known_from: 2022-11-15, eps_diluted_adj: -2.0}
+          - {security_id: S_SUE_CONTIGUOUS, period_end_date: 2022-12-31, known_from: 2023-02-15, eps_diluted_adj: 2.0}
+
+          - {security_id: S_SUE_GAP, period_end_date: 2019-09-30, known_from: 2019-11-15, eps_diluted_adj: 0.0}
+          - {security_id: S_SUE_GAP, period_end_date: 2020-06-30, known_from: 2020-08-15, eps_diluted_adj: 0.0}
+          - {security_id: S_SUE_GAP, period_end_date: 2020-09-30, known_from: 2020-11-15, eps_diluted_adj: 0.0}
+          - {security_id: S_SUE_GAP, period_end_date: 2020-12-31, known_from: 2021-02-15, eps_diluted_adj: 0.0}
+          - {security_id: S_SUE_GAP, period_end_date: 2021-03-31, known_from: 2021-05-15, eps_diluted_adj: 0.0}
+          - {security_id: S_SUE_GAP, period_end_date: 2021-06-30, known_from: 2021-08-15, eps_diluted_adj: 0.0}
+          - {security_id: S_SUE_GAP, period_end_date: 2021-09-30, known_from: 2021-11-15, eps_diluted_adj: -0.5}
+          - {security_id: S_SUE_GAP, period_end_date: 2021-12-31, known_from: 2022-02-15, eps_diluted_adj: 0.5}
+          - {security_id: S_SUE_GAP, period_end_date: 2022-03-31, known_from: 2022-05-15, eps_diluted_adj: -1.0}
+          - {security_id: S_SUE_GAP, period_end_date: 2022-06-30, known_from: 2022-08-15, eps_diluted_adj: 1.0}
+          - {security_id: S_SUE_GAP, period_end_date: 2022-09-30, known_from: 2022-11-15, eps_diluted_adj: -2.0}
+          - {security_id: S_SUE_GAP, period_end_date: 2022-12-31, known_from: 2023-02-15, eps_diluted_adj: 2.0}
+
+    expect:
+      rows:
+        - {security_id: S_SUE_CONTIGUOUS, period_end_date: 2020-03-31, standardized_unexpected_earnings: null}
+        - {security_id: S_SUE_CONTIGUOUS, period_end_date: 2020-06-30, standardized_unexpected_earnings: null}
+        - {security_id: S_SUE_CONTIGUOUS, period_end_date: 2020-09-30, standardized_unexpected_earnings: null}
+        - {security_id: S_SUE_CONTIGUOUS, period_end_date: 2020-12-31, standardized_unexpected_earnings: null}
+        - {security_id: S_SUE_CONTIGUOUS, period_end_date: 2021-03-31, standardized_unexpected_earnings: null}
+        - {security_id: S_SUE_CONTIGUOUS, period_end_date: 2021-06-30, standardized_unexpected_earnings: null}
+        - {security_id: S_SUE_CONTIGUOUS, period_end_date: 2021-09-30, standardized_unexpected_earnings: null}
+        - {security_id: S_SUE_CONTIGUOUS, period_end_date: 2021-12-31, standardized_unexpected_earnings: null}
+        - {security_id: S_SUE_CONTIGUOUS, period_end_date: 2022-03-31, standardized_unexpected_earnings: null}
+        - {security_id: S_SUE_CONTIGUOUS, period_end_date: 2022-06-30, standardized_unexpected_earnings: null}
+        - {security_id: S_SUE_CONTIGUOUS, period_end_date: 2022-09-30, standardized_unexpected_earnings: null}
+        - {security_id: S_SUE_CONTIGUOUS, period_end_date: 2022-12-31, standardized_unexpected_earnings: 1.5}
+        - {security_id: S_SUE_GAP, period_end_date: 2019-09-30, standardized_unexpected_earnings: null}
+        - {security_id: S_SUE_GAP, period_end_date: 2020-06-30, standardized_unexpected_earnings: null}
+        - {security_id: S_SUE_GAP, period_end_date: 2020-09-30, standardized_unexpected_earnings: null}
+        - {security_id: S_SUE_GAP, period_end_date: 2020-12-31, standardized_unexpected_earnings: null}
+        - {security_id: S_SUE_GAP, period_end_date: 2021-03-31, standardized_unexpected_earnings: null}
+        - {security_id: S_SUE_GAP, period_end_date: 2021-06-30, standardized_unexpected_earnings: null}
+        - {security_id: S_SUE_GAP, period_end_date: 2021-09-30, standardized_unexpected_earnings: null}
+        - {security_id: S_SUE_GAP, period_end_date: 2021-12-31, standardized_unexpected_earnings: null}
+        - {security_id: S_SUE_GAP, period_end_date: 2022-03-31, standardized_unexpected_earnings: null}
+        - {security_id: S_SUE_GAP, period_end_date: 2022-06-30, standardized_unexpected_earnings: null}
+        - {security_id: S_SUE_GAP, period_end_date: 2022-09-30, standardized_unexpected_earnings: null}
+        - {security_id: S_SUE_GAP, period_end_date: 2022-12-31, standardized_unexpected_earnings: null}

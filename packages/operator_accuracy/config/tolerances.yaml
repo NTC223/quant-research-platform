@@ -1,0 +1,3 @@
+default: {ne: 1.0e-9}
+exact: {ne: 0.0, exact: true}
+rolling_moment: {ne: 1.0e-7}

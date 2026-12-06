@@ -1,0 +1,144 @@
+unit_tests:
+  - name: fam_statement_periodic_joins_document_for_filing_date
+    description: >
+      Task 10 Step 2: __fam_statement_periodic lấy filing_date và period_end_date qua join
+      với std_do_financial_report_document theo (reporting_security_id, fiscal_year, period, known_from).
+    model: __fam_statement_periodic
+    given:
+      - input: ref('std_do_financial_report_document')
+        format: sql
+        rows: |
+          select 'S100' as reporting_security_id, cast(2026 as int) as fiscal_year, 'Q1' as period,
+                 date '2026-04-15' as filing_date, date '2026-03-31' as period_end_date,
+                 date '2026-03-31' as calendar_date, 'USD' as reported_currency, 'ARQ' as report_dimension,
+                 date '2026-04-15' as source_run_date, date '2026-04-15' as known_from, 'business_date' as known_from_basis
+      - input: ref('std_ac_income_statement')
+        format: sql
+        rows: |
+          select 'S100' as reporting_security_id, cast(2026 as int) as fiscal_year, 'Q1' as period,
+                 cast(1000.0 as decimal(28,4)) as revenue, cast(400.0 as decimal(28,4)) as cost_of_revenue,
+                 cast(600.0 as decimal(28,4)) as gross_profit, cast(100.0 as decimal(28,4)) as research_and_development_expenses,
+                 cast(200.0 as decimal(28,4)) as selling_general_and_administrative_expenses,
+                 cast(300.0 as decimal(28,4)) as operating_income, cast(10.0 as decimal(28,4)) as interest_expense,
+                 cast(350.0 as decimal(28,4)) as ebitda, cast(290.0 as decimal(28,4)) as income_before_tax,
+                 cast(50.0 as decimal(28,4)) as income_tax_expense, cast(240.0 as decimal(28,4)) as net_income_consolidated,
+                 cast(240.0 as decimal(28,4)) as net_income_common, cast(2.4 as double) as eps_basic,
+                 cast(2.4 as double) as eps_diluted, cast(100 as bigint) as weighted_average_shs_out,
+                 cast(100 as bigint) as weighted_average_shs_out_dil, cast(300.0 as decimal(28,4)) as operating_expenses,
+                 cast(290.0 as decimal(28,4)) as ebit, cast(240.0 as decimal(28,4)) as net_income,
+                 cast(0.0 as decimal(28,4)) as net_income_from_discontinued_operations,
+                 date '2026-04-15' as source_run_date, date '2026-04-15' as known_from, 'business_date' as known_from_basis
+      - input: ref('std_ac_balance_sheet_statement')
+        format: sql
+        rows: |
+          select 'S100' as reporting_security_id, cast(2026 as int) as fiscal_year, 'Q1' as period,
+                 cast(5000.0 as decimal(28,4)) as total_assets, cast(2000.0 as decimal(28,4)) as current_assets,
+                 cast(3000.0 as decimal(28,4)) as non_current_assets, cast(500.0 as decimal(28,4)) as cash_and_equivalents,
+                 cast(300.0 as decimal(28,4)) as investments_current, cast(800.0 as decimal(28,4)) as receivables,
+                 cast(400.0 as decimal(28,4)) as inventory, cast(2000.0 as decimal(28,4)) as property_plant_equipment_net,
+                 cast(500.0 as decimal(28,4)) as goodwill_and_intangibles, cast(2000.0 as decimal(28,4)) as total_liabilities,
+                 cast(800.0 as decimal(28,4)) as current_liabilities, cast(400.0 as decimal(28,4)) as payables,
+                 cast(100.0 as decimal(28,4)) as debt_current, cast(1100.0 as decimal(28,4)) as debt_non_current,
+                 cast(3000.0 as decimal(28,4)) as equity_parent, cast(2500.0 as decimal(28,4)) as retained_earnings,
+                 cast(1200.0 as decimal(28,4)) as non_current_liabilities,
+                 date '2026-04-15' as source_run_date, date '2026-04-15' as known_from, 'business_date' as known_from_basis
+      - input: ref('std_ac_cash_flow_statement')
+        format: sql
+        rows: |
+          select 'S100' as reporting_security_id, cast(2026 as int) as fiscal_year, 'Q1' as period,
+                 cast(400.0 as decimal(28,4)) as operating_cash_flow, cast(-150.0 as decimal(28,4)) as investing_cash_flow,
+                 cast(-50.0 as decimal(28,4)) as financing_cash_flow, cast(-100.0 as decimal(28,4)) as capital_expenditure,
+                 cast(0.0 as decimal(28,4)) as dividends_paid, cast(200.0 as decimal(28,4)) as net_change_in_cash,
+                 cast(30.0 as decimal(28,4)) as stock_based_compensation, cast(50.0 as decimal(28,4)) as depreciation_and_amortization,
+                 date '2026-04-15' as source_run_date, date '2026-04-15' as known_from, 'business_date' as known_from_basis
+      - input: ref('std_pd_security')
+        format: sql
+        rows: |
+          select 'S100' as security_id, '100' as cik
+      - input: ref('__fam_price')
+        format: sql
+        rows: |
+          select 'S100' as security_id, date '2026-04-15' as date, cast(null as double) as split
+    expect:
+      rows:
+        - {security_id: S100, period_end_date: 2026-03-31, filing_date: 2026-04-15, revenue: 1000.0}
+
+  - name: fam_statement_periodic_asof_joins_document_on_number_restatement
+    description: >
+      fix10b: bảng income có hai phiên bản cùng kỳ (known_from K1 và K2 > K1, con số khác),
+      document chỉ có một dòng known_from = K1 -> output có cả phiên bản K2 mang
+      period_end_date và filing_date của dòng document K1 (as-of join).
+    model: __fam_statement_periodic
+    given:
+      - input: ref('std_do_financial_report_document')
+        format: sql
+        rows: |
+          select 'S100' as reporting_security_id, cast(2026 as int) as fiscal_year, 'Q1' as period,
+                 date '2026-04-15' as filing_date, date '2026-03-31' as period_end_date,
+                 date '2026-03-31' as calendar_date, 'USD' as reported_currency, 'ARQ' as report_dimension,
+                 date '2026-04-15' as source_run_date, date '2026-04-15' as known_from, 'business_date' as known_from_basis
+      - input: ref('std_ac_income_statement')
+        format: sql
+        rows: |
+          select 'S100' as reporting_security_id, cast(2026 as int) as fiscal_year, 'Q1' as period,
+                 cast(1000.0 as decimal(28,4)) as revenue, cast(400.0 as decimal(28,4)) as cost_of_revenue,
+                 cast(600.0 as decimal(28,4)) as gross_profit, cast(100.0 as decimal(28,4)) as research_and_development_expenses,
+                 cast(200.0 as decimal(28,4)) as selling_general_and_administrative_expenses,
+                 cast(300.0 as decimal(28,4)) as operating_income, cast(10.0 as decimal(28,4)) as interest_expense,
+                 cast(350.0 as decimal(28,4)) as ebitda, cast(290.0 as decimal(28,4)) as income_before_tax,
+                 cast(50.0 as decimal(28,4)) as income_tax_expense, cast(240.0 as decimal(28,4)) as net_income_consolidated,
+                 cast(240.0 as decimal(28,4)) as net_income_common, cast(2.4 as double) as eps_basic,
+                 cast(2.4 as double) as eps_diluted, cast(100 as bigint) as weighted_average_shs_out,
+                 cast(100 as bigint) as weighted_average_shs_out_dil, cast(300.0 as decimal(28,4)) as operating_expenses,
+                 cast(290.0 as decimal(28,4)) as ebit, cast(240.0 as decimal(28,4)) as net_income,
+                 cast(0.0 as decimal(28,4)) as net_income_from_discontinued_operations,
+                 date '2026-04-15' as source_run_date, date '2026-04-15' as known_from, 'business_date' as known_from_basis
+          union all
+          select 'S100' as reporting_security_id, cast(2026 as int) as fiscal_year, 'Q1' as period,
+                 cast(1200.0 as decimal(28,4)) as revenue, cast(400.0 as decimal(28,4)) as cost_of_revenue,
+                 cast(800.0 as decimal(28,4)) as gross_profit, cast(100.0 as decimal(28,4)) as research_and_development_expenses,
+                 cast(200.0 as decimal(28,4)) as selling_general_and_administrative_expenses,
+                 cast(500.0 as decimal(28,4)) as operating_income, cast(10.0 as decimal(28,4)) as interest_expense,
+                 cast(550.0 as decimal(28,4)) as ebitda, cast(490.0 as decimal(28,4)) as income_before_tax,
+                 cast(90.0 as decimal(28,4)) as income_tax_expense, cast(400.0 as decimal(28,4)) as net_income_consolidated,
+                 cast(400.0 as decimal(28,4)) as net_income_common, cast(4.0 as double) as eps_basic,
+                 cast(4.0 as double) as eps_diluted, cast(100 as bigint) as weighted_average_shs_out,
+                 cast(100 as bigint) as weighted_average_shs_out_dil, cast(300.0 as decimal(28,4)) as operating_expenses,
+                 cast(490.0 as decimal(28,4)) as ebit, cast(400.0 as decimal(28,4)) as net_income,
+                 cast(0.0 as decimal(28,4)) as net_income_from_discontinued_operations,
+                 date '2026-05-20' as source_run_date, date '2026-05-20' as known_from, 'business_date' as known_from_basis
+      - input: ref('std_ac_balance_sheet_statement')
+        format: sql
+        rows: |
+          select 'S100' as reporting_security_id, cast(2026 as int) as fiscal_year, 'Q1' as period,
+                 cast(5000.0 as decimal(28,4)) as total_assets, cast(2000.0 as decimal(28,4)) as current_assets,
+                 cast(3000.0 as decimal(28,4)) as non_current_assets, cast(500.0 as decimal(28,4)) as cash_and_equivalents,
+                 cast(300.0 as decimal(28,4)) as investments_current, cast(800.0 as decimal(28,4)) as receivables,
+                 cast(400.0 as decimal(28,4)) as inventory, cast(2000.0 as decimal(28,4)) as property_plant_equipment_net,
+                 cast(500.0 as decimal(28,4)) as goodwill_and_intangibles, cast(2000.0 as decimal(28,4)) as total_liabilities,
+                 cast(800.0 as decimal(28,4)) as current_liabilities, cast(400.0 as decimal(28,4)) as payables,
+                 cast(100.0 as decimal(28,4)) as debt_current, cast(1100.0 as decimal(28,4)) as debt_non_current,
+                 cast(3000.0 as decimal(28,4)) as equity_parent, cast(2500.0 as decimal(28,4)) as retained_earnings,
+                 cast(1200.0 as decimal(28,4)) as non_current_liabilities,
+                 date '2026-04-15' as source_run_date, date '2026-04-15' as known_from, 'business_date' as known_from_basis
+      - input: ref('std_ac_cash_flow_statement')
+        format: sql
+        rows: |
+          select 'S100' as reporting_security_id, cast(2026 as int) as fiscal_year, 'Q1' as period,
+                 cast(400.0 as decimal(28,4)) as operating_cash_flow, cast(-150.0 as decimal(28,4)) as investing_cash_flow,
+                 cast(-50.0 as decimal(28,4)) as financing_cash_flow, cast(-100.0 as decimal(28,4)) as capital_expenditure,
+                 cast(0.0 as decimal(28,4)) as dividends_paid, cast(200.0 as decimal(28,4)) as net_change_in_cash,
+                 cast(30.0 as decimal(28,4)) as stock_based_compensation, cast(50.0 as decimal(28,4)) as depreciation_and_amortization,
+                 date '2026-04-15' as source_run_date, date '2026-04-15' as known_from, 'business_date' as known_from_basis
+      - input: ref('std_pd_security')
+        format: sql
+        rows: |
+          select 'S100' as security_id, '100' as cik
+      - input: ref('__fam_price')
+        format: sql
+        rows: |
+          select 'S100' as security_id, date '2026-04-15' as date, cast(null as double) as split
+    expect:
+      rows:
+        - {security_id: S100, period_end_date: 2026-03-31, filing_date: 2026-04-15, known_from: 2026-04-15, revenue: 1000.0}
+        - {security_id: S100, period_end_date: 2026-03-31, filing_date: 2026-04-15, known_from: 2026-05-20, revenue: 1200.0}

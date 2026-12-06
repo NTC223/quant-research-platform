@@ -1,0 +1,99 @@
+version: 2
+
+models:
+  - name: std_ip_legal_entity
+    description: >
+      Thực thể pháp nhân phát hành (ip area). S13: chỉ còn thực thể, khoá cik duy nhất.
+      Thuộc tính phiên bản tách sang std_ip_legal_entity_version. FK theo cik từ các bảng khác trỏ vào đây.
+      Spec 2026-10-05-sharadar-standardize §4.2.
+    columns:
+      - name: cik
+        description: PK. Khoá công ty (std_pd_security.cik), duy nhất.
+        data_tests:
+          - not_null
+          - unique
+
+  - name: std_ip_legal_entity_version
+    description: >
+      Phiên bản thuộc tính pháp nhân phát hành (ip area), SCD2 + bitemporal theo các bản chụp raw_sharadar_tickers.
+      Khoá (cik, valid_from, known_from); khoảng [valid_from, valid_to). Thuộc tính của một CIK lấy từ
+      chứng khoán class chính của nó (hoà thì permaticker nhỏ nhất). Phiên bản đầu neo vào
+      ngày giá đầu tiên (assumed_since_ipo); phiên bản sau neo vào run_date phát hiện thay đổi.
+      S13: tách từ std_ip_legal_entity.
+      Bỏ sector, industry (S5: giữ sector_key, industry_key); bỏ is_current (S7: tính ở curated_dim_company).
+      Join qua cik phải dùng resolve_entity_at hoặc vị từ as-of, nếu không sẽ nhân bản dòng theo số phiên bản.
+      Spec 2026-10-05-sharadar-standardize §4.2.
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns: [cik, valid_from, known_from]
+    columns:
+      - name: cik
+        description: FK tới std_ip_legal_entity.cik.
+        data_tests:
+          - not_null
+          - relationships:
+              to: ref('std_ip_legal_entity')
+              field: cik
+      - name: company_name
+        description: Cột name của Sharadar ở chứng khoán class chính.
+      - name: sector_key
+        description: upper(trim(sector)); FK tới std_gr_sector.
+        data_tests:
+          - relationships:
+              to: ref('std_gr_sector')
+              field: sector_key
+      - name: industry_key
+        description: upper(trim(industry)); FK tới std_gr_industry.
+        data_tests:
+          - relationships:
+              to: ref('std_gr_industry')
+              field: industry_key
+      - name: sic_code
+        description: Mã SIC (chuỗi).
+      - name: sic_sector
+        description: Sector theo SIC.
+      - name: sic_industry
+        description: Industry theo SIC.
+      - name: fama_industry
+        description: Phân ngành Fama-French.
+      - name: location
+        description: Cột location của Sharadar, dạng 'Bang; U.S.A' hoặc tên nước.
+      - name: country_code
+        description: >
+          ISO 3166 alpha-2, suy từ phần cuối của location ('U.S.A' -> US; tên nước khác khớp
+          theo tên với std_lo_country). Null khi location trống hoặc tên không khớp danh mục.
+        data_tests:
+          - relationships:
+              to: ref('std_lo_country')
+              field: country_code
+      - name: website
+        description: Cột companysite của Sharadar.
+      - name: valid_from
+        data_tests: [not_null]
+      - name: valid_to
+        description: Mở; null nếu đang hiệu lực.
+      - name: source_run_date
+        data_tests: [not_null]
+      - name: known_from
+        data_tests: [not_null]
+      - name: known_from_basis
+        description: >
+          assumed_since_ipo cho phiên bản đầu (giả định: thuộc tính được biết từ ngày giá đầu
+          tiên); system_time cho phiên bản phát hiện qua bản chụp; business_date không xuất
+          hiện ở bảng này nhưng thuộc tập giá trị macro có thể sinh.
+        data_tests:
+          - not_null
+          - accepted_values:
+              values: ['assumed_since_ipo', 'business_date', 'system_time']
+
+  - name: std_ip_corporate_insider
+    description: >
+      Corporate Insider dimension (ip area): người nộp Form 3 / 4 / 5, một dòng mỗi người. Dẫn
+      xuất từ std_tx_insider_transaction. Khoá insider_key tính từ tên đã chuẩn hoá: Sharadar
+      không cho CIK của người nộp, nên hai người trùng tên là một dòng.
+    columns:
+      - name: insider_key
+        description: PK. 'I' + 15 ký tự hex của sha2(upper(trim(tên))).
+        data_tests: [not_null, unique]
+      - name: owner_name
+        data_tests: [not_null]

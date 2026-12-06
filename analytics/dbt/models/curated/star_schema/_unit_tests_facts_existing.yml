@@ -1,0 +1,92 @@
+unit_tests:
+  - name: test_ipo_event_resolution_fallback_and_left_closed
+    description: >
+      curated_fact_ipo_event:
+      - listing_date trước phiên bản niêm yết và công ty đầu tiên (2019-01-01) ra listing_key và company_key của phiên bản đầu (first_version_fallback=true).
+      - listing_date trong khoảng [2020-01-01, 2021-01-01) khớp phiên bản 1.
+      - listing_date đúng ngày 2021-01-01 khớp phiên bản 2 (biên trái đóng).
+      - mã không tồn tại cho listing_key và company_key null.
+    model: curated_fact_ipo_event
+    given:
+      - input: ref('std_ev_ipo_event')
+        rows:
+          - {security_id: 'S1', listing_date: 2019-01-01, vendor_market_cap: 1000.0, known_from: 2019-01-01}
+          - {security_id: 'S1', listing_date: 2020-06-01, vendor_market_cap: 2000.0, known_from: 2020-06-01}
+          - {security_id: 'S1', listing_date: 2021-01-01, vendor_market_cap: 3000.0, known_from: 2021-01-01}
+          - {security_id: 'S2', listing_date: 2020-01-01, vendor_market_cap: 4000.0, known_from: 2020-01-01}
+      - input: ref('std_pd_security')
+        rows:
+          - {security_id: 'S1', cik: 'CIK001'}
+          - {security_id: 'S2', cik: 'CIK002'}
+      - input: ref('std_ar_listing')
+        rows:
+          - {security_id: 'S1', symbol: 'S1_OLD', exchange_code: 'NASDAQ', valid_from: 2020-01-01, valid_to: 2021-01-01, known_from: 2020-01-01}
+          - {security_id: 'S1', symbol: 'S1_NEW', exchange_code: 'NASDAQ', valid_from: 2021-01-01, valid_to: null, known_from: 2021-01-01}
+      - input: ref('std_ip_legal_entity_version')
+        rows:
+          - {cik: 'CIK001', company_name: 'Company S1 Old', sector_key: 'SEC1', industry_key: 'IND1', valid_from: 2020-01-01, valid_to: 2021-01-01, known_from: 2020-01-01}
+          - {cik: 'CIK001', company_name: 'Company S1 New', sector_key: 'SEC1', industry_key: 'IND1', valid_from: 2021-01-01, valid_to: null, known_from: 2021-01-01}
+    expect:
+      rows:
+        - {security_id: 'S1', listing_date: 2019-01-01, known_from: 2019-01-01, listing_key: -2179421490866334564, company_key: 1018454345370435546}
+        - {security_id: 'S1', listing_date: 2020-06-01, known_from: 2020-06-01, listing_key: -2179421490866334564, company_key: 1018454345370435546}
+        - {security_id: 'S1', listing_date: 2021-01-01, known_from: 2021-01-01, listing_key: 4833709535872516260, company_key: 6049235898401793938}
+        - {security_id: 'S2', listing_date: 2020-01-01, known_from: 2020-01-01, listing_key: null, company_key: null}
+
+  - name: test_insider_transaction_signed_measures_and_holding_report
+    description: >
+      curated_fact_insider_transaction:
+      - security_ad_code 'NA' và 'DA' với transaction_shares 100 ra signed_transaction_shares 100, transaction_value 1000 ra 1000.
+      - security_ad_code 'ND' và 'DD' ra số đo có dấu âm (-100, -1000).
+      - transaction_code null ra is_holding_report true và các số đo có dấu là null; mã 'N' (không giao dịch) cũng ra null.
+    model: curated_fact_insider_transaction
+    given:
+      - input: ref('std_tx_insider_transaction')
+        rows:
+          - {security_id: 'S1', filing_date: 2023-01-01, form_type: '4', row_number: 1, insider_key: 'INS1', security_ad_code: 'NA', transaction_code: 'P', transaction_shares: 100, transaction_value: 1000.0, known_from: 2023-01-01}
+          - {security_id: 'S1', filing_date: 2023-01-01, form_type: '4', row_number: 2, insider_key: 'INS1', security_ad_code: 'ND', transaction_code: 'S', transaction_shares: 100, transaction_value: 1000.0, known_from: 2023-01-01}
+          - {security_id: 'S1', filing_date: 2023-01-01, form_type: '4', row_number: 3, insider_key: 'INS1', security_ad_code: 'NA', transaction_code: null, transaction_shares: 100, transaction_value: 1000.0, known_from: 2023-01-01}
+          - {security_id: 'S1', filing_date: 2023-01-01, form_type: '4', row_number: 4, insider_key: 'INS1', security_ad_code: 'DA', transaction_code: 'M', transaction_shares: 100, transaction_value: 1000.0, known_from: 2023-01-01}
+          - {security_id: 'S1', filing_date: 2023-01-01, form_type: '4', row_number: 5, insider_key: 'INS1', security_ad_code: 'DD', transaction_code: 'M', transaction_shares: 100, transaction_value: 1000.0, known_from: 2023-01-01}
+          - {security_id: 'S1', filing_date: 2023-01-01, form_type: '4', row_number: 6, insider_key: 'INS1', security_ad_code: 'N', transaction_code: null, transaction_shares: null, transaction_value: null, known_from: 2023-01-01}
+      - input: ref('std_pd_security')
+        rows:
+          - {security_id: 'S1', cik: 'CIK001'}
+      - input: ref('std_ar_listing')
+        rows:
+          - {security_id: 'S1', symbol: 'S1', exchange_code: 'NASDAQ', valid_from: 2020-01-01, valid_to: null, known_from: 2020-01-01}
+      - input: ref('std_ip_legal_entity_version')
+        rows:
+          - {cik: 'CIK001', company_name: 'Company S1', sector_key: 'SEC1', industry_key: 'IND1', valid_from: 2020-01-01, valid_to: null, known_from: 2020-01-01}
+    expect:
+      rows:
+        - {security_id: 'S1', row_number: 1, is_holding_report: false, signed_transaction_shares: 100, signed_transaction_value: 1000.0}
+        - {security_id: 'S1', row_number: 2, is_holding_report: false, signed_transaction_shares: -100, signed_transaction_value: -1000.0}
+        - {security_id: 'S1', row_number: 3, is_holding_report: true, signed_transaction_shares: null, signed_transaction_value: null}
+        - {security_id: 'S1', row_number: 4, is_holding_report: false, signed_transaction_shares: 100, signed_transaction_value: 1000.0}
+        - {security_id: 'S1', row_number: 5, is_holding_report: false, signed_transaction_shares: -100, signed_transaction_value: -1000.0}
+        - {security_id: 'S1', row_number: 6, is_holding_report: true, signed_transaction_shares: null, signed_transaction_value: null}
+
+  - name: test_vendor_financial_metric_document_key_as_of
+    description: >
+      curated_fact_vendor_financial_metric: document_key lấy từ tài liệu nối as-of
+      (doc.known_from <= s.known_from, chọn bản mới nhất), không phải từ s.known_from.
+    model: curated_fact_vendor_financial_metric
+    given:
+      - input: ref('std_ac_vendor_financial_metric')
+        rows:
+          - {reporting_security_id: 'S1', fiscal_year: 2023, period: 'Q1', known_from: 2023-05-10, vendor_assetsavg: 100}
+      - input: ref('std_do_financial_report_document')
+        rows:
+          - {reporting_security_id: 'S1', fiscal_year: 2023, period: 'Q1', filing_date: 2023-04-15, period_end_date: 2023-03-31, calendar_date: 2023-03-31, reported_currency: 'USD', report_dimension: 'ARQ', known_from: 2023-04-15}
+          - {reporting_security_id: 'S1', fiscal_year: 2023, period: 'Q1', filing_date: 2023-05-01, period_end_date: 2023-03-31, calendar_date: 2023-03-31, reported_currency: 'USD', report_dimension: 'ARQ', known_from: 2023-05-01}
+          - {reporting_security_id: 'S1', fiscal_year: 2023, period: 'Q1', filing_date: 2023-06-01, period_end_date: 2023-03-31, calendar_date: 2023-03-31, reported_currency: 'USD', report_dimension: 'ARQ', known_from: 2023-06-01}
+      - input: ref('std_pd_security')
+        rows:
+          - {security_id: 'S1', cik: 'CIK001'}
+      - input: ref('std_ip_legal_entity_version')
+        rows:
+          - {cik: 'CIK001', company_name: 'Company S1', sector_key: 'SEC1', industry_key: 'IND1', valid_from: 2020-01-01, valid_to: null, known_from: 2020-01-01}
+    expect:
+      rows:
+        - {reporting_security_id: 'S1', fiscal_year: 2023, period: 'Q1', known_from: 2023-05-10, document_key: 3370971796900517058}

@@ -1,0 +1,111 @@
+version: 2
+
+models:
+  - name: std_ar_listing
+    description: >
+      Lịch sử mã và sàn của một chứng khoán (ar area). Khoá (security_id, valid_from,
+      known_from); khoảng [valid_from, valid_to). Dựng từ bản tickers hiện hành (mã, sàn, ngày
+      giá đầu / cuối) và sự kiện tickerchange* / exchange* của actions. Phiên bản đầu bắt đầu ở
+      first_price_date; mỗi NGÀY có sự kiện là đúng một điểm đổi. Mã trong lịch sử là mã thật
+      tại thời điểm đó (contraticker); sàn lấy từ contraname. Không dùng
+      bitemporal_version_chain: known_from là ngày sự kiện thật, không phải run_date.
+      Spec 2026-10-05-sharadar-standardize §4.2. Điểm thời gian: observation (S9).
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns: [security_id, valid_from, known_from]
+    columns:
+      - name: security_id
+        description: FK tới std_pd_security.
+        data_tests:
+          - not_null
+          - relationships:
+              to: ref('std_pd_security')
+              field: security_id
+      - name: symbol
+        description: Mã có hiệu lực trong khoảng này.
+        data_tests: [not_null]
+      - name: exchange_code
+        description: >
+          Sàn có hiệu lực trong khoảng này. Null khi Sharadar không có sàn: chứng khoán không có giá,
+          chủ yếu SF3B, và chỉ số SFP sàn 'INDEX'.
+        data_tests:
+          - relationships:
+              to: ref('std_lo_exchange_venue')
+              field: exchange_code
+      - name: valid_from
+        description: Ngày bắt đầu hiệu lực (đóng).
+        data_tests: [not_null]
+      - name: valid_to
+        description: Ngày kết thúc hiệu lực (mở); null nếu đang hiệu lực.
+      - name: source_run_date
+        description: run_date của bản tickers dùng để dựng.
+        data_tests: [not_null]
+      - name: known_from
+        description: Ngày phiên bản này được biết. Bằng valid_from.
+        data_tests: [not_null]
+      - name: known_from_basis
+        description: >
+          business_date cho phiên bản mở bởi một sự kiện có ngày; assumed_since_ipo cho phiên
+          bản đầu (giả định: mã và sàn ban đầu được biết từ ngày giá đầu tiên).
+        data_tests:
+          - not_null
+          - accepted_values:
+              values: ['assumed_since_ipo', 'business_date']
+
+  - name: std_ar_index_membership
+    description: >
+      Index Membership (ar area) -- quan hệ (chỉ số × chứng khoán × thời gian). Nguồn
+      raw_sharadar_sp500: dòng added / removed mở và đóng khoảng; thành phần có từ trước khi dữ
+      liệu bắt đầu mở khoảng tại ảnh historical sớm nhất có nó (assumed_since_ipo). Khoá
+      (index_symbol, security_id, valid_from, known_from); khoảng [valid_from, valid_to) đóng
+      trái, mở phải. sub_sector/head_quarter/founded đã chuyển về std_ip_legal_entity -- chúng là
+      thuộc tính công ty, khác grain. Spec docs/superpowers/specs/2026-10-05-sharadar-standardize-design.md §6.1. Điểm thời gian: observation (S9).
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns: [index_symbol, security_id, valid_from, known_from]
+    columns:
+      - name: index_symbol
+        data_tests:
+          - not_null
+          - relationships:
+              to: ref('std_pd_market_index')
+              field: index_symbol
+      - name: security_id
+        description: FK tới std_pd_security.security_id.
+        data_tests:
+          - not_null
+          - relationships:
+              to: ref('std_pd_security')
+              field: security_id
+      - name: valid_from
+        description: Ngày đầu tiên chứng khoán là thành phần (ngày hiệu lực của dòng added, hoặc ngày giả định).
+        data_tests: [not_null]
+      - name: valid_to
+        description: Ngày đầu tiên chứng khoán KHÔNG còn là thành phần; null khi đang là thành phần.
+      - name: announced_date
+        description: Ngày công bố thay đổi, tách từ note của dòng added; null khi note không ghi. Chỉ là thuộc tính.
+      - name: source_run_date
+        description: run_date lớn nhất của các dòng raw_sharadar_sp500 dùng để dựng.
+        data_tests: [not_null]
+      - name: known_from
+        description: >
+          Ngày sớm nhất một backtest được phép nhìn thấy khoảng này; bằng valid_from.
+          Transaction time: ta biết được khoảng này từ ngày nào. Dựng từ sự kiện có ngày thật
+          (hoặc ngày giả định), không qua chuỗi phiên bản run_date.
+          Truy vấn as-of ngày d chỉ đọc dòng known_from <= d.
+        data_tests: [not_null]
+      - name: known_from_basis
+        description: >
+          Nguồn gốc của known_from Ở TỪNG DÒNG. 'business_date' = khoảng mở bởi một dòng added
+          có ngày thật (mốc thời gian nghiệp vụ). 'assumed_since_ipo' = khoảng mở tại ảnh
+          historical sớm nhất hoặc ngày giá đầu tiên: giả định về "là thành phần từ khi nào",
+          mang rủi ro look-ahead với phần lịch sử trước 2016-09-30. 'system_time' = lấy từ run_date,
+          tức thời điểm pipeline của ta bắt được, nên nó MANG trọn độ trễ ingest. pit_basis là
+          nhãn cấp bảng và không phân biệt được hai ca này -- mọi bản đính chính (V2+) đều là
+          'system_time' kể cả ở bảng khai pit_basis='filing'. Bảng này dựng từ sự kiện có ngày
+          nên không có nhãn 'system_time'.
+        data_tests:
+          - not_null
+          - accepted_values:
+              values: ['business_date', 'assumed_since_ipo']
+
