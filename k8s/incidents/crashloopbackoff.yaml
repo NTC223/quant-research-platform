@@ -1,0 +1,12 @@
+apiVersion: v1
+kind: Pod
+metadata:
+  name: crashloop-demo
+  namespace: alpha
+spec:
+  containers:
+    - name: app
+      image: nginx:alpine
+      command: ["/bin/sh", "-c"]
+      args:
+        - "echo 'Application crashed'; exit 1"

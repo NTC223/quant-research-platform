@@ -1,0 +1,17 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ .Release.Name }}-bootstrap
+  namespace: {{ .Release.Namespace }}
+  labels:
+    app.kubernetes.io/name: superset
+    app.kubernetes.io/instance: {{ .Release.Name }}
+    app.kubernetes.io/component: bootstrap
+    app.kubernetes.io/managed-by: {{ .Release.Service }}
+data:
+  {{- range $path, $_ := .Files.Glob "bootstrap/*.{py,yaml}" }}
+  {{ base $path }}: {{ $.Files.Get $path | toJson }}
+  {{- end }}
+  {{- range $path, $_ := .Files.Glob "bootstrap/datasets/*.sql" }}
+  {{ base $path }}: {{ $.Files.Get $path | toJson }}
+  {{- end }}

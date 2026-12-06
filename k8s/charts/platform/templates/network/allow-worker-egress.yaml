@@ -1,0 +1,25 @@
+{{- if and .Values.networkPolicies.enabled .Values.networkPolicies.allowWorkerEgress.enabled }}
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ .Values.networkPolicies.allowWorkerEgress.name }}
+  namespace: {{ include "platform.namespace" . }}
+spec:
+  podSelector:
+    matchLabels:
+      {{- include "platform.worker.selectorLabels" . | nindent 6 }}
+  policyTypes:
+    - Egress
+  egress:
+    {{- range .Values.networkPolicies.allowWorkerEgress.egress }}
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: {{ .namespace }}
+      ports:
+        {{- range .ports }}
+        - protocol: {{ .protocol | default "TCP" }}
+          port: {{ .port }}
+        {{- end }}
+    {{- end }}
+{{- end }}

@@ -1,0 +1,54 @@
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: control-plane-alerts
+  namespace: monitoring
+  labels:
+    release: alpha-monitoring
+spec:
+  groups:
+    - name: control-plane
+      rules:
+        - alert: KubeApiserverDown
+          expr: |
+            up{job="apiserver"} == 0 or absent(up{job="apiserver"})
+          for: 5m
+          labels:
+            severity: critical
+          annotations:
+            summary: "Không scrape được API server {{ $labels.instance }} trong 5 phút — control plane có thể đã đứng"
+        - alert: EtcdRequestLatencyHigh
+          expr: |
+            sum(rate(etcd_request_duration_seconds_sum{job="apiserver"}[5m]))
+              / sum(rate(etcd_request_duration_seconds_count{job="apiserver"}[5m])) > 0.1
+          for: 10m
+          labels:
+            severity: warning
+          annotations:
+            summary: "etcd trả request chậm: trung bình {{ $value | humanizeDuration }} (nền ~3 ms) — kiểm đĩa/RAM k8s-master-1"
+        - alert: KubeApiserverLatencyHigh
+          expr: |
+            sum(rate(apiserver_request_duration_seconds_sum{job="apiserver",verb!~"WATCH|CONNECT"}[5m]))
+              / sum(rate(apiserver_request_duration_seconds_count{job="apiserver",verb!~"WATCH|CONNECT"}[5m])) > 0.5
+          for: 10m
+          labels:
+            severity: warning
+          annotations:
+            summary: "API server trả request chậm: trung bình {{ $value | humanizeDuration }} (nền ~4 ms)"
+        - alert: KubeApiserverErrorsHigh
+          expr: |
+            sum(rate(apiserver_request_total{job="apiserver",code=~"5.."}[5m]))
+              / sum(rate(apiserver_request_total{job="apiserver"}[5m])) > 0.05
+          for: 10m
+          labels:
+            severity: warning
+          annotations:
+            summary: "{{ $value | humanizePercentage }} request API server trả lỗi 5xx"
+        - alert: EtcdDbSizeHigh
+          expr: |
+            max(apiserver_storage_size_bytes{job="apiserver"}) > 1.6 * 1024 * 1024 * 1024
+          for: 15m
+          labels:
+            severity: warning
+          annotations:
+            summary: "DB etcd {{ $value | humanize1024 }}B — gần quota 2 GiB, cần defrag/compact"

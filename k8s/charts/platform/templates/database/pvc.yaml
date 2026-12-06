@@ -1,0 +1,16 @@
+{{- if and .Values.database.enabled .Values.database.pvc.enabled }}
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: {{ .Values.database.pvc.name }}
+  namespace: {{ include "platform.namespace" . }}
+spec:
+  storageClassName: {{ .Values.database.pvc.storageClassName }}
+  accessModes:
+    {{- range .Values.database.pvc.accessModes }}
+    - {{ . }}
+    {{- end }}
+  resources:
+    requests:
+      storage: {{ .Values.database.pvc.storage }}
+{{- end }}

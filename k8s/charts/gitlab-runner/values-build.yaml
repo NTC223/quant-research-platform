@@ -1,0 +1,69 @@
+gitlabUrl: https://gitlab.sunstack.org
+
+image:
+  registry: 192.168.145.90:5000/registry.gitlab.com
+  repository: gitlab-org/gitlab-runner
+  tag: alpine-v19.5.2
+
+imagePullSecrets:
+  - name: regcred
+
+rbac:
+  create: false
+serviceAccount:
+  create: false
+  name: gitlab-runner-build
+
+runners:
+  secret: runner-build-token
+  cache:
+    secretName: runner-cache-s3
+  config: |
+    [[runners]]
+      executor = "kubernetes"
+      [runners.cache]
+        Type = "s3"
+        Shared = true
+        [runners.cache.s3]
+          ServerAddress = "alpha-data-minio.data.svc.cluster.local:9000"
+          BucketName = "gitlab-runner-cache"
+          BucketLocation = "us-east-1"
+          Insecure = true
+          AuthenticationType = "access-key"
+      [runners.kubernetes]
+        namespace = "ci-jobs"
+        service_account = "ci-build"
+        image = "192.168.145.90:5000/gcr.io/kaniko-project/executor:v1.24.0-debug@sha256:0acd73a81eb8a1a2f69cd431d0834bb53dce221f8b996f2d28a62a5e84abfdc9"
+        helper_image = "192.168.145.90:5000/registry.gitlab.com/gitlab-org/gitlab-runner/gitlab-runner-helper:x86_64-v19.5.2"
+        privileged = false
+        pod_termination_grace_period_seconds = 5
+        cleanup_grace_period_seconds = 5
+        automount_service_account_token = false
+        image_pull_secrets = ["regcred"]
+        priority_class_name = "ci-low"
+        cpu_limit = "2"
+        memory_limit = "4Gi"
+        cpu_request = "500m"
+        memory_request = "1Gi"
+        helper_cpu_limit = "500m"
+        helper_memory_limit = "256Mi"
+        helper_cpu_request = "100m"
+        helper_memory_request = "128Mi"
+        service_cpu_limit = "1"
+        service_memory_limit = "1Gi"
+        ephemeral_storage_limit = "10Gi"
+        helper_ephemeral_storage_limit = "1Gi"
+        [[runners.kubernetes.volumes.config_map]]
+          name = "registry-ca"
+          mount_path = "/kaniko/registry-ca"
+          read_only = true
+        [[runners.kubernetes.volumes.secret]]
+          name = "registry-push"
+          mount_path = "/kaniko/.docker"
+          read_only = true
+          [runners.kubernetes.volumes.secret.items]
+            ".dockerconfigjson" = "config.json"
+
+concurrent: 2
+
+priorityClassName: ci-low

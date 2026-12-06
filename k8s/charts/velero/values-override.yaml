@@ -1,0 +1,98 @@
+image:
+  repository: 192.168.145.90:5000/docker.io/velero/velero
+  tag: v1.18.2
+  pullPolicy: IfNotPresent
+  imagePullSecrets:
+    - regcred
+
+initContainers:
+  - name: velero-plugin-for-aws
+    image: 192.168.145.90:5000/docker.io/velero/velero-plugin-for-aws:v1.14.4
+    imagePullPolicy: IfNotPresent
+    volumeMounts:
+      - mountPath: /target
+        name: plugins
+
+resources:
+  requests:
+    cpu: 100m
+    memory: 128Mi
+  limits:
+    cpu: 500m
+    memory: 512Mi
+
+kubectl:
+  image:
+    repository: 192.168.145.90:5000/registry.k8s.io/kubectl
+    tag: v1.30.14
+
+metrics:
+  enabled: true
+  serviceMonitor:
+    autodetect: false
+    enabled: true
+    additionalLabels:
+      release: alpha-monitoring
+
+configuration:
+  backupStorageLocation:
+    - name: default
+      provider: aws
+      bucket: sunstack-k8s-backup-7f3b
+      prefix: velero
+      default: true
+      config:
+        region: ap-southeast-1
+  volumeSnapshotLocation: []
+  defaultVolumesToFsBackup: false
+  uploaderType: kopia
+  extraEnvVars:
+    - name: SSL_CERT_FILE
+      value: /etc/ssl/ca-patched/ca-certificates.crt
+    - name: SSL_CERT_DIR
+      value: /etc/ssl/ca-patched
+
+credentials:
+  useSecret: true
+  existingSecret: velero-aws
+
+snapshotsEnabled: false
+
+extraVolumes: &caVolumes
+  - name: ca-bundle-patched
+    configMap:
+      name: ca-bundle-patched
+extraVolumeMounts: &caMounts
+  - name: ca-bundle-patched
+    mountPath: /etc/ssl/ca-patched
+    readOnly: true
+
+deployNodeAgent: true
+nodeAgent:
+  nodeSelector:
+    alpha.sunstack.org/site: lan
+  extraVolumes: *caVolumes
+  extraVolumeMounts: *caMounts
+  resources:
+    requests:
+      cpu: 100m
+      memory: 128Mi
+    limits:
+      cpu: 1000m
+      memory: 1Gi
+
+schedules:
+  daily:
+    disabled: false
+    schedule: "0 19 * * *"
+    useOwnerReferencesInBackup: false
+    template:
+      ttl: 336h
+      storageLocation: default
+      includedNamespaces:
+        - platform
+        - vault
+        - data
+        - airflow
+        - monitoring
+      defaultVolumesToFsBackup: false

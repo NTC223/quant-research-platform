@@ -1,0 +1,133 @@
+image:
+  registry: 192.168.145.90:5000/docker.io
+  repository: grafana/alloy
+  tag: v1.21.3
+
+crds:
+  create: false
+
+configReloader:
+  image:
+    registry: 192.168.145.90:5000/quay.io
+    repository: prometheus-operator/prometheus-config-reloader
+    tag: v0.94.2
+    digest: ""
+
+rbac:
+  rules: &readPods
+    - apiGroups: [""]
+      resources: [pods]
+      verbs: [get, list, watch]
+  clusterRules: *readPods
+
+controller:
+  type: daemonset
+  tolerations:
+    - effect: NoSchedule
+      operator: Exists
+  volumes:
+    extra:
+      - name: varlogpods
+        hostPath:
+          path: /var/log/pods
+      - name: alloy-storage
+        emptyDir: {}
+
+alloy:
+  resources:
+    requests:
+      cpu: 20m
+      memory: 64Mi
+    limits:
+      memory: 256Mi
+  mounts:
+    extra:
+      - name: varlogpods
+        mountPath: /var/log/pods
+        readOnly: true
+      - name: alloy-storage
+        mountPath: /tmp/alloy
+  configMap:
+    content: |
+      discovery.kubernetes "pods" {
+        role = "pod"
+        selectors {
+          role  = "pod"
+          field = "spec.nodeName=" + sys.env("HOSTNAME")
+        }
+      }
+
+      discovery.relabel "pods" {
+        targets = discovery.kubernetes.pods.targets
+        rule {
+          source_labels = ["__meta_kubernetes_namespace"]
+          regex         = "auth|ingress-nginx|platform|portal"
+          action        = "keep"
+        }
+        rule {
+          source_labels = ["__meta_kubernetes_namespace"]
+          target_label  = "namespace"
+        }
+        rule {
+          source_labels = ["__meta_kubernetes_pod_name"]
+          target_label  = "pod"
+        }
+        rule {
+          source_labels = ["__meta_kubernetes_pod_container_name"]
+          target_label  = "container"
+        }
+        rule {
+          source_labels = ["__meta_kubernetes_pod_label_app_kubernetes_io_name"]
+          target_label  = "app"
+        }
+        rule {
+          source_labels = ["__meta_kubernetes_pod_uid", "__meta_kubernetes_pod_container_name"]
+          separator     = "/"
+          target_label  = "__path__"
+          replacement   = "/var/log/pods/*$1/*.log"
+        }
+      }
+
+      local.file_match "pods" {
+        path_targets = discovery.relabel.pods.output
+      }
+
+      loki.source.file "pods" {
+        targets    = local.file_match.pods.targets
+        forward_to = [loki.process.pods.receiver]
+      }
+
+      loki.process "pods" {
+        // Runtime là containerd: /var/log/pods có định dạng CRI.
+        stage.cri {}
+        // filename do loki.source.file tự thêm: tăng cardinality theo từng lần restart container.
+        // stream do stage.cri thêm: stdout/stderr không cần là nhãn (D9).
+        stage.label_drop {
+          values = ["filename", "stream"]
+        }
+        // D8: chỉ thay giá trị (capture group), giữ tên khoá để còn đọc được log. Nhánh "...": event Keycloak dạng key="value",
+        // giá trị có khoảng trắng hoặc & không được lộ phần đuôi. session_code: mã dùng một lần, có thật trong log ingress.
+        stage.replace {
+          expression = `(?i)\b(?:code|state|session_code|session_state|[a-z_]*token|[a-z_]*password)=("[^"]*"|[^&\s"]+)`
+          replace    = "***"
+        }
+        // JSON: chỉ password/token. code, state dạng "code":200 hay state: running là log thường, không che.
+        stage.replace {
+          expression = `(?i)"[a-z_]*(?:password|token)"\s*:\s*("[^"]*")`
+          replace    = "***"
+        }
+        // URL mã hoá lồng trong tham số (redirect_uri=...%3Fcode%3Dabc%26...): giá trị kết thúc ở %26, không ở &.
+        stage.replace {
+          expression = `(?i)(?:%3f|%26)(?:code|state|session_code|session_state|[a-z_]*token|[a-z_]*password)%3d(.+?)(?:%26|&|\s|"|$)`
+          replace    = "***"
+        }
+        forward_to = [loki.write.default.receiver]
+      }
+
+      loki.write "default" {
+        endpoint {
+          url = "http://alpha-loki.monitoring.svc.cluster.local:3100/loki/api/v1/push"
+          // Mặc định 10 lần (~8,5 phút) rồi bỏ batch; 20 lần chịu được Loki sập gần một giờ.
+          max_backoff_retries = 20
+        }
+      }

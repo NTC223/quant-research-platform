@@ -1,0 +1,7 @@
+[Unit]
+Description=Ghi so lieu thin pool Proxmox cho node-exporter (textfile)
+After=lvm2-monitor.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 /usr/local/bin/pve_textfile_exporter.py /var/lib/prometheus/node-exporter

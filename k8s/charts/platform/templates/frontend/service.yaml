@@ -1,0 +1,23 @@
+{{- if .Values.frontend.enabled }}
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "platform.frontend.serviceName" . }}
+  namespace: {{ include "platform.namespace" . }}
+  labels:
+    {{- include "platform.frontend.labels" . | nindent 4 }}
+spec:
+  type: {{ .Values.frontend.service.type }}
+  internalTrafficPolicy: {{ .Values.frontend.service.internalTrafficPolicy }}
+  ipFamilies:
+    - IPv4
+  ipFamilyPolicy: {{ .Values.frontend.service.ipFamilyPolicy }}
+  ports:
+    - name: tcp
+      port: {{ .Values.frontend.service.port }}
+      protocol: TCP
+      targetPort: {{ .Values.frontend.container.port }}
+  selector:
+    {{- include "platform.frontend.selectorLabels" . | nindent 4 }}
+  sessionAffinity: None
+{{- end }}

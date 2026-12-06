@@ -1,0 +1,30 @@
+{{- if and .Values.database.enabled .Values.database.pv.enabled }}
+apiVersion: v1
+kind: PersistentVolume
+metadata:
+  name: {{ .Values.database.pv.name }}
+  labels:
+    {{- include "platform.database.labels" . | nindent 4 }}
+spec:
+  capacity:
+    storage: {{ .Values.database.pv.capacity }}
+  accessModes:
+    {{- range .Values.database.pv.accessModes }}
+    - {{ . }}
+    {{- end }}
+  persistentVolumeReclaimPolicy: {{ .Values.database.pv.reclaimPolicy }}
+  storageClassName: {{ .Values.database.pv.storageClassName }}
+  {{- if .Values.database.pv.nfs.enabled }}
+  {{- with .Values.database.pv.nfs.mountOptions }}
+  mountOptions:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+  nfs:
+    path: {{ .Values.database.pv.nfs.path }}
+    server: {{ .Values.database.pv.nfs.server }}
+  {{- else }}
+  hostPath:
+    path: {{ .Values.database.pv.hostPath.path }}
+    type: {{ .Values.database.pv.hostPath.type }}
+  {{- end }}
+{{- end }}

@@ -1,0 +1,13 @@
+extraEnv:
+  - name: SSL_CERT_FILE
+    value: /etc/ssl/ca-patched/ca-certificates.crt
+  - name: SSL_CERT_DIR
+    value: /etc/ssl/ca-patched
+extraVolumes:
+  - name: ca-bundle-patched
+    configMap:
+      name: ca-bundle-patched
+extraVolumeMounts:
+  - name: ca-bundle-patched
+    mountPath: /etc/ssl/ca-patched
+    readOnly: true

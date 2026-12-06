@@ -1,0 +1,87 @@
+{{- if .Values.database.enabled }}
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: {{ .Values.database.name }}
+  namespace: {{ include "platform.namespace" . }}
+  labels:
+    {{- include "platform.database.labels" . | nindent 4 }}
+spec:
+  serviceName: {{ .Values.database.service.name }}
+  replicas: 1
+  selector:
+    matchLabels:
+      {{- include "platform.database.selectorLabels" . | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "platform.database.selectorLabels" . | nindent 8 }}
+      {{- if .Values.database.backup.enabled }}
+      annotations:
+        backup.velero.io/backup-volumes: pgdump
+        pre.hook.backup.velero.io/container: {{ .Values.database.name }}
+        pre.hook.backup.velero.io/on-error: Fail
+        pre.hook.backup.velero.io/timeout: {{ .Values.database.backup.hookTimeout | quote }}
+        pre.hook.backup.velero.io/command: {{ list "/bin/sh" "-c" "set -eu; pg_dumpall -U \"$POSTGRES_USER\" > /backup/pgdump/all.sql.tmp; mv /backup/pgdump/all.sql.tmp /backup/pgdump/all.sql" | toJson | quote }}
+      {{- end }}
+    spec:
+      {{- with .Values.database.priorityClassName }}
+      priorityClassName: {{ . }}
+      {{- end }}
+      {{- with .Values.database.affinity }}
+      affinity:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- if .Values.database.securityContext.enabled }}
+      securityContext:
+        fsGroup: {{ .Values.database.securityContext.fsGroup }}
+      {{- end }}
+      containers:
+        - name: {{ .Values.database.name }}
+          image: "{{ .Values.database.image.repository }}:{{ .Values.database.image.tag }}"
+          imagePullPolicy: {{ .Values.database.image.pullPolicy }}
+          {{- if .Values.database.secret.enabled }}
+          envFrom:
+            - secretRef:
+                name: {{ .Values.database.secret.existingSecret | default .Values.database.secret.name }}
+                optional: false
+          {{- end }}
+          {{- if .Values.database.maxConnections }}
+          args: ["-c", "max_connections={{ .Values.database.maxConnections }}"]
+          {{- end }}
+          {{- with .Values.database.resources }}
+          resources:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+          ports:
+            - containerPort: {{ .Values.database.service.port }}
+              name: {{ .Values.database.name }}
+          {{- if .Values.database.readinessProbe.enabled }}
+          readinessProbe:
+            exec:
+              command:
+                {{- range .Values.database.readinessProbe.exec.command }}
+                - {{ . }}
+                {{- end }}
+            initialDelaySeconds: {{ .Values.database.readinessProbe.initialDelaySeconds }}
+            periodSeconds: {{ .Values.database.readinessProbe.periodSeconds }}
+            timeoutSeconds: {{ .Values.database.readinessProbe.timeoutSeconds }}
+            failureThreshold: {{ .Values.database.readinessProbe.failureThreshold }}
+          {{- end }}
+          volumeMounts:
+            - name: storage
+              mountPath: {{ .Values.database.volumeMountPath }}
+            {{- if .Values.database.backup.enabled }}
+            - name: pgdump
+              mountPath: /backup/pgdump
+            {{- end }}
+      volumes:
+        - name: storage
+          persistentVolumeClaim:
+            claimName: {{ .Values.database.pvc.name }}
+        {{- if .Values.database.backup.enabled }}
+        - name: pgdump
+          emptyDir:
+            sizeLimit: {{ .Values.database.backup.dumpSizeLimit }}
+        {{- end }}
+{{- end }}

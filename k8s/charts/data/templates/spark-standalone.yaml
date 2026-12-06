@@ -1,0 +1,513 @@
+{{- if .Values.sparkStandalone.enabled -}}
+
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: spark-defaults-k8s
+  namespace: {{ .Release.Namespace }}
+  labels:
+    app.kubernetes.io/name: spark-standalone
+    app.kubernetes.io/instance: {{ .Release.Name }}
+    app.kubernetes.io/component: config
+    app.kubernetes.io/managed-by: Helm
+data:
+  spark-defaults.conf: |
+    spark.sql.extensions org.apache.iceberg.spark.extensions.IcebergSparkSessionExtensions
+
+    spark.sql.catalog.lakehouse org.apache.iceberg.spark.SparkCatalog
+    spark.sql.catalog.lakehouse.type hive
+    spark.sql.catalog.lakehouse.uri thrift://hive-metastore.data.svc.cluster.local:9083
+    spark.sql.catalog.lakehouse.warehouse s3://lakehouse/warehouse
+
+    spark.hadoop.fs.s3.impl org.apache.hadoop.fs.s3a.S3AFileSystem
+    spark.hadoop.fs.s3a.impl org.apache.hadoop.fs.s3a.S3AFileSystem
+    spark.hadoop.fs.s3a.endpoint http://alpha-data-minio.data.svc.cluster.local:9000
+    spark.hadoop.fs.s3a.access.key {{ .Values.sparkStandalone.s3.accessKey }}
+    spark.hadoop.fs.s3a.secret.key {{ .Values.sparkStandalone.s3.secretKey }}
+    spark.hadoop.fs.s3a.path.style.access true
+    spark.hadoop.fs.s3a.connection.ssl.enabled false
+
+    spark.sql.defaultCatalog lakehouse
+    spark.sql.shuffle.partitions 4
+
+---
+apiVersion: v1
+kind: PersistentVolume
+metadata:
+  name: alpha-data-run-manifests-pv
+  labels:
+    app.kubernetes.io/name: spark-run-manifests
+    app.kubernetes.io/instance: {{ .Release.Name }}
+    app.kubernetes.io/component: storage
+    app.kubernetes.io/managed-by: Helm
+spec:
+  capacity:
+    storage: {{ .Values.sparkStandalone.runManifests.size | default "2Gi" }}
+  accessModes:
+    - ReadWriteMany
+  persistentVolumeReclaimPolicy: Retain
+  storageClassName: nfs-storage
+  claimRef:
+    namespace: {{ .Release.Namespace }}
+    name: spark-run-manifests
+  {{- with .Values.sparkStandalone.runManifests.mountOptions }}
+  mountOptions:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+  nfs:
+    server: {{ .Values.sparkStandalone.runManifests.nfsServer }}
+    path: {{ .Values.sparkStandalone.runManifests.nfsPath }}
+
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: spark-run-manifests
+  namespace: {{ .Release.Namespace }}
+  labels:
+    app.kubernetes.io/name: spark-run-manifests
+    app.kubernetes.io/instance: {{ .Release.Name }}
+    app.kubernetes.io/component: storage
+    app.kubernetes.io/managed-by: Helm
+spec:
+  accessModes:
+    - ReadWriteMany
+  storageClassName: nfs-storage
+  resources:
+    requests:
+      storage: {{ .Values.sparkStandalone.runManifests.size | default "2Gi" }}
+
+---
+apiVersion: v1
+kind: PersistentVolume
+metadata:
+  name: alpha-data-spark-recovery-pv
+  labels:
+    app.kubernetes.io/name: spark-recovery
+    app.kubernetes.io/instance: {{ .Release.Name }}
+    app.kubernetes.io/component: storage
+    app.kubernetes.io/managed-by: Helm
+spec:
+  capacity:
+    storage: {{ .Values.sparkStandalone.recovery.size | default "1Gi" }}
+  accessModes:
+    - ReadWriteOnce
+  persistentVolumeReclaimPolicy: Retain
+  storageClassName: nfs-storage
+  claimRef:
+    namespace: {{ .Release.Namespace }}
+    name: spark-recovery
+  {{- with .Values.sparkStandalone.recovery.mountOptions }}
+  mountOptions:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+  nfs:
+    server: {{ .Values.sparkStandalone.recovery.nfsServer }}
+    path: {{ .Values.sparkStandalone.recovery.nfsPath }}
+
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: spark-recovery
+  namespace: {{ .Release.Namespace }}
+  labels:
+    app.kubernetes.io/name: spark-recovery
+    app.kubernetes.io/instance: {{ .Release.Name }}
+    app.kubernetes.io/component: storage
+    app.kubernetes.io/managed-by: Helm
+spec:
+  accessModes:
+    - ReadWriteOnce
+  storageClassName: nfs-storage
+  resources:
+    requests:
+      storage: {{ .Values.sparkStandalone.recovery.size | default "1Gi" }}
+
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: spark-master
+  namespace: {{ .Release.Namespace }}
+  labels:
+    app.kubernetes.io/name: spark-master
+    app.kubernetes.io/instance: {{ .Release.Name }}
+    app.kubernetes.io/component: master
+    app.kubernetes.io/managed-by: Helm
+spec:
+  type: ClusterIP
+  ports:
+    - name: rpc
+      port: 7077
+      targetPort: 7077
+      protocol: TCP
+    - name: ui
+      port: 8080
+      targetPort: 8080
+      protocol: TCP
+  selector:
+    app.kubernetes.io/name: spark-master
+    app.kubernetes.io/instance: {{ .Release.Name }}
+
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: spark-master-headless
+  namespace: {{ .Release.Namespace }}
+  labels:
+    app.kubernetes.io/name: spark-master
+    app.kubernetes.io/instance: {{ .Release.Name }}
+    app.kubernetes.io/component: master
+    app.kubernetes.io/managed-by: Helm
+spec:
+  type: ClusterIP
+  clusterIP: None
+  ports:
+    - name: rpc
+      port: 7077
+      targetPort: 7077
+      protocol: TCP
+  selector:
+    app.kubernetes.io/name: spark-master
+    app.kubernetes.io/instance: {{ .Release.Name }}
+
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: spark-worker-headless
+  namespace: {{ .Release.Namespace }}
+  labels:
+    app.kubernetes.io/name: spark-worker
+    app.kubernetes.io/instance: {{ .Release.Name }}
+    app.kubernetes.io/component: worker
+    app.kubernetes.io/managed-by: Helm
+spec:
+  type: ClusterIP
+  clusterIP: None
+  ports:
+    - name: ui
+      port: 8081
+      targetPort: 8081
+      protocol: TCP
+  selector:
+    app.kubernetes.io/name: spark-worker
+    app.kubernetes.io/instance: {{ .Release.Name }}
+
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: spark-thriftserver
+  namespace: {{ .Release.Namespace }}
+  labels:
+    app.kubernetes.io/name: spark-thriftserver
+    app.kubernetes.io/instance: {{ .Release.Name }}
+    app.kubernetes.io/component: thriftserver
+    app.kubernetes.io/managed-by: Helm
+spec:
+  type: ClusterIP
+  ports:
+    - name: thrift
+      port: 10000
+      targetPort: 10000
+      protocol: TCP
+    - name: ui
+      port: 4040
+      targetPort: 4040
+      protocol: TCP
+  selector:
+    app.kubernetes.io/name: spark-thriftserver
+    app.kubernetes.io/instance: {{ .Release.Name }}
+
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: spark-master
+  namespace: {{ .Release.Namespace }}
+  labels:
+    app.kubernetes.io/name: spark-master
+    app.kubernetes.io/instance: {{ .Release.Name }}
+    app.kubernetes.io/component: master
+    app.kubernetes.io/managed-by: Helm
+spec:
+  serviceName: spark-master-headless
+  replicas: {{ .Values.sparkStandalone.master.replicas | int }}
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: spark-master
+      app.kubernetes.io/instance: {{ .Release.Name }}
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: spark-master
+        app.kubernetes.io/instance: {{ .Release.Name }}
+    spec:
+      {{- with .Values.sparkStandalone.master.affinity }}
+      affinity:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.sparkStandalone.master.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      enableServiceLinks: false
+      imagePullSecrets:
+        - name: regcred
+      containers:
+        - name: spark-master
+          image: "{{ .Values.sparkStandalone.image.repository }}:{{ .Values.sparkStandalone.image.tag }}"
+          imagePullPolicy: {{ .Values.sparkStandalone.image.pullPolicy }}
+          command: ["/opt/spark/sbin/start-master.sh"]
+          ports:
+            - name: rpc
+              containerPort: 7077
+              protocol: TCP
+            - name: ui
+              containerPort: 8080
+              protocol: TCP
+          env:
+            - name: POD_IP
+              valueFrom:
+                fieldRef:
+                  fieldPath: status.podIP
+            - name: SPARK_LOCAL_IP
+              value: $(POD_IP)
+            - name: SPARK_LOCAL_HOSTNAME
+              value: $(POD_IP)
+            - name: SPARK_NO_DAEMONIZE
+              value: "true"
+            - name: PYTHONPATH
+              value: /workspace
+            - name: RUN_MANIFEST_ROOT
+              value: /workspace/artifacts/run-manifests
+            - name: RAW_LOCK_DB_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: hive-metastore-db-secret
+                  key: HIVE_DB_PASSWORD
+            - name: RAW_LOCK_DSN
+              value: "postgresql://{{ index .Values "hive-metastore" "database" "username" }}:$(RAW_LOCK_DB_PASSWORD)@{{ index .Values "hive-metastore" "database" "host" }}:{{ index .Values "hive-metastore" "database" "port" }}/alpha_app"
+            - name: SPARK_MASTER_OPTS
+              value: "-Dspark.deploy.recoveryMode=FILESYSTEM -Dspark.deploy.recoveryDirectory=/recovery"
+          resources:
+            requests:
+              cpu: 250m
+              memory: 768Mi
+            limits:
+              cpu: 2
+              memory: 2Gi
+          readinessProbe:
+            httpGet:
+              path: /
+              port: 8080
+            initialDelaySeconds: 10
+            periodSeconds: 10
+          volumeMounts:
+            - name: spark-defaults
+              mountPath: /opt/spark/conf/spark-defaults.conf
+              subPath: spark-defaults.conf
+            - name: spark-run-manifests
+              mountPath: /workspace/artifacts/run-manifests
+            - name: spark-recovery
+              mountPath: /recovery
+      volumes:
+        - name: spark-defaults
+          configMap:
+            name: spark-defaults-k8s
+        - name: spark-run-manifests
+          persistentVolumeClaim:
+            claimName: spark-run-manifests
+        - name: spark-recovery
+          persistentVolumeClaim:
+            claimName: spark-recovery
+
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: spark-worker
+  namespace: {{ .Release.Namespace }}
+  labels:
+    app.kubernetes.io/name: spark-worker
+    app.kubernetes.io/instance: {{ .Release.Name }}
+    app.kubernetes.io/component: worker
+    app.kubernetes.io/managed-by: Helm
+spec:
+  serviceName: spark-worker-headless
+  replicas: {{ .Values.sparkStandalone.worker.replicas | int }}
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: spark-worker
+      app.kubernetes.io/instance: {{ .Release.Name }}
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: spark-worker
+        app.kubernetes.io/instance: {{ .Release.Name }}
+    spec:
+      affinity:
+        {{- with .Values.sparkStandalone.worker.nodeAffinity }}
+        nodeAffinity:
+          {{- toYaml . | nindent 10 }}
+        {{- end }}
+        podAntiAffinity:
+          preferredDuringSchedulingIgnoredDuringExecution:
+            - weight: 100
+              podAffinityTerm:
+                topologyKey: kubernetes.io/hostname
+                labelSelector:
+                  matchLabels:
+                    app.kubernetes.io/name: spark-worker
+                    app.kubernetes.io/instance: {{ .Release.Name }}
+      {{- with .Values.sparkStandalone.worker.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      enableServiceLinks: false
+      imagePullSecrets:
+        - name: regcred
+      containers:
+        - name: spark-worker
+          image: "{{ .Values.sparkStandalone.image.repository }}:{{ .Values.sparkStandalone.image.tag }}"
+          imagePullPolicy: {{ .Values.sparkStandalone.image.pullPolicy }}
+          command: ["/opt/spark/sbin/start-worker.sh"]
+          args: ["spark://spark-master:7077"]
+          env:
+            - name: POD_IP
+              valueFrom:
+                fieldRef:
+                  fieldPath: status.podIP
+            - name: SPARK_LOCAL_IP
+              value: $(POD_IP)
+            - name: SPARK_LOCAL_HOSTNAME
+              value: $(POD_IP)
+            - name: SPARK_NO_DAEMONIZE
+              value: "true"
+            - name: SPARK_WORKER_CORES
+              value: "{{ .Values.sparkStandalone.worker.cores }}"
+            - name: SPARK_WORKER_MEMORY
+              value: "{{ .Values.sparkStandalone.worker.memory }}"
+          resources:
+            {{- toYaml .Values.sparkStandalone.worker.resources | nindent 12 }}
+          volumeMounts:
+            - name: spark-defaults
+              mountPath: /opt/spark/conf/spark-defaults.conf
+              subPath: spark-defaults.conf
+      volumes:
+        - name: spark-defaults
+          configMap:
+            name: spark-defaults-k8s
+
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: spark-thriftserver
+  namespace: {{ .Release.Namespace }}
+  labels:
+    app.kubernetes.io/name: spark-thriftserver
+    app.kubernetes.io/instance: {{ .Release.Name }}
+    app.kubernetes.io/component: thriftserver
+    app.kubernetes.io/managed-by: Helm
+spec:
+  replicas: {{ .Values.sparkStandalone.thriftserver.replicas | int }}
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: spark-thriftserver
+      app.kubernetes.io/instance: {{ .Release.Name }}
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: spark-thriftserver
+        app.kubernetes.io/instance: {{ .Release.Name }}
+    spec:
+      {{- with .Values.sparkStandalone.thriftserver.affinity }}
+      affinity:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.sparkStandalone.thriftserver.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      enableServiceLinks: false
+      imagePullSecrets:
+        - name: regcred
+      containers:
+        - name: spark-thriftserver
+          image: "{{ .Values.sparkStandalone.image.repository }}:{{ .Values.sparkStandalone.image.tag }}"
+          imagePullPolicy: {{ .Values.sparkStandalone.image.pullPolicy }}
+          command: ["/opt/spark/sbin/start-thriftserver.sh"]
+          args:
+            - "--master"
+            - "spark://spark-master:7077"
+            - "--conf"
+            - "spark.sql.codegen.wholeStage=false"
+            - "--conf"
+            - "spark.cores.max={{ .Values.sparkStandalone.thriftserver.coresMax }}"
+            - "--conf"
+            - "spark.executor.cores={{ .Values.sparkStandalone.thriftserver.executorCores }}"
+            - "--conf"
+            - "spark.executor.memory={{ .Values.sparkStandalone.thriftserver.executorMemory }}"
+            - "--conf"
+            - "spark.driver.memory={{ .Values.sparkStandalone.thriftserver.driverMemory }}"
+            - "--conf"
+            - "spark.sql.shuffle.partitions={{ .Values.sparkStandalone.thriftserver.shufflePartitions }}"
+            {{- with .Values.sparkStandalone.thriftserver.dynamicAllocation }}
+            {{- if .enabled }}
+            - "--conf"
+            - "spark.dynamicAllocation.enabled=true"
+            - "--conf"
+            - "spark.dynamicAllocation.shuffleTracking.enabled=true"
+            - "--conf"
+            - "spark.dynamicAllocation.minExecutors={{ .minExecutors }}"
+            - "--conf"
+            - "spark.dynamicAllocation.maxExecutors={{ .maxExecutors }}"
+            - "--conf"
+            - "spark.dynamicAllocation.executorIdleTimeout={{ .executorIdleTimeout }}"
+            - "--conf"
+            - "spark.dynamicAllocation.shuffleTracking.timeout={{ .shuffleTrackingTimeout }}"
+            {{- end }}
+            {{- end }}
+            - "--hiveconf"
+            - "hive.server2.enable.doAs=false"
+          ports:
+            - name: thrift
+              containerPort: 10000
+              protocol: TCP
+            - name: ui
+              containerPort: 4040
+              protocol: TCP
+          env:
+            - name: POD_IP
+              valueFrom:
+                fieldRef:
+                  fieldPath: status.podIP
+            - name: SPARK_LOCAL_IP
+              value: $(POD_IP)
+            - name: SPARK_LOCAL_HOSTNAME
+              value: $(POD_IP)
+            - name: SPARK_NO_DAEMONIZE
+              value: "true"
+          resources:
+            {{- toYaml .Values.sparkStandalone.thriftserver.resources | nindent 12 }}
+          readinessProbe:
+            tcpSocket:
+              port: 10000
+            initialDelaySeconds: 30
+            periodSeconds: 10
+            failureThreshold: 30
+          volumeMounts:
+            - name: spark-defaults
+              mountPath: /opt/spark/conf/spark-defaults.conf
+              subPath: spark-defaults.conf
+      volumes:
+        - name: spark-defaults
+          configMap:
+            name: spark-defaults-k8s
+
+{{- end }}

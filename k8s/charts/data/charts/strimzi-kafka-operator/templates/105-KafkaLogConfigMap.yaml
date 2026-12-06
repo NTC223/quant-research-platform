@@ -1,0 +1,66 @@
+{{- /*
+External log4j2.properties ConfigMap for Strimzi Kafka 1.2.0.
+
+Strimzi 1.2.0 operator renders inline log4j2.properties với `name=KafkaConfig`
+(thiếu `type=` cho root). Trên các image Strimzi 1.2.0 + Kafka 4.2.x/4.3.x,
+log4j2 reject với "ConfigurationException: No type attribute provided for
+component kafka".  Workaround: cấp cho operator một ConfigMap external có
+header đúng format (`name=PropertiesConfig`), Kafka CR reference tới nó.
+
+Reference từ Kafka CR spec.kafka.logging.valueFrom.external.reference.
+*/}}
+{{- if and .Values.kafka.enabled (eq .Values.kafka.profile "dev") -}}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: kafka-log4j2-external
+  namespace: {{ .Values.kafka.namespace }}
+  labels:
+    app.kubernetes.io/name: kafka
+    app.kubernetes.io/instance: {{ .Values.kafka.clusterName }}
+    app.kubernetes.io/managed-by: strimzi
+    app.kubernetes.io/part-of: alpha-lakehouse
+data:
+  log4j2.properties: |
+    # Override Strimzi 1.2.0 inline template (header `name=KafkaConfig` thiếu type=).
+    # Header đúng format bắt buộc để log4j2 parse:
+    name=PropertiesConfig
+
+    # Console appender (giữ nguyên pattern inline của Strimzi).
+    appender.console.type=Console
+    appender.console.name=STDOUT
+    appender.console.layout.type=PatternLayout
+    appender.console.layout.pattern=%d{yyyy-MM-dd HH:mm:ss} %-5p [%t] %c{1}:%L - %m%n
+
+    # Root logger.
+    rootLogger.level=INFO
+    rootLogger.appenderRefs=console
+    rootLogger.appenderRef.console.ref=STDOUT
+    rootLogger.additivity=false
+
+    # Per-logger levels tương đương inline (xem ConfigMap mà Strimzi tạo ra).
+    logger.kafka.name=kafka
+    logger.kafka.level=INFO
+    logger.kafka.additivity=false
+    logger.orgapachekafka.name=org.apache.kafka
+    logger.orgapachekafka.level=INFO
+    logger.orgapachekafka.additivity=false
+    logger.requestlogger.name=kafka.request.logger
+    logger.requestlogger.level=WARN
+    logger.requestlogger.additivity=false
+    logger.requestchannel.name=kafka.network.RequestChannel$
+    logger.requestchannel.level=WARN
+    logger.requestchannel.additivity=false
+    logger.controller.name=org.apache.kafka.controller
+    logger.controller.level=INFO
+    logger.controller.additivity=false
+    logger.logcleaner.name=kafka.log.LogCleaner
+    logger.logcleaner.level=INFO
+    logger.logcleaner.additivity=false
+    logger.statechange.name=state.change.logger
+    logger.statechange.level=INFO
+    logger.statechange.additivity=false
+    logger.authorizer.name=kafka.authorizer.logger
+    logger.authorizer.level=INFO
+    logger.authorizer.additivity=false
+{{- end }}

@@ -1,0 +1,128 @@
+{{- /*
+Kafka broker CR (KRaft, 3 brokers) for prod.
+Rendered only when kafka.enabled=true AND kafka.profile=prod.
+*/}}
+{{- if and .Values.kafka.enabled (eq .Values.kafka.profile "prod") }}
+{{- $cfg := index .Values.kafka "prod" -}}
+{{- $kafka := .Values.kafka -}}
+# Strimzi chart 1.2.0 only serves kafka.strimzi.io/v1 (see 110-Kafka-dev.yaml
+# for full rationale). Chart bug: hard-codes v1beta2.
+apiVersion: kafka.strimzi.io/v1
+kind: Kafka
+metadata:
+  name: {{ $kafka.clusterName }}
+  namespace: {{ $kafka.namespace }}
+  labels:
+    app.kubernetes.io/name: kafka
+    app.kubernetes.io/instance: {{ $kafka.clusterName }}
+    app.kubernetes.io/managed-by: strimzi
+    app.kubernetes.io/part-of: alpha-lakehouse
+    app.kubernetes.io/component: kafka-broker
+    strimzi.io/cluster: {{ $kafka.clusterName }}
+spec:
+  kafka:
+    # 4.3.1 = xem comment ở 110-Kafka-dev.yaml (chuyển từ 4.2.1 để tránh log4j2 init crash).
+    version: 4.3.1
+    replicas: {{ $cfg.replicas }}
+{{- with $cfg.image }}
+    image: {{ . }}
+{{- end }}
+    resources:
+      requests:
+        memory: {{ $cfg.resources.requests.memory }}
+        cpu: {{ $cfg.resources.requests.cpu }}
+      limits:
+        memory: {{ $cfg.resources.limits.memory }}
+        cpu: {{ $cfg.resources.limits.cpu }}
+    jvmOptions:
+      "-Xms": {{ $cfg.jvmOptions.xms }}
+      "-Xmx": {{ $cfg.jvmOptions.xmx }}
+{{- if $cfg.jvmOptions.extraArgs }}
+      "-XX": {{ $cfg.jvmOptions.extraArgs | toJson }}
+{{- end }}
+    logging:
+      type: inline
+      loggers:
+        kafka.root.logger: INFO
+        kafka.controller: DEBUG
+        kafka.log.message: INFO
+    listeners:
+{{- range $cfg.listeners }}
+      - name: {{ .name }}
+        port: {{ .port }}
+        type: {{ .type }}
+        tls: {{ .tls }}
+{{- if .configuration }}
+        configuration:
+{{ toYaml .configuration | indent 8 }}
+{{- end }}
+{{- if .authentication }}
+        authentication:
+{{ toYaml .authentication | indent 8 }}
+{{- end }}
+{{- end }}
+    config:
+      num.partitions: {{ $cfg.config.numPartitions }}
+      default.replication.factor: {{ $cfg.config.defaultReplicationFactor }}
+      min.insync.replicas: {{ $cfg.config.minInsyncReplicas }}
+      offsets.topic.replication.factor: {{ $cfg.config.offsetsTopicReplicationFactor }}
+      transaction.state.log.replication.factor: {{ $cfg.config.transactionStateLogReplicationFactor }}
+      transaction.state.log.min.isr: {{ $cfg.config.transactionStateLogMinIsr }}
+      log.retention.hours: {{ $cfg.config.logRetentionHours }}
+      log.retention.bytes: {{ $cfg.config.logRetentionBytes | int64 }}
+      log.cleanup.policy: {{ $cfg.config.logCleanupPolicy }}
+      compression.type: {{ $cfg.config.compressionType }}
+      auto.create.topics.enable: {{ $cfg.config.autoCreateTopicsEnable | quote }}
+    storage:
+      type: persistent-claim
+      size: {{ $cfg.storage.size }}
+      deleteClaim: true
+{{- if $cfg.storageClass }}
+      class: {{ $cfg.storageClass }}
+{{- end }}
+    template:
+      pod:
+        metadata:
+          labels:
+            app.kubernetes.io/name: kafka
+            app.kubernetes.io/instance: {{ $kafka.clusterName }}
+        affinity:
+          podAntiAffinity:
+            requiredDuringSchedulingIgnoredDuringExecution:
+              - labelSelector:
+                  matchExpressions:
+                    - key: app.kubernetes.io/name
+                      operator: In
+                      values: [kafka]
+                topologyKey: kubernetes.io/hostname
+{{- with $cfg.nodeSelector }}
+        nodeAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            nodeSelectorTerms:
+              - matchExpressions:
+                  - key: {{ (keys . | first) }}
+                    operator: In
+                    values: [{{ index . (keys . | first) }}]
+{{- end }}
+{{- with $cfg.tolerations }}
+        tolerations:
+{{ toYaml . | indent 8 }}
+{{- end }}
+  entityOperator:
+    topicOperator:
+      resources:
+        requests: {memory: 256Mi, cpu: 100m}
+        limits: {memory: 512Mi, cpu: 500m}
+      logging:
+        type: inline
+        loggers:
+          rootLogger.level: INFO
+    userOperator:
+      resources:
+        requests: {memory: 256Mi, cpu: 100m}
+        limits: {memory: 512Mi, cpu: 500m}
+      logging:
+        type: inline
+        loggers:
+          rootLogger.level: INFO
+{{- end }}

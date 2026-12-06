@@ -1,0 +1,98 @@
+{{- if and .Values.database.enabled .Values.database.init.enabled -}}
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: {{ include "platform.database.statefulsetName" . }}-init
+  namespace: {{ include "platform.namespace" . }}
+  labels:
+    {{- include "platform.database.labels" . | nindent 4 }}
+    app.kubernetes.io/component: database-init
+spec:
+  backoffLimit: 3
+  activeDeadlineSeconds: 600
+  template:
+    metadata:
+      labels:
+        {{- include "platform.database.labels" . | nindent 8 }}
+        app.kubernetes.io/component: database-init
+    spec:
+      restartPolicy: OnFailure
+      containers:
+        - name: init
+          image: "{{ .Values.database.image.repository }}:{{ .Values.database.image.tag }}"
+          imagePullPolicy: IfNotPresent
+          {{- if .Values.database.secret.enabled }}
+          envFrom:
+            - secretRef:
+                name: {{ .Values.database.secret.existingSecret | default .Values.database.secret.name }}
+                optional: false
+          {{- end }}
+          command:
+            - /bin/sh
+            - -ec
+            - |
+              export PGHOST="${POSTGRES_HOST:-postgres-service.{{ include "platform.namespace" . }}.svc.cluster.local}"
+              export PGPORT="${POSTGRES_PORT:-5432}"
+              export PGUSER="${POSTGRES_USER:-alpha}"
+              export PGPASSWORD="${POSTGRES_PASSWORD}"
+              export PGDATABASE="${POSTGRES_DB:-alpha_app}"
+              set -eu
+              echo "[init] waiting for postgres at ${PGHOST}:${PGPORT}..."
+              for i in $(seq 1 60); do
+                if pg_isready -h "${PGHOST}" -p "${PGPORT}" -U "${PGUSER:-alpha}" -d "${PGDATABASE:-alpha_app}"; then
+                  echo "[init] postgres is ready after ${i} attempt(s)"
+                  break
+                fi
+                sleep 2
+              done
+              if ! pg_isready -h "${PGHOST}" -p "${PGPORT}" -U "${PGUSER:-alpha}" -d "${PGDATABASE:-alpha_app}" >/dev/null 2>&1; then
+                echo "[init] FATAL: postgres not ready after 120s" >&2
+                exit 1
+              fi
+
+              echo "[init] staging SQL files into /workspace"
+              mkdir -p /workspace
+              mkdir -p /workspace
+              for f in /sql-src/*; do
+                case "$f" in
+                  *.sql) ;;
+                  *) continue ;;
+                esac
+                [ -f "$f" ] || continue
+                case "$(basename "$f")" in
+                  seeds.*.sql) continue ;;
+                esac
+                cp "$f" /workspace/
+              done
+              mkdir -p /workspace/seeds
+              for f in /sql-src/seeds.*.sql; do
+                [ -f "$f" ] || continue
+                cp "$f" "/workspace/seeds/$(basename "$f" | sed 's/^seeds\.//')"
+              done
+              echo "[init] staged files:"
+              ls -1 /workspace /workspace/seeds
+
+              echo "[init] running 00_init_all.sql"
+              cd /workspace
+              psql \
+                --set ON_ERROR_STOP=1 \
+                --set "SEARCH_PATH=research" \
+                -f 00_init_all.sql
+
+              echo "[init] verification: counting tables in research schema"
+              TABLE_COUNT=$(psql -tAc "SELECT count(*) FROM information_schema.tables WHERE table_schema='research';")
+              echo "[init] research schema now has ${TABLE_COUNT} tables"
+              if [ "${TABLE_COUNT}" -lt 24 ]; then
+                echo "[init] FATAL: expected at least 24 tables, got ${TABLE_COUNT}" >&2
+                exit 1
+              fi
+              echo "[init] OK"
+          volumeMounts:
+            - name: init-sql
+              mountPath: /sql-src
+              readOnly: true
+      volumes:
+        - name: init-sql
+          configMap:
+            name: {{ include "platform.database.statefulsetName" . }}-init-sql
+{{- end }}

@@ -1,0 +1,44 @@
+{{- /*
+KafkaTopic CRs rendered from .Values.kafka.topics.list.
+9 topics total: 6 from infra/strimzi/ + 3 discovered in code that were
+never declared (Strimzi does NOT auto-create topics — without these CRs the
+workers crash with UnknownTopicOrPartitionError on cold start).
+*/}}
+{{- if and .Values.kafka.enabled .Values.kafka.topics.enabled }}
+{{- $kafka := .Values.kafka -}}
+{{- range .Values.kafka.topics.list }}
+{{- $replicas := .replicas | default 3 }}
+{{- /*
+Strimzi v1 enforces RFC 1123 on `metadata.name` (k8s rule), but the actual
+Kafka topic name is `spec.topicName` (free-form string, see CRD schema).
+Some topic names in values.yaml (e.g. `simulation.self_correlation.jobs`)
+contain `_` for backwards-compat with code that hard-codes that literal.
+Normalize: replace any non-RFC-1123 chars in metadata.name with `-`,
+preserve the original via spec.topicName so code still sees the literal it
+expects on the wire.
+*/}}
+{{- $safeName := .name | replace "_" "-" | replace "." "-" }}
+---
+# v1 (Strimzi chart 1.2.0 — v1beta2 not served)
+apiVersion: kafka.strimzi.io/v1
+kind: KafkaTopic
+metadata:
+  name: {{ $safeName }}
+  namespace: {{ $kafka.namespace }}
+  labels:
+    app.kubernetes.io/name: kafka
+    app.kubernetes.io/instance: {{ $kafka.clusterName }}
+    app.kubernetes.io/managed-by: strimzi
+    strimzi.io/cluster: {{ $kafka.clusterName }}
+    # Preserve original (non-RFC1123) name as annotation for operators/grep.
+    strimzi.alpha-lakehouse/original-name: {{ .name | quote }}
+spec:
+  topicName: {{ .name }}
+  partitions: {{ .partitions }}
+  replicas: {{ $replicas }}
+{{- with .config }}
+  config:
+{{ toYaml . | indent 4 }}
+{{- end }}
+{{- end }}
+{{- end }}

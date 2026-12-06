@@ -1,0 +1,36 @@
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: superset-env
+  namespace: superset
+spec:
+  refreshInterval: 1h
+  secretStoreRef:
+    kind: ClusterSecretStore
+    name: vault
+  target:
+    name: superset-env
+    creationPolicy: Owner
+    template:
+      engineVersion: v2
+      mergePolicy: Merge
+      data:
+        DB_HOST: postgres-service.platform.svc.cluster.local
+        DB_PORT: "5432"
+        DB_USER: superset
+        DB_NAME: superset
+        REDIS_HOST: redis.platform.svc.cluster.local
+        REDIS_PORT: "6379"
+  data:
+    - secretKey: SUPERSET_SECRET_KEY
+      remoteRef:
+        key: superset/app
+        property: SECRET_KEY
+    - secretKey: DB_PASS
+      remoteRef:
+        key: superset/app
+        property: DB_PASSWORD
+    - secretKey: OAUTH_CLIENT_SECRET
+      remoteRef:
+        key: auth/keycloak-service-clients
+        property: SUPERSET_CLIENT_SECRET

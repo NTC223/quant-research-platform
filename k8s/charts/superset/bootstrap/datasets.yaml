@@ -1,0 +1,144 @@
+datasets:
+  - name: ds_valuation_metric
+    description: "Định giá ngày theo chứng khoán (vốn hoá, P/E, EV/EBITDA của một mã)."
+    main_dttm_col: trade_date
+    fact: curated.curated_fact_valuation_metric
+  - name: ds_valuation_sector
+    description: "Như trên nhưng chỉ lấy class chính; dùng cho mọi phép cộng theo ngành. Trên kho dev, fact định giá vốn chỉ có class chính nên số dòng bằng bản trên; bộ lọc giữ lại để chặn trường hợp sau này."
+    main_dttm_col: trade_date
+    fact: curated.curated_fact_valuation_metric
+    reference_count_sql: "SELECT count(*) FROM curated.curated_fact_valuation_metric f JOIN curated.curated_dim_security s ON s.security_id = f.security_id WHERE f.is_current AND s.is_primary_class"
+    metrics:
+      - name: total_market_cap
+        expression: "SUM(market_cap)"
+        verbose_name: "Tổng vốn hoá"
+      - name: sector_pe_weighted
+        expression: "SUM(CASE WHEN vendor_pe <> 0 THEN market_cap END) / NULLIF(SUM(CASE WHEN vendor_pe <> 0 THEN market_cap / vendor_pe END), 0)"
+        verbose_name: "P/E ngành (có trọng số)"
+      - name: sector_ev_ebitda
+        expression: "SUM(CASE WHEN vendor_evebitda <> 0 THEN enterprise_value END) / NULLIF(SUM(CASE WHEN vendor_evebitda <> 0 THEN enterprise_value / vendor_evebitda END), 0)"
+        verbose_name: "EV/EBITDA ngành"
+  - name: ds_daily_price
+    description: "Giá, khối lượng Sharadar theo ngày (chưa điều chỉnh; `vendor_adjusted_close` đã điều chỉnh)."
+    main_dttm_col: trade_date
+    fact: curated.curated_fact_daily_price
+  - name: ds_alpaca_daily_bar
+    description: "Thanh giá Alpaca theo ngày."
+    main_dttm_col: trade_date
+    fact: curated.curated_fact_alpaca_daily_bar
+  - name: ds_price_vendor_compare
+    description: "So giá đóng cửa và khối lượng Sharadar với Alpaca cùng chứng khoán, cùng ngày."
+    main_dttm_col: trade_date
+    fact: curated.curated_fact_daily_price
+    reference_count_sql: "SELECT count(*) FROM curated.curated_fact_daily_price p JOIN curated.curated_fact_alpaca_daily_bar a ON a.security_id = p.security_id AND a.trade_date = p.trade_date WHERE p.is_current AND a.is_current"
+  - name: ds_income_statement_quarterly
+    description: "Kỳ quý (Q1–Q4). Số tính theo `reported_currency`."
+    main_dttm_col: calendar_date
+    fact: curated.curated_fact_income_statement
+    period_filter: quarterly
+  - name: ds_income_statement_annual
+    description: "Kỳ năm (FY). Số tính theo `reported_currency`."
+    main_dttm_col: calendar_date
+    fact: curated.curated_fact_income_statement
+    period_filter: annual
+    metrics:
+      - name: revenue_usd
+        expression: "SUM(CASE WHEN reported_currency = 'USD' THEN revenue END)"
+        verbose_name: "Doanh thu (USD)"
+  - name: ds_balance_sheet_quarterly
+    description: "Kỳ quý (Q1–Q4). Số tính theo `reported_currency`."
+    main_dttm_col: calendar_date
+    fact: curated.curated_fact_balance_sheet
+    period_filter: quarterly
+  - name: ds_balance_sheet_annual
+    description: "Kỳ năm (FY). Số tính theo `reported_currency`."
+    main_dttm_col: calendar_date
+    fact: curated.curated_fact_balance_sheet
+    period_filter: annual
+  - name: ds_cash_flow_quarterly
+    description: "Kỳ quý (Q1–Q4). Số tính theo `reported_currency`."
+    main_dttm_col: calendar_date
+    fact: curated.curated_fact_cash_flow
+    period_filter: quarterly
+  - name: ds_cash_flow_annual
+    description: "Kỳ năm (FY). Số tính theo `reported_currency`."
+    main_dttm_col: calendar_date
+    fact: curated.curated_fact_cash_flow
+    period_filter: annual
+  - name: ds_vendor_financial_metric_quarterly
+    description: "Kỳ quý (Q1–Q4). Số tính theo `reported_currency`."
+    main_dttm_col: calendar_date
+    fact: curated.curated_fact_vendor_financial_metric
+    period_filter: quarterly
+  - name: ds_vendor_financial_metric_annual
+    description: "Kỳ năm (FY). Số tính theo `reported_currency`."
+    main_dttm_col: calendar_date
+    fact: curated.curated_fact_vendor_financial_metric
+    period_filter: annual
+  - name: ds_cash_dividend
+    description: "Cổ tức tiền mặt (số như công bố)."
+    main_dttm_col: ex_dividend_date
+    fact: curated.curated_fact_cash_dividend
+  - name: ds_stock_split
+    description: "Chia tách cổ phiếu."
+    main_dttm_col: split_effective_date
+    fact: curated.curated_fact_stock_split
+  - name: ds_share_count
+    description: "Số cổ phiếu lưu hành theo ngày quan sát."
+    main_dttm_col: observation_date
+    fact: curated.curated_fact_share_count
+  - name: ds_ipo_event
+    description: "IPO."
+    main_dttm_col: listing_date
+    fact: curated.curated_fact_ipo_event
+  - name: ds_delisting
+    description: "Huỷ niêm yết."
+    main_dttm_col: delisted_date
+    fact: curated.curated_fact_delisting
+  - name: ds_merger_acquisition
+    description: "M&A; muốn đếm số vụ thì lọc `event_type = 'acquired_by'`."
+    main_dttm_col: event_date
+    fact: curated.curated_fact_merger_acquisition
+    metrics:
+      - name: ma_deal_count
+        expression: "COUNT(CASE WHEN event_type = 'acquired_by' THEN 1 END)"
+        verbose_name: "Số vụ M&A"
+  - name: ds_spinoff
+    description: "Tách công ty."
+    main_dttm_col: spinoff_date
+    fact: curated.curated_fact_spinoff
+  - name: ds_symbol_change
+    description: "Đổi mã."
+    main_dttm_col: change_date
+    fact: curated.curated_fact_symbol_change
+  - name: ds_institutional_holding_summary
+    description: "Sở hữu tổ chức theo quý."
+    main_dttm_col: quarter_end_date
+    fact: curated.curated_fact_institutional_holding_summary
+  - name: ds_insider_transaction
+    description: "Giao dịch insider. Mua bán ròng dùng `signed_transaction_*`; `is_holding_report = true` là dòng báo số nắm giữ, không phải giao dịch."
+    main_dttm_col: transaction_date
+    fact: curated.curated_fact_insider_transaction
+    metrics:
+      - name: net_insider_shares
+        expression: "SUM(signed_transaction_shares)"
+        verbose_name: "Mua bán ròng (cổ phiếu)"
+      - name: net_insider_value
+        expression: "SUM(signed_transaction_value)"
+        verbose_name: "Mua bán ròng (giá trị)"
+  - name: ds_macro_observation
+    description: "Chuỗi vĩ mô FRED (giá trị của bản mới nhất)."
+    main_dttm_col: observation_date
+    fact: curated.curated_fact_macro_observation
+  - name: ds_index_membership
+    description: "Thành phần chỉ số. `is_active_member` = đang trong rổ; thành viên tại ngày d là `valid_from <= d AND (valid_to IS NULL OR valid_to > d)`."
+    main_dttm_col: announced_date
+    fact: curated.curated_bridge_index_membership
+  - name: ds_earnings_announcement
+    description: "Ngày công bố lợi nhuận (8-K)."
+    main_dttm_col: filing_date
+    fact: curated.curated_fact_earnings_announcement
+  - name: ds_material_event
+    description: "Sự kiện 8-K kèm số và tên mục."
+    main_dttm_col: filing_date
+    fact: curated.curated_fact_material_event
