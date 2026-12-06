@@ -1,0 +1,73 @@
+installCRDs: true
+
+global:
+  imagePullSecrets:
+    - name: regcred
+
+image:
+  repository: "192.168.145.90:5000/ghcr.io/external-secrets/external-secrets"
+  tag: "v2.12.0"
+  pullPolicy: IfNotPresent
+
+resources:
+  requests:
+    cpu: 50m
+    memory: 64Mi
+  limits:
+    cpu: 100m
+    memory: 128Mi
+
+tolerations: &offloadTolerations
+  - key: alpha.sunstack.org/site
+    operator: Equal
+    value: remote
+    effect: NoSchedule
+affinity: &lanFirstAffinity
+  nodeAffinity:
+    requiredDuringSchedulingIgnoredDuringExecution:
+      nodeSelectorTerms:
+        - matchExpressions:
+            - key: alpha.sunstack.org/site
+              operator: NotIn
+              values: [remote]
+        - matchExpressions:
+            - key: alpha.sunstack.org/offload
+              operator: In
+              values: ["true"]
+    preferredDuringSchedulingIgnoredDuringExecution:
+      - weight: 100
+        preference:
+          matchExpressions:
+            - key: alpha.sunstack.org/site
+              operator: In
+              values: [lan]
+
+webhook:
+  tolerations: *offloadTolerations
+  affinity: *lanFirstAffinity
+  image:
+    repository: "192.168.145.90:5000/ghcr.io/external-secrets/external-secrets"
+    tag: "v2.12.0"
+    pullPolicy: IfNotPresent
+  resources:
+    requests:
+      cpu: 50m
+      memory: 64Mi
+    limits:
+      cpu: 100m
+      memory: 128Mi
+
+certController:
+  tolerations: *offloadTolerations
+  affinity: *lanFirstAffinity
+  image:
+    repository: "192.168.145.90:5000/ghcr.io/external-secrets/external-secrets"
+    tag: "v2.12.0"
+    pullPolicy: IfNotPresent
+  resources:
+    requests:
+      cpu: 50m
+      memory: 64Mi
+    limits:
+      cpu: 100m
+      memory: 128Mi

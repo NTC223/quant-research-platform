@@ -1,0 +1,2 @@
+permaticker,date,valid_from_run,valid_to_run,ticker,split_adj_open,split_adj_high,split_adj_low,split_adj_close,split_adj_volume,close,raw_close
+900001,2026-11-27,2026-11-27,,FXA,50.0,52.5,49.5,50.0,200000.0,50.0,50.0

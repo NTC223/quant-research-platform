@@ -1,0 +1,1 @@
+auth oauth2-proxy-client-secret auth/oauth2-proxy-client-secret yes deployment/alpha-auth-oauth2proxy

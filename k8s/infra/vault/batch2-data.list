@@ -1,0 +1,1 @@
+data hive-metastore-db-secret data/hive-metastore-db-secret yes statefulset/hive-metastore

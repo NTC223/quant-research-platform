@@ -1,0 +1,71 @@
+unit_tests:
+  - name: security_one_row_per_permaticker_across_versions
+    description: Review Focus 1. Hai phiên bản tickers (đổi mã WKEY -> WQEY) ra đúng một dòng, thuộc tính của bản hiện hành.
+    model: std_pd_security
+    given:
+      - input: source('raw', 'raw_sharadar_tickers')
+        rows:
+          - {source_table: SEP, permaticker: 110287, ticker: WKEY, name: WISEKEY, category: Domestic Common Stock, isdelisted: N, currency: USD, secfilings: 'https://x?CIK=0001738699', siccode: 3674, firstpricedate: 2019-12-27, lastpricedate: 2026-10-06, valid_from_run: 2026-10-07, valid_to_run: 2026-10-13}
+          - {source_table: SEP, permaticker: 110287, ticker: WQEY, name: WISEKEY, category: Domestic Common Stock, isdelisted: N, currency: USD, secfilings: 'https://x?CIK=0001738699', siccode: 3674, firstpricedate: 2019-12-27, lastpricedate: 2026-10-12, valid_from_run: 2026-10-13, valid_to_run: null}
+    expect:
+      rows:
+        - {security_name: WISEKEY, first_price_date: 2019-12-27, last_price_date: 2026-10-12}
+
+  - name: security_stays_in_scope_after_lastpricedate_ages_out
+    description: I7. Phiên bản cũ đạt cửa sổ 10 năm, phiên bản mới (valid_from_run 2036) thì lastpricedate đã ngoài cửa sổ -> vẫn có dòng ở std_pd_security.
+    model: std_pd_security
+    given:
+      - input: source('raw', 'raw_sharadar_tickers')
+        rows:
+          - {source_table: SEP, permaticker: 1, ticker: OLD, name: OLD CO, category: Domestic Common Stock, isdelisted: Y, currency: USD, secfilings: null, siccode: null, firstpricedate: 2010-01-04, lastpricedate: 2020-06-30, valid_from_run: 2026-10-07, valid_to_run: 2036-01-02}
+          - {source_table: SEP, permaticker: 1, ticker: OLD, name: OLD CO, category: Domestic Common Stock, isdelisted: Y, currency: USD, secfilings: 'x', siccode: null, firstpricedate: 2010-01-04, lastpricedate: 2020-06-30, valid_from_run: 2036-01-02, valid_to_run: null}
+    expect:
+      rows:
+        - {security_name: OLD CO}
+
+  - name: security_survives_removal_from_snapshot
+    description: >
+      D8 ("Chứng khoán đã vào thì không ra", spec 2026-10-14 §5.3, I7; đo lakehouse.scd2_probe3 lượt 2026-10-13: 6 chứng khoán như PFX 192918).
+      Một permaticker SEP có đúng một phiên bản đã đóng (valid_from_run 2026-10-07, valid_to_run 2026-10-13, lastpricedate trong cửa sổ,
+      category 'Domestic Common Stock') và KHÔNG có phiên bản mở.
+      Suy luận: với sharadar_current (chỉ lấy valid_to_run is null), current_tickers sẽ rỗng -> staged rỗng -> ra 0 dòng, chứng khoán biến mất.
+      Với sharadar_latest, phiên bản đóng gần nhất được chọn -> vẫn ra đúng 1 dòng.
+    model: std_pd_security
+    given:
+      - input: source('raw', 'raw_sharadar_tickers')
+        rows:
+          - {source_table: SEP, permaticker: 192918, ticker: PFX, name: PHOENIX, category: Domestic Common Stock, isdelisted: N, currency: USD, secfilings: 'https://x?CIK=0001234567', siccode: 3674, firstpricedate: 2011-01-03, lastpricedate: 2026-10-06, valid_from_run: 2026-10-07, valid_to_run: 2026-10-13}
+    expect:
+      rows:
+        - {security_name: PHOENIX, first_price_date: 2011-01-03, last_price_date: 2026-10-06}
+
+  - name: security_non_universe_candidate_is_kept
+    description: >
+      Standardize giữ đủ raw (spec 2026-10-28 §7). Chứng khoán không thoả luật universe
+      (ví dụ category ADR hoặc SIC 6770 bị loại) vẫn có dòng ở std_pd_security.
+    model: std_pd_security
+    given:
+      - input: source('raw', 'raw_sharadar_tickers')
+        rows:
+          - {source_table: SEP, permaticker: 3, ticker: BABA, name: ALIBABA, category: ADR, isdelisted: N, currency: USD, secfilings: 'https://x?CIK=0001577552', siccode: 7389, firstpricedate: 2014-09-19, lastpricedate: 2026-10-20, valid_from_run: 2026-10-21, valid_to_run: null}
+          - {source_table: SEP, permaticker: 4, ticker: SPCX, name: SPAC CORP, category: Domestic Common Stock, isdelisted: N, currency: USD, secfilings: null, siccode: 6770, firstpricedate: 2021-03-01, lastpricedate: 2026-10-20, valid_from_run: 2026-10-21, valid_to_run: null}
+    expect:
+      rows:
+        - {security_name: ALIBABA, issuer_category: ADR, first_price_date: 2014-09-19}
+        - {security_name: SPAC CORP, issuer_category: Domestic Common Stock, first_price_date: 2021-03-01}
+
+  - name: security_cross_source_table_priority_and_fund
+    description: >
+      Step 2: std_pd_security có hai permaticker cùng ở SEP và SF1 -> một dòng, lấy thuộc tính của SEP;
+      một permaticker chỉ ở SFP -> có dòng với issuer_category = 'ETF'; có cột first_quarter.
+    model: std_pd_security
+    given:
+      - input: source('raw', 'raw_sharadar_tickers')
+        rows:
+          - {source_table: SF1, permaticker: 100, ticker: TSF1, name: SF1 NAME, category: Fundamentals Only, isdelisted: N, currency: USD, secfilings: 'https://x?CIK=0001000001', siccode: 1000, firstpricedate: 2015-01-01, lastpricedate: 2026-10-20, firstquarter: '2014Q1', valid_from_run: 2026-10-21, valid_to_run: null}
+          - {source_table: SEP, permaticker: 100, ticker: TSEP, name: SEP NAME, category: Domestic Common Stock, isdelisted: N, currency: USD, secfilings: 'https://x?CIK=0001000001', siccode: 2000, firstpricedate: 2015-01-01, lastpricedate: 2026-10-20, firstquarter: '2015Q1', valid_from_run: 2026-10-21, valid_to_run: null}
+          - {source_table: SFP, permaticker: 200, ticker: SPY, name: SPDR S&P 500, category: ETF, isdelisted: N, currency: USD, secfilings: null, siccode: null, firstpricedate: 2010-01-01, lastpricedate: 2026-10-20, firstquarter: '2010Q4', valid_from_run: 2026-10-21, valid_to_run: null}
+    expect:
+      rows:
+        - {security_name: SEP NAME, issuer_category: Domestic Common Stock, first_quarter: '2015Q1'}
+        - {security_name: SPDR S&P 500, issuer_category: ETF, first_quarter: '2010Q4'}

@@ -1,0 +1,735 @@
+namespace: data
+
+minio:
+  enabled: true
+
+  image:
+    repository: 192.168.145.90:5000/docker.io/bitis2004/minio
+    tag: "RELEASE.2025-04-22T22-12-26Z"
+    pullPolicy: IfNotPresent
+
+  mode: standalone
+  replicaCount: 1
+
+  auth:
+    existingSecret: minio-secret
+    rootUser: ""
+    rootPassword: ""
+
+  podAnnotations:
+    backup.velero.io/backup-volumes: export
+
+  environment:
+    MINIO_DRIVE_MAX_TIMEOUT: "90s"
+
+  persistence:
+    enabled: true
+    storageClass: nfs-storage
+    size: 15Gi
+    accessModes:
+      - ReadWriteOnce
+
+  consoleEnabled: true
+  consoleService:
+    type: ClusterIP
+    port: 9001
+
+  service:
+    type: ClusterIP
+    apiPort: 9000
+
+  mcImage:
+    repository: 192.168.145.90:5000/docker.io/bitis2004/mc
+    tag: "RELEASE.2025-04-16T18-13-26Z"
+
+  buckets:
+    - name: alpha-landing
+      policy: none
+      purge: false
+    - name: alpha-raw
+      policy: none
+      purge: false
+    - name: alpha-curated
+      policy: none
+      purge: false
+    - name: lakehouse
+      policy: none
+      purge: false
+    - name: gitlab-runner-cache
+      policy: none
+      purge: false
+  provisioning:
+    enabled: true
+    jobImage:
+      repository: 192.168.145.90:5000/docker.io/bitis2004/mc
+      tag: "RELEASE.2025-04-16T18-13-26Z"
+
+  resources:
+    requests:
+      cpu: 50m
+      memory: 352Mi
+    limits:
+      cpu: 500m
+      memory: 704Mi
+
+  oidc:
+    enabled: true
+    configUrl: "https://login.sunstack.org/realms/internal/.well-known/openid-configuration"
+    clientId: "minio"
+    existingClientSecretName: minio-oidc
+    existingClientSecretKey: MINIO_CLIENT_SECRET
+    claimName: "minio_policy"
+    scopes: "openid"
+    redirectUri: "https://minio.sunstack.org/oauth_callback"
+    displayName: "Keycloak"
+  policies:
+    - name: minio-readonly
+      statements:
+        - resources: ['arn:aws:s3:::*']
+          actions: ['s3:GetBucketLocation', 's3:ListBucket', 's3:ListAllMyBuckets']
+        - resources: ['arn:aws:s3:::*/*']
+          actions: ['s3:GetObject']
+    - name: minio-readwrite
+      statements:
+        - resources: ['arn:aws:s3:::*']
+          actions: ['s3:GetBucketLocation', 's3:ListBucket', 's3:ListAllMyBuckets']
+        - resources: ['arn:aws:s3:::*/*']
+          actions: ['s3:GetObject', 's3:PutObject', 's3:DeleteObject', 's3:AbortMultipartUpload', 's3:ListMultipartUploadParts']
+    - name: gitlab-runner-cache
+      statements:
+        - resources: ['arn:aws:s3:::gitlab-runner-cache']
+          actions: ['s3:GetBucketLocation', 's3:ListBucket']
+        - resources: ['arn:aws:s3:::gitlab-runner-cache/*']
+          actions: ['s3:GetObject', 's3:PutObject', 's3:DeleteObject', 's3:AbortMultipartUpload', 's3:ListMultipartUploadParts']
+  users:
+    - accessKey: gitlab-runner-cache
+      existingSecret: minio-runner-cache
+      existingSecretKey: secretkey
+      policy: gitlab-runner-cache
+  hostAliases:
+    - ip: "10.105.71.187"
+      hostnames:
+        - login.sunstack.org
+
+  priorityClassName: alpha-critical
+
+  startupProbe:
+    httpGet:
+      path: /minio/health/live
+      port: 9000
+    periodSeconds: 10
+    timeoutSeconds: 5
+    failureThreshold: 30
+  livenessProbe:
+    httpGet:
+      path: /minio/health/live
+      port: 9000
+    periodSeconds: 30
+    timeoutSeconds: 5
+    failureThreshold: 6
+  readinessProbe:
+    httpGet:
+      path: /minio/health/ready
+      port: 9000
+    periodSeconds: 15
+    timeoutSeconds: 5
+    failureThreshold: 3
+
+  affinity:
+    nodeAffinity:
+      requiredDuringSchedulingIgnoredDuringExecution:
+        nodeSelectorTerms:
+          - matchExpressions:
+              - key: alpha.sunstack.org/site
+                operator: NotIn
+                values: [remote]
+
+strimzi:
+  enabled: true
+
+  resources:
+    requests:
+      cpu: 50m
+      memory: 320Mi
+    limits:
+      cpu: 1000m
+      memory: 640Mi
+
+  kafka:
+    enabled: true
+    namespace: data
+    clusterName: my-cluster
+    profile: dev
+
+    dev:
+      replicas: 1
+      podAnnotations:
+        backup.velero.io/backup-volumes: data
+      storage:
+        size: 6Gi
+        class: nfs-storage
+      resources:
+        requests:
+          memory: 768Mi
+          cpu: 50m
+        limits:
+          memory: 1024Mi
+          cpu: 1000m
+      jvmOptions:
+        xms: 256m
+        xmx: 640m
+      affinity:
+        nodeAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            nodeSelectorTerms:
+              - matchExpressions:
+                  - key: alpha.sunstack.org/site
+                    operator: NotIn
+                    values: [remote]
+      entityOperator:
+        tolerations: &offloadTolerations
+          - key: alpha.sunstack.org/site
+            operator: Equal
+            value: remote
+            effect: NoSchedule
+        affinity:
+          nodeAffinity:
+            requiredDuringSchedulingIgnoredDuringExecution:
+              nodeSelectorTerms:
+                - matchExpressions:
+                    - key: alpha.sunstack.org/site
+                      operator: NotIn
+                      values: [remote]
+                - matchExpressions:
+                    - key: alpha.sunstack.org/offload
+                      operator: In
+                      values: ["true"]
+            preferredDuringSchedulingIgnoredDuringExecution:
+              - weight: 100
+                preference:
+                  matchExpressions:
+                    - key: alpha.sunstack.org/site
+                      operator: In
+                      values: [lan]
+        topicOperator:
+          resources:
+            requests: {memory: 224Mi, cpu: 50m}
+            limits: {memory: 448Mi, cpu: 500m}
+        userOperator:
+          resources:
+            requests: {memory: 256Mi, cpu: 50m}
+            limits: {memory: 512Mi, cpu: 500m}
+      listeners:
+        - name: plain
+          port: 9092
+          type: internal
+          tls: false
+          authentication:
+            type: scram-sha-512
+        - name: external
+          port: 9094
+          type: nodeport
+          tls: false
+          configuration:
+            bootstrap:
+              nodePort: 32100
+      config:
+        numPartitions: 1
+        defaultReplicationFactor: 1
+        minInsyncReplicas: 1
+        offsetsTopicReplicationFactor: 1
+        transactionStateLogReplicationFactor: 1
+        transactionStateLogMinIsr: 1
+        logRetentionHours: 168
+        logRetentionBytes: 33554432
+        logSegmentBytes: 33554432
+        logCleanupPolicy: delete
+        compressionType: producer
+        autoCreateTopicsEnable: "true"
+      storageClass: nfs-storage
+
+    topics:
+      enabled: true
+      list:
+        - name: simulation.jobs.created
+          partitions: 8
+          replicas: 1
+          config:
+            retention.ms: 604800000
+            cleanup.policy: delete
+        - name: simulation.jobs.progress
+          partitions: 8
+          replicas: 1
+          config:
+            retention.ms: 604800000
+            cleanup.policy: delete
+            flush.messages: 1000
+            flush.ms: 10000
+        - name: simulation.jobs.completed
+          partitions: 8
+          replicas: 1
+          config:
+            retention.ms: 604800000
+            cleanup.policy: delete
+        - name: simulation.jobs.failed
+          partitions: 8
+          replicas: 1
+          config:
+            retention.ms: 2592000000
+            cleanup.policy: delete
+        - name: market.data.ingest
+          partitions: 16
+          replicas: 1
+          config:
+            retention.ms: 604800000
+            cleanup.policy: delete
+        - name: alpha.metrics
+          partitions: 4
+          replicas: 1
+          config:
+            retention.ms: 2592000000
+            cleanup.policy: delete
+        - name: submission.jobs
+          partitions: 4
+          replicas: 1
+          config:
+            retention.ms: 604800000
+            cleanup.policy: delete
+        - name: simulation.self_correlation.jobs
+          partitions: 4
+          replicas: 1
+          config:
+            retention.ms: 604800000
+            cleanup.policy: delete
+        - name: submission.done
+          partitions: 4
+          replicas: 1
+          config:
+            retention.ms: 604800000
+            cleanup.policy: delete
+
+    users:
+      enabled: true
+      list:
+        - name: alpha-api-user
+          authentication:
+            type: scram-sha-512
+          authorization:
+            type: simple
+            acls:
+              - resource: {type: topic, name: simulation.jobs.created}
+                operations: [Write]
+              - resource: {type: topic, name: simulation.jobs.progress}
+                operations: [Write]
+              - resource: {type: topic, name: simulation.jobs.completed}
+                operations: [Write]
+              - resource: {type: topic, name: simulation.jobs.failed}
+                operations: [Write]
+              - resource: {type: topic, name: submission.jobs}
+                operations: [Write]
+              - resource: {type: topic, name: simulation.self_correlation.jobs}
+                operations: [Write]
+              - resource: {type: topic, name: submission.done}
+                operations: [Read]
+              - resource: {type: topic, name: simulation.jobs.progress}
+                operations: [Read]
+              - resource: {type: topic, name: simulation.jobs.completed}
+                operations: [Read]
+              - resource: {type: topic, name: "*"}
+                operations: [Describe]
+              - resource: {type: group, name: "*"}
+                operations: [All]
+        - name: alpha-worker-user
+          authentication:
+            type: scram-sha-512
+          authorization:
+            type: simple
+            acls:
+              - resource: {type: topic, name: simulation.jobs.created}
+                operations: [Read]
+              - resource: {type: topic, name: submission.jobs}
+                operations: [Read]
+              - resource: {type: topic, name: simulation.self_correlation.jobs}
+                operations: [Read]
+              - resource: {type: topic, name: simulation.jobs.progress}
+                operations: [Write]
+              - resource: {type: topic, name: simulation.jobs.completed}
+                operations: [Write]
+              - resource: {type: topic, name: simulation.jobs.failed}
+                operations: [Write]
+              - resource: {type: topic, name: submission.done}
+                operations: [Write]
+              - resource: {type: topic, name: alpha.metrics}
+                operations: [Write]
+              - resource: {type: topic, name: "simulation.jobs.*"}
+                operations: [Read]
+              - resource: {type: topic, name: "*"}
+                operations: [Describe]
+              - resource: {type: group, name: simulation-workers}
+                operations: [All]
+        - name: alpha-metrics-user
+          authentication:
+            type: scram-sha-512
+          authorization:
+            type: simple
+            acls:
+              - resource: {type: topic, name: "*"}
+                operations: [Read]
+              - resource: {type: topic, name: "*"}
+                operations: [Describe]
+              - resource: {type: group, name: "*"}
+                operations: [Describe]
+  
+trino:
+  enabled: true
+
+  image:
+    repository: 192.168.145.90:5000/trinodb/trino
+    tag: "481"
+    pullPolicy: IfNotPresent
+
+  server:
+    workers: 0
+    config:
+      query:
+        maxMemory: "1GB"
+
+  coordinator:
+    jvm:
+      maxHeapSize: "2867M"
+    config:
+      nodeScheduler:
+        includeCoordinator: true
+      query:
+        maxMemoryPerNode: "1GB"
+    resources:
+      requests:
+        cpu: 250m
+        memory: 1Gi
+      limits:
+        cpu: 1000m
+        memory: 4Gi
+    tolerations: *offloadTolerations
+    affinity: &offloadAffinity
+      nodeAffinity:
+        requiredDuringSchedulingIgnoredDuringExecution:
+          nodeSelectorTerms:
+            - matchExpressions:
+                - key: alpha.sunstack.org/site
+                  operator: NotIn
+                  values: [remote]
+            - matchExpressions:
+                - key: alpha.sunstack.org/offload
+                  operator: In
+                  values: ["true"]
+        preferredDuringSchedulingIgnoredDuringExecution:
+          - weight: 100
+            preference:
+              matchExpressions:
+                - key: alpha.sunstack.org/offload
+                  operator: In
+                  values: ["true"]
+
+  catalogs:
+    hive: |
+      connector.name=hive
+      hive.metastore.uri=thrift://hive-metastore.data.svc.cluster.local:9083
+      fs.s3.enabled=true
+      s3.endpoint=http://alpha-data-minio.data.svc.cluster.local:9000
+      s3.path-style-access=true
+    lakehouse: |
+      connector.name=iceberg
+      iceberg.catalog.type=hive_metastore
+      hive.metastore.uri=thrift://hive-metastore.data.svc.cluster.local:9083
+      fs.s3.enabled=true
+      s3.endpoint=http://alpha-data-minio.data.svc.cluster.local:9000
+      s3.region=us-east-1
+      s3.path-style-access=true
+      iceberg.file-format=PARQUET
+      iceberg.compression-codec=SNAPPY
+      iceberg.hive-catalog.locking-enabled=false
+      iceberg.register-table-procedure.enabled=true
+    lakehouse_ro: |
+      connector.name=iceberg
+      iceberg.catalog.type=hive_metastore
+      hive.metastore.uri=thrift://hive-metastore.data.svc.cluster.local:9083
+      fs.s3.enabled=true
+      s3.endpoint=http://alpha-data-minio.data.svc.cluster.local:9000
+      s3.region=us-east-1
+      s3.path-style-access=true
+      iceberg.file-format=PARQUET
+      iceberg.compression-codec=SNAPPY
+      iceberg.hive-catalog.locking-enabled=false
+      iceberg.security=read_only
+
+  env:
+    - name: AWS_REGION
+      value: "us-east-1"
+    - name: AWS_ACCESS_KEY_ID
+      valueFrom:
+        secretKeyRef:
+          name: alpha-data-minio
+          key: rootUser
+    - name: AWS_SECRET_ACCESS_KEY
+      valueFrom:
+        secretKeyRef:
+          name: alpha-data-minio
+          key: rootPassword
+
+  service:
+    type: ClusterIP
+    port: 8080
+
+  additionalConfigProperties:
+    - "http-server.process-forwarded=true"
+    - "query.min-expire-age=30m"
+
+  accessControl:
+    type: configmap
+    refreshPeriod: 60s
+    configFile: "rules.json"
+    rules:
+      rules.json: |-
+        {
+          "catalogs": [
+            {"user": "superset", "catalog": "lakehouse_ro", "allow": "read-only"},
+            {"user": "superset", "catalog": "system", "allow": "read-only"},
+            {"user": "superset", "catalog": ".*", "allow": "none"},
+            {"user": "(?!superset$).*", "catalog": ".*", "allow": "all"}
+          ],
+          "schemas": [
+            {"user": "superset", "owner": false},
+            {"user": "(?!superset$).*", "owner": true}
+          ],
+          "tables": [
+            {"user": "superset", "catalog": "lakehouse_ro", "schema": "curated|standardize|information_schema", "privileges": ["SELECT"]},
+            {"user": "superset", "privileges": []},
+            {"user": "(?!superset$).*", "privileges": ["SELECT", "INSERT", "DELETE", "UPDATE", "OWNERSHIP", "GRANT_SELECT"]}
+          ],
+          "procedures": [
+            {"user": "superset", "catalog": "system", "schema": "runtime", "procedure": "kill_query", "privileges": ["EXECUTE"]},
+            {"user": "superset", "privileges": []},
+            {"user": "(?!superset$).*", "privileges": ["EXECUTE", "GRANT_EXECUTE"]}
+          ],
+          "functions": [
+            {"user": "superset", "privileges": []},
+            {"user": "(?!superset$).*", "privileges": ["EXECUTE", "GRANT_EXECUTE", "OWNERSHIP"]}
+          ],
+          "system_session_properties": [
+            {"user": "superset", "allow": false},
+            {"user": "(?!superset$).*", "allow": true}
+          ],
+          "catalog_session_properties": [
+            {"user": "superset", "allow": false},
+            {"user": "(?!superset$).*", "allow": true}
+          ],
+          "queries": [
+            {"user": "superset", "queryOwner": "superset", "allow": ["view", "kill"]},
+            {"user": "superset", "allow": ["execute"]},
+            {"user": "(?!superset$).*", "allow": ["execute", "view", "kill"]}
+          ],
+          "system_information": [
+            {"user": "superset", "allow": []},
+            {"user": "(?!superset$).*", "allow": ["read", "write"]}
+          ],
+          "authorization": [
+            {"original_user": "superset", "new_user": ".*", "new_role": ".*", "allow": false},
+            {"original_user": "(?!superset$).*", "new_user": ".*", "new_role": ".*", "allow": true}
+          ],
+          "impersonation": [
+            {"original_user": "superset", "new_user": ".*", "allow": false},
+            {"original_user": "(?!superset$).*", "new_user": ".*", "allow": true}
+          ]
+        }
+
+spark:
+  enabled: false
+  webhook:
+    enabled: false
+
+  image:
+    repository: 192.168.145.90:5000/bitnami/spark
+    tag: "3.5.0"
+    pullPolicy: IfNotPresent
+
+  security:
+    enabled: true
+    rpc:
+      encryption: enabled
+    storage:
+      encryption: enabled
+    authentication:
+      enabled: true
+
+  master:
+    resources:
+      requests:
+        cpu: 250m
+        memory: 512Mi
+      limits:
+        cpu: 1000m
+        memory: 2Gi
+
+  worker:
+    replicaCount: 1
+    resources:
+      requests:
+        cpu: 500m
+        memory: 1Gi
+      limits:
+        cpu: 2000m
+        memory: 4Gi
+
+sparkStandalone:
+  enabled: true
+
+  image:
+    repository: 192.168.145.90:5000/alpha-lakehouse/spark-k8s
+    tag: local
+    pullPolicy: Always
+
+  s3:
+    accessKey: ""
+    secretKey: ""
+
+  master:
+    replicas: 0
+    tolerations: *offloadTolerations
+    affinity: *offloadAffinity
+
+  worker:
+    cores: 4
+    memory: 8g
+    resources:
+      requests:
+        cpu: 1
+        memory: 8Gi
+      limits:
+        cpu: 4
+        memory: 10Gi
+    replicas: 0
+    tolerations:
+      - key: alpha.sunstack.org/site
+        operator: Equal
+        value: remote
+        effect: NoSchedule
+    nodeAffinity:
+      requiredDuringSchedulingIgnoredDuringExecution:
+        nodeSelectorTerms:
+          - matchExpressions:
+              - key: alpha.sunstack.org/site
+                operator: NotIn
+                values: [remote]
+          - matchExpressions:
+              - key: alpha.sunstack.org/offload
+                operator: In
+                values: ["true"]
+      preferredDuringSchedulingIgnoredDuringExecution:
+        - weight: 100
+          preference:
+            matchExpressions:
+              - key: alpha.sunstack.org/offload
+                operator: In
+                values: ["true"]
+
+  thriftserver:
+    replicas: 0
+    tolerations: *offloadTolerations
+    affinity: *offloadAffinity
+    coresMax: 8
+    executorCores: 4
+    executorMemory: 5g
+    driverMemory: 5g
+    shufflePartitions: 48
+    dynamicAllocation:
+      enabled: true
+      minExecutors: 0
+      maxExecutors: 2
+      executorIdleTimeout: 60s
+      shuffleTrackingTimeout: 600s
+    resources:
+      requests:
+        cpu: 250m
+        memory: 5632Mi
+      limits:
+        cpu: 2
+        memory: 7Gi
+
+  recovery:
+    nfsServer: 192.168.145.103
+    nfsPath: /devops/spark-recovery
+    mountOptions:
+      - nfsvers=4.1
+    size: 1Gi
+
+  runManifests:
+    nfsServer: 192.168.145.103
+    nfsPath: /devops/run-manifests
+    mountOptions:
+      - nfsvers=4.1
+    size: 2Gi
+
+power:
+  enabled: true
+  idleMinutes: 20
+  keepAwake: "trino=Mon-Fri 08:00-20:00 Asia/Ho_Chi_Minh"
+  waker:
+    enabled: true
+    schedule: "0 8 * * 1-5"
+    timeZone: "Asia/Ho_Chi_Minh"
+  reaper:
+    schedule: "*/10 * * * *"
+    image:
+      repository: 192.168.145.90:5000/alpha-lakehouse/airflow-k8s
+      tag: "3.3.1-python3.11-superset1"
+      pullPolicy: Always
+
+"hive-metastore":
+  enabled: true
+
+  image:
+    repository: 192.168.145.90:5000/alpha-lakehouse/hive-metastore
+    tag: "local"
+    pullPolicy: Always
+
+  database:
+    host: postgres-service.platform.svc.cluster.local
+    port: 5432
+    username: alpha
+    password: ""
+    name: hive_metastore
+
+  s3:
+    endpoint: http://alpha-data-minio.data.svc.cluster.local:9000
+    bucket: alpha-landing
+    accessKey: ""
+    secretKey: ""
+
+  resources:
+    requests:
+      cpu: 50m
+      memory: 768Mi
+    limits:
+      cpu: 2000m
+      memory: 1024Mi
+  heap: 704m
+
+  affinity:
+    nodeAffinity:
+      requiredDuringSchedulingIgnoredDuringExecution:
+        nodeSelectorTerms:
+          - matchExpressions:
+              - key: alpha.sunstack.org/site
+                operator: NotIn
+                values: [remote]
+
+  persistence:
+    enabled: true
+    storageClass: nfs-storage
+    size: 5Gi
+
+externalSecrets:
+  enabled: false
+  storeName: vault
+  refreshInterval: 1h
+

@@ -1,0 +1,3 @@
+security_id,ex_dividend_date,dividend,source_run_date,known_from,known_from_basis
+FXE,2026-09-08,0.5,2026-11-06,2026-09-08,business_date
+FXB,2026-11-10,0.25,2026-11-12,2026-11-10,business_date

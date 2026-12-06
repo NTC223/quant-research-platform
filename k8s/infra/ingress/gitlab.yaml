@@ -1,0 +1,90 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: gitlab-external
+  namespace: ingress-nginx
+spec:
+  ports:
+    - name: http
+      port: 80
+      targetPort: 80
+      protocol: TCP
+---
+apiVersion: discovery.k8s.io/v1
+kind: EndpointSlice
+metadata:
+  name: gitlab-external-1
+  namespace: ingress-nginx
+  labels:
+    kubernetes.io/service-name: gitlab-external
+    endpointslice.kubernetes.io/managed-by: alpha-lakehouse-platform
+addressType: IPv4
+ports:
+  - name: http
+    port: 80
+    protocol: TCP
+endpoints:
+  - addresses:
+      - 192.168.145.98
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: gitlab-ingress
+  namespace: ingress-nginx
+  annotations:
+    nginx.ingress.kubernetes.io/auth-url: "http://iam.portal.svc.cluster.local:8000/authz?action=gitlab:Access"
+    nginx.ingress.kubernetes.io/auth-signin: "https://portal.sunstack.org/gate?rd=$scheme://$host$escaped_request_uri"
+    nginx.ingress.kubernetes.io/auth-cache-key: "$http_cookie$host"
+    nginx.ingress.kubernetes.io/auth-cache-duration: "200 202 30s"
+    nginx.ingress.kubernetes.io/auth-response-headers: X-Auth-Request-User,X-Auth-Request-Email
+    nginx.ingress.kubernetes.io/backend-protocol: "HTTP"
+    nginx.ingress.kubernetes.io/proxy-body-size: "0"
+    nginx.ingress.kubernetes.io/proxy-read-timeout: "3600"
+    nginx.ingress.kubernetes.io/proxy-send-timeout: "3600"
+spec:
+  ingressClassName: nginx
+  rules:
+    - host: gitlab.sunstack.org
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: gitlab-external
+                port:
+                  number: 80
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: gitlab-git-ingress
+  namespace: ingress-nginx
+  annotations:
+    nginx.ingress.kubernetes.io/use-regex: "true"
+    nginx.ingress.kubernetes.io/backend-protocol: "HTTP"
+    nginx.ingress.kubernetes.io/proxy-body-size: "0"
+    nginx.ingress.kubernetes.io/proxy-request-buffering: "off"
+    nginx.ingress.kubernetes.io/proxy-read-timeout: "3600"
+    nginx.ingress.kubernetes.io/proxy-send-timeout: "3600"
+spec:
+  ingressClassName: nginx
+  rules:
+    - host: gitlab.sunstack.org
+      http:
+        paths:
+          - path: /.+\.git/(info/refs|git-upload-pack|git-receive-pack|info/lfs/)
+            pathType: ImplementationSpecific
+            backend:
+              service:
+                name: gitlab-external
+                port:
+                  number: 80
+          - path: /api/v4/
+            pathType: ImplementationSpecific
+            backend:
+              service:
+                name: gitlab-external
+                port:
+                  number: 80

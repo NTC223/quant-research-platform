@@ -1,0 +1,26 @@
+{{- if and .Values.frontend.enabled .Values.frontend.ingress.enabled }}
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: {{ include "platform.frontend.ingressName" . }}
+  namespace: {{ include "platform.namespace" . }}
+  labels:
+    {{- include "platform.frontend.labels" . | nindent 4 }}
+  {{- with include "platform.gatedAnnotations" (dict "root" . "annotations" .Values.frontend.ingress.annotations) }}
+  annotations:
+    {{- . | nindent 4 }}
+  {{- end }}
+spec:
+  ingressClassName: {{ .Values.frontend.ingress.className }}
+  rules:
+    - host: {{ .Values.frontend.ingress.host | quote }}
+      http:
+        paths:
+          - backend:
+              service:
+                name: {{ include "platform.frontend.serviceName" . }}
+                port:
+                  number: {{ .Values.frontend.service.port }}
+            path: {{ .Values.frontend.ingress.path }}
+            pathType: {{ .Values.frontend.ingress.pathType }}
+{{- end }}

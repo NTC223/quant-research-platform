@@ -1,0 +1,42 @@
+unit_tests:
+  - name: listing_fallback_to_first_seen_when_first_price_date_null
+    description: >
+      Q6 (fix15a): Chứng khoán không có first_price_date (như SF3B) -> valid_from lấy từ ngày
+      lần nạp đầu tiên (first_seen), mở một phiên bản hiệu lực.
+    model: std_ar_listing
+    given:
+      - input: source('raw', 'raw_sharadar_tickers')
+        rows:
+          - {source_table: SF3B, permaticker: 500, ticker: TSF3B, exchange: null, valid_from_run: 2026-10-25, valid_to_run: null}
+      - input: ref('std_pd_security')
+        rows:
+          - {security_id: 'S8718562B65F7EE3', first_price_date: null, last_price_date: null, is_delisted: null}
+      - input: source('raw', 'raw_sharadar_actions')
+        rows: []
+      - input: ref('std_cm_session_calendar')
+        rows:
+          - {calendar_date: 2026-10-25, is_session: true}
+    expect:
+      rows:
+        - {security_id: 'S8718562B65F7EE3', symbol: 'TSF3B', exchange_code: null, valid_from: 2026-10-25, valid_to: null, source_run_date: 2026-10-25, known_from: 2026-10-25, known_from_basis: 'assumed_since_ipo'}
+
+  - name: listing_delisted_with_null_last_price_date_remains_open
+    description: >
+      Q6 (fix15a-r1): Không biết ngày rời sàn thì không bịa ngày đóng; chứng khoán
+      delisted nhưng last_price_date null (SF1/SF2) thì phiên bản cuối để mở (valid_to null).
+    model: std_ar_listing
+    given:
+      - input: source('raw', 'raw_sharadar_tickers')
+        rows:
+          - {source_table: SF1, permaticker: 501, ticker: TSF1, exchange: NYSE, valid_from_run: 2026-10-25, valid_to_run: null}
+      - input: ref('std_pd_security')
+        rows:
+          - {security_id: 'S1A695CF9A227149', first_price_date: null, last_price_date: null, is_delisted: true}
+      - input: source('raw', 'raw_sharadar_actions')
+        rows: []
+      - input: ref('std_cm_session_calendar')
+        rows:
+          - {calendar_date: 2026-10-25, is_session: true}
+    expect:
+      rows:
+        - {security_id: 'S1A695CF9A227149', symbol: 'TSF1', exchange_code: 'NYSE', valid_from: 2026-10-25, valid_to: null, source_run_date: 2026-10-25, known_from: 2026-10-25, known_from_basis: 'assumed_since_ipo'}

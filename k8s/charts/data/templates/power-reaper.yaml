@@ -1,0 +1,155 @@
+{{- if .Values.power.enabled }}
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: power-reaper
+  namespace: {{ .Release.Namespace }}
+  labels:
+    app.kubernetes.io/name: power-reaper
+    app.kubernetes.io/instance: {{ .Release.Name }}
+    app.kubernetes.io/component: reaper
+    app.kubernetes.io/managed-by: Helm
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: power-reaper
+  namespace: {{ .Release.Namespace }}
+  labels:
+    app.kubernetes.io/name: power-reaper
+    app.kubernetes.io/instance: {{ .Release.Name }}
+    app.kubernetes.io/component: reaper
+    app.kubernetes.io/managed-by: Helm
+rules:
+  - apiGroups: ["apps"]
+    resources: ["statefulsets"]
+    resourceNames: ["spark-master", "spark-worker"]
+    verbs: ["get", "patch"]
+  - apiGroups: ["apps"]
+    resources: ["statefulsets/scale"]
+    resourceNames: ["spark-master", "spark-worker"]
+    verbs: ["get", "patch", "update"]
+  - apiGroups: ["apps"]
+    resources: ["deployments"]
+    resourceNames: ["spark-thriftserver", "alpha-data-trino-coordinator"]
+    verbs: ["get", "patch"]
+  - apiGroups: ["apps"]
+    resources: ["deployments/scale"]
+    resourceNames: ["spark-thriftserver", "alpha-data-trino-coordinator"]
+    verbs: ["get", "patch", "update"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: power-reaper
+  namespace: {{ .Release.Namespace }}
+  labels:
+    app.kubernetes.io/name: power-reaper
+    app.kubernetes.io/instance: {{ .Release.Name }}
+    app.kubernetes.io/component: reaper
+    app.kubernetes.io/managed-by: Helm
+subjects:
+  - kind: ServiceAccount
+    name: power-reaper
+    namespace: {{ .Release.Namespace }}
+roleRef:
+  kind: Role
+  name: power-reaper
+  apiGroup: rbac.authorization.k8s.io
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: power-reaper
+  namespace: {{ .Release.Namespace }}
+  labels:
+    app.kubernetes.io/name: power-reaper
+    app.kubernetes.io/instance: {{ .Release.Name }}
+    app.kubernetes.io/component: reaper
+    app.kubernetes.io/managed-by: Helm
+spec:
+  schedule: {{ .Values.power.reaper.schedule | quote }}
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 1
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      activeDeadlineSeconds: 300
+      template:
+        metadata:
+          labels:
+            app.kubernetes.io/name: power-reaper
+            app.kubernetes.io/instance: {{ .Release.Name }}
+            app.kubernetes.io/component: reaper
+        spec:
+          restartPolicy: OnFailure
+          serviceAccountName: power-reaper
+          imagePullSecrets:
+            - name: regcred
+          containers:
+            - name: power-reaper
+              image: "{{ .Values.power.reaper.image.repository }}:{{ .Values.power.reaper.image.tag }}"
+              imagePullPolicy: {{ .Values.power.reaper.image.pullPolicy }}
+              command: ["python", "-m", "lakehouse_power", "reap", "all"]
+              env:
+                - name: LAKEHOUSE_POWER_ENABLED
+                  value: "1"
+                - name: IDLE_MINUTES
+                  value: {{ .Values.power.idleMinutes | quote }}
+                - name: KEEP_AWAKE
+                  value: {{ .Values.power.keepAwake | quote }}
+              resources:
+                requests:
+                  cpu: 10m
+                  memory: 32Mi
+                limits:
+                  memory: 128Mi
+{{- if .Values.power.waker.enabled }}
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: power-waker
+  namespace: {{ .Release.Namespace }}
+  labels:
+    app.kubernetes.io/name: power-waker
+    app.kubernetes.io/instance: {{ .Release.Name }}
+    app.kubernetes.io/component: waker
+    app.kubernetes.io/managed-by: Helm
+spec:
+  schedule: {{ .Values.power.waker.schedule | quote }}
+  timeZone: {{ .Values.power.waker.timeZone | quote }}
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 1
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      activeDeadlineSeconds: 420
+      template:
+        metadata:
+          labels:
+            app.kubernetes.io/name: power-waker
+            app.kubernetes.io/instance: {{ .Release.Name }}
+            app.kubernetes.io/component: waker
+        spec:
+          restartPolicy: OnFailure
+          serviceAccountName: power-reaper
+          imagePullSecrets:
+            - name: regcred
+          containers:
+            - name: power-waker
+              image: "{{ .Values.power.reaper.image.repository }}:{{ .Values.power.reaper.image.tag }}"
+              imagePullPolicy: {{ .Values.power.reaper.image.pullPolicy }}
+              command: ["python", "-m", "lakehouse_power", "wake", "trino"]
+              env:
+                - name: LAKEHOUSE_POWER_ENABLED
+                  value: "1"
+              resources:
+                requests:
+                  cpu: 10m
+                  memory: 32Mi
+                limits:
+                  memory: 128Mi
+{{- end }}
+{{- end }}

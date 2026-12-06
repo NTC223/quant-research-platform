@@ -1,0 +1,18 @@
+{{/*
+Namespace creation DISABLED in subchart mode.
+Namespace `data` được tạo bởi k8s/infra/namespaces.yaml (cluster-wide).
+Bật `kafka.enabled=true` vẫn render Kafka CR + topics + users trong `data`.
+*/}}
+{{- if false }}
+{{- if .Values.kafka.enabled }}
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: {{ .Values.kafka.namespace }}
+  labels:
+    app.kubernetes.io/name: kafka
+    app.kubernetes.io/instance: {{ .Values.kafka.clusterName }}
+    app.kubernetes.io/managed-by: strimzi
+{{- end }}
+{{- end }}

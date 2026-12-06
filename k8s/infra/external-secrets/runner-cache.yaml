@@ -1,0 +1,41 @@
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: runner-cache-s3
+  namespace: gitlab-runner
+spec:
+  refreshInterval: 1h
+  secretStoreRef:
+    kind: ClusterSecretStore
+    name: vault
+  target:
+    name: runner-cache-s3
+    creationPolicy: Owner
+  data:
+    - secretKey: accesskey
+      remoteRef:
+        key: gitlab-runner/runner-cache
+        property: accesskey
+    - secretKey: secretkey
+      remoteRef:
+        key: gitlab-runner/runner-cache
+        property: secretkey
+---
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: minio-runner-cache
+  namespace: data
+spec:
+  refreshInterval: 1h
+  secretStoreRef:
+    kind: ClusterSecretStore
+    name: vault
+  target:
+    name: minio-runner-cache
+    creationPolicy: Owner
+  data:
+    - secretKey: secretkey
+      remoteRef:
+        key: gitlab-runner/runner-cache
+        property: secretkey

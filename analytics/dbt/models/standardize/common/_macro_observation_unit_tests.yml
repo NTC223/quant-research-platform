@@ -1,0 +1,93 @@
+unit_tests:
+  - name: macro_observation_known_from_publication_calendar
+    description: >
+      Task 6 (spec §3.2, plan Step 1): known_from của std_cm_macro_observation tính theo
+      lịch công bố và giờ chốt 09:00 ET (L2).
+      9 ca kiểm:
+      1. DGS10 obs 2024-10-11 (thứ Sáu trước Columbus) -> 2024-10-15
+      2. SOFR obs 2024-10-11 -> 2024-10-14
+      3. BAMLH0A0HYM2 obs 2024-10-11 -> 2024-10-15
+      4. SP500 obs 2026-10-13 -> 2026-10-13
+      5. VIXCLS obs 2026-10-13 -> 2026-10-14
+      6. DGS10 obs 2026-04-02 (thứ Năm trước Good Friday) -> 2026-04-02
+      7. ICSA vintage V1 realtime_start=2026-10-15 (thứ Năm) -> 2026-10-14
+      8. ICSA V2 realtime_start=2026-10-22 -> 2026-10-22
+      9. Một quan sát có known_from > mốc lượt kéo mới nhất bị loại (SP500 obs 2026-10-23).
+      10. ICSA V1 nạp bù trước first_vintage_date (obs 2024-10-09, first_vintage_date=2026-10-01, realtime_start=2026-10-15): kf_assumed (2024-10-11) < kf_primary (2026-10-14) -> dùng kf_assumed=2024-10-11, nhãn assumed_filing_lag.
+    model: std_cm_macro_observation
+    given:
+      - input: ref('std_cm_macro_series')
+        rows:
+          - {series_id: DGS10, is_revisable: false, publication_lag_days: null, first_vintage_date: null, publication_calendar: FED, publication_day_offset: 1, publication_time_et: '16:15'}
+          - {series_id: SOFR, is_revisable: false, publication_lag_days: null, first_vintage_date: null, publication_calendar: SIFMA, publication_day_offset: 1, publication_time_et: '08:00'}
+          - {series_id: BAMLH0A0HYM2, is_revisable: false, publication_lag_days: null, first_vintage_date: null, publication_calendar: SIFMA, publication_day_offset: 1, publication_time_et: '11:26'}
+          - {series_id: SP500, is_revisable: false, publication_lag_days: null, first_vintage_date: null, publication_calendar: NYSE, publication_day_offset: 0, publication_time_et: '20:03'}
+          - {series_id: VIXCLS, is_revisable: false, publication_lag_days: null, first_vintage_date: null, publication_calendar: NYSE, publication_day_offset: 1, publication_time_et: '09:37'}
+          - {series_id: ICSA, is_revisable: true, publication_lag_days: 5, first_vintage_date: 2026-10-01, publication_calendar: FED, publication_day_offset: null, publication_time_et: '08:30'}
+      - input: ref('std_cm_publisher_calendar')
+        rows:
+          - {calendar: FED,   calendar_date: 2024-10-11, is_business_day: true}
+          - {calendar: FED,   calendar_date: 2024-10-14, is_business_day: false}
+          - {calendar: FED,   calendar_date: 2024-10-15, is_business_day: true}
+          - {calendar: FED,   calendar_date: 2026-04-02, is_business_day: true}
+          - {calendar: FED,   calendar_date: 2026-04-03, is_business_day: true}
+          - {calendar: FED,   calendar_date: 2026-10-13, is_business_day: true}
+          - {calendar: FED,   calendar_date: 2026-10-14, is_business_day: true}
+          - {calendar: NYSE,  calendar_date: 2024-10-11, is_business_day: true}
+          - {calendar: NYSE,  calendar_date: 2024-10-14, is_business_day: true}
+          - {calendar: NYSE,  calendar_date: 2024-10-15, is_business_day: true}
+          - {calendar: NYSE,  calendar_date: 2026-04-02, is_business_day: true}
+          - {calendar: NYSE,  calendar_date: 2026-04-03, is_business_day: false}
+          - {calendar: NYSE,  calendar_date: 2026-04-06, is_business_day: true}
+          - {calendar: NYSE,  calendar_date: 2026-10-13, is_business_day: true}
+          - {calendar: NYSE,  calendar_date: 2026-10-14, is_business_day: true}
+          - {calendar: SIFMA, calendar_date: 2024-10-11, is_business_day: true}
+          - {calendar: SIFMA, calendar_date: 2024-10-14, is_business_day: false}
+          - {calendar: SIFMA, calendar_date: 2024-10-15, is_business_day: true}
+          - {calendar: SIFMA, calendar_date: 2026-04-02, is_business_day: true}
+          - {calendar: SIFMA, calendar_date: 2026-04-03, is_business_day: true}
+          - {calendar: SIFMA, calendar_date: 2026-10-13, is_business_day: true}
+          - {calendar: SIFMA, calendar_date: 2026-10-14, is_business_day: true}
+      - input: ref('std_cm_session_calendar')
+        rows:
+          - {calendar_date: 2024-10-11, is_session: true}
+          - {calendar_date: 2024-10-14, is_session: true}
+          - {calendar_date: 2024-10-15, is_session: true}
+          - {calendar_date: 2026-04-02, is_session: true}
+          - {calendar_date: 2026-04-03, is_session: false}
+          - {calendar_date: 2026-10-13, is_session: true}
+          - {calendar_date: 2026-10-14, is_session: true}
+          - {calendar_date: 2026-10-15, is_session: true}
+          - {calendar_date: 2026-10-22, is_session: true}
+          - {calendar_date: 2026-10-23, is_session: true}
+      - input: source('raw', 'raw_load_log')
+        format: sql
+        rows: |
+          select
+            'fred' as source,
+            'series_observations' as endpoint,
+            date '2026-10-22' as run_date,
+            cast('2026-10-22T21:00:00Z' as timestamp) as requested_at_max
+      - input: source('raw', 'raw_fred_series_observations')
+        rows:
+          - {series_id: DGS10, date: 2024-10-11, realtime_start: 2024-10-11, value: '4.1', valid_from_run: 2024-10-15}
+          - {series_id: SOFR, date: 2024-10-11, realtime_start: 2024-10-11, value: '4.85', valid_from_run: 2024-10-15}
+          - {series_id: BAMLH0A0HYM2, date: 2024-10-11, realtime_start: 2024-10-11, value: '3.12', valid_from_run: 2024-10-15}
+          - {series_id: SP500, date: 2026-10-13, realtime_start: 2026-10-13, value: '5815.26', valid_from_run: 2026-10-13}
+          - {series_id: VIXCLS, date: 2026-10-13, realtime_start: 2026-10-13, value: '19.5', valid_from_run: 2026-10-14}
+          - {series_id: DGS10, date: 2026-04-02, realtime_start: 2026-04-02, value: '4.25', valid_from_run: 2026-04-06}
+          - {series_id: ICSA, date: 2026-10-10, realtime_start: 2026-10-15, value: '241000.0', valid_from_run: 2026-10-15}
+          - {series_id: ICSA, date: 2026-10-10, realtime_start: 2026-10-22, value: '242000.0', valid_from_run: 2026-10-22}
+          - {series_id: SP500, date: 2026-10-23, realtime_start: 2026-10-23, value: '5850.0', valid_from_run: 2026-10-23}
+          - {series_id: ICSA, date: 2024-10-09, realtime_start: 2026-10-15, value: '230000.0', valid_from_run: 2026-10-15}
+    expect:
+      rows:
+        - {series_id: DGS10, observation_date: 2024-10-11, observation_value: 4.1, vintage_date: 2024-10-11, source_run_date: 2024-10-15, known_from: 2024-10-15, known_from_basis: assumed_filing_lag}
+        - {series_id: SOFR, observation_date: 2024-10-11, observation_value: 4.85, vintage_date: 2024-10-11, source_run_date: 2024-10-15, known_from: 2024-10-14, known_from_basis: assumed_filing_lag}
+        - {series_id: BAMLH0A0HYM2, observation_date: 2024-10-11, observation_value: 3.12, vintage_date: 2024-10-11, source_run_date: 2024-10-15, known_from: 2024-10-15, known_from_basis: assumed_filing_lag}
+        - {series_id: SP500, observation_date: 2026-10-13, observation_value: 5815.26, vintage_date: 2026-10-13, source_run_date: 2026-10-13, known_from: 2026-10-13, known_from_basis: assumed_filing_lag}
+        - {series_id: VIXCLS, observation_date: 2026-10-13, observation_value: 19.5, vintage_date: 2026-10-13, source_run_date: 2026-10-14, known_from: 2026-10-14, known_from_basis: assumed_filing_lag}
+        - {series_id: DGS10, observation_date: 2026-04-02, observation_value: 4.25, vintage_date: 2026-04-02, source_run_date: 2026-04-06, known_from: 2026-04-02, known_from_basis: assumed_filing_lag}
+        - {series_id: ICSA, observation_date: 2026-10-10, observation_value: 241000.0, vintage_date: 2026-10-15, source_run_date: 2026-10-15, known_from: 2026-10-14, known_from_basis: business_date}
+        - {series_id: ICSA, observation_date: 2026-10-10, observation_value: 242000.0, vintage_date: 2026-10-22, source_run_date: 2026-10-22, known_from: 2026-10-22, known_from_basis: business_date}
+        - {series_id: ICSA, observation_date: 2024-10-09, observation_value: 230000.0, vintage_date: 2026-10-15, source_run_date: 2026-10-15, known_from: 2024-10-11, known_from_basis: assumed_filing_lag}

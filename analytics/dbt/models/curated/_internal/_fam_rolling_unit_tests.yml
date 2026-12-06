@@ -1,0 +1,584 @@
+unit_tests:
+  - name: fam_rolling_atr_is_continuous_across_a_2_for_1_split
+    description: >
+      Step 1 Task 5 (Review Focus 5). S4, 15 phiên 2026-03-02…03-20 (thứ Hai–Sáu):
+      03-02…03-10 raw_high 21, raw_low 19, prev_close_asof NULL ở 03-02 và 20 ở 03-03…03-10, price_basis_factor 1.0;
+      03-11…03-20 raw_high 10.5, raw_low 9.5, prev_close_asof 10, price_basis_factor 2.0; split_basis_factor = price_basis_factor; raw_volume 100;
+      log_return 0.0 (03-02 NULL). __fam_benchmark rỗng; std_cm_trading_day mọi ngày thứ Hai–Sáu 2026-02-27…03-20.
+      Expect: atr14 03-19 1.0, 03-20 1.0; adjustment_factor_daily 03-02 NULL, 03-11 0.5, 03-12 1.0; atr_ratio 03-20 NULL (chưa đủ 20 dòng trước).
+      Tính tay: TR trước split = max(21−19, |21−20|, |19−20|) = 2, quy về nền 03-20 = 2 · G[e]/G[d] = 2 · 1/2 = 1; sau split TR = max(1, 0,5, 0,5) = 1.
+    model: __fam_rolling
+    overrides:
+      macros:
+        is_incremental: false
+    given:
+      - input: ref('__fam_price')
+        rows:
+          - {security_id: S4, date: 2026-03-02, raw_high: 21.0, raw_low: 19.0, raw_volume: 100.0, prev_close_asof: null, price_basis_factor: 1.0, split_basis_factor: 1.0, log_return: null}
+          - {security_id: S4, date: 2026-03-03, raw_high: 21.0, raw_low: 19.0, raw_volume: 100.0, prev_close_asof: 20.0, price_basis_factor: 1.0, split_basis_factor: 1.0, log_return: 0.0}
+          - {security_id: S4, date: 2026-03-04, raw_high: 21.0, raw_low: 19.0, raw_volume: 100.0, prev_close_asof: 20.0, price_basis_factor: 1.0, split_basis_factor: 1.0, log_return: 0.0}
+          - {security_id: S4, date: 2026-03-05, raw_high: 21.0, raw_low: 19.0, raw_volume: 100.0, prev_close_asof: 20.0, price_basis_factor: 1.0, split_basis_factor: 1.0, log_return: 0.0}
+          - {security_id: S4, date: 2026-03-06, raw_high: 21.0, raw_low: 19.0, raw_volume: 100.0, prev_close_asof: 20.0, price_basis_factor: 1.0, split_basis_factor: 1.0, log_return: 0.0}
+          - {security_id: S4, date: 2026-03-09, raw_high: 21.0, raw_low: 19.0, raw_volume: 100.0, prev_close_asof: 20.0, price_basis_factor: 1.0, split_basis_factor: 1.0, log_return: 0.0}
+          - {security_id: S4, date: 2026-03-10, raw_high: 21.0, raw_low: 19.0, raw_volume: 100.0, prev_close_asof: 20.0, price_basis_factor: 1.0, split_basis_factor: 1.0, log_return: 0.0}
+          - {security_id: S4, date: 2026-03-11, raw_high: 10.5, raw_low: 9.5, raw_volume: 100.0, prev_close_asof: 10.0, price_basis_factor: 2.0, split_basis_factor: 2.0, log_return: 0.0}
+          - {security_id: S4, date: 2026-03-12, raw_high: 10.5, raw_low: 9.5, raw_volume: 100.0, prev_close_asof: 10.0, price_basis_factor: 2.0, split_basis_factor: 2.0, log_return: 0.0}
+          - {security_id: S4, date: 2026-03-13, raw_high: 10.5, raw_low: 9.5, raw_volume: 100.0, prev_close_asof: 10.0, price_basis_factor: 2.0, split_basis_factor: 2.0, log_return: 0.0}
+          - {security_id: S4, date: 2026-03-16, raw_high: 10.5, raw_low: 9.5, raw_volume: 100.0, prev_close_asof: 10.0, price_basis_factor: 2.0, split_basis_factor: 2.0, log_return: 0.0}
+          - {security_id: S4, date: 2026-03-17, raw_high: 10.5, raw_low: 9.5, raw_volume: 100.0, prev_close_asof: 10.0, price_basis_factor: 2.0, split_basis_factor: 2.0, log_return: 0.0}
+          - {security_id: S4, date: 2026-03-18, raw_high: 10.5, raw_low: 9.5, raw_volume: 100.0, prev_close_asof: 10.0, price_basis_factor: 2.0, split_basis_factor: 2.0, log_return: 0.0}
+          - {security_id: S4, date: 2026-03-19, raw_high: 10.5, raw_low: 9.5, raw_volume: 100.0, prev_close_asof: 10.0, price_basis_factor: 2.0, split_basis_factor: 2.0, log_return: 0.0}
+          - {security_id: S4, date: 2026-03-20, raw_high: 10.5, raw_low: 9.5, raw_volume: 100.0, prev_close_asof: 10.0, price_basis_factor: 2.0, split_basis_factor: 2.0, log_return: 0.0}
+      - input: ref('__fam_benchmark')
+        format: sql
+        rows: |
+          select cast(null as date) as date, cast(null as double) as log_return where 1 = 0
+      - input: ref('std_pd_security')
+        rows:
+          - {security_id: S4, issuer_category: 'Stock'}
+      - input: ref('std_tx_daily_price_bar')
+        rows:
+          - {security_id: S4, trade_date: 2026-02-27}
+          - {security_id: S4, trade_date: 2026-03-02}
+          - {security_id: S4, trade_date: 2026-03-03}
+          - {security_id: S4, trade_date: 2026-03-04}
+          - {security_id: S4, trade_date: 2026-03-05}
+          - {security_id: S4, trade_date: 2026-03-06}
+          - {security_id: S4, trade_date: 2026-03-09}
+          - {security_id: S4, trade_date: 2026-03-10}
+          - {security_id: S4, trade_date: 2026-03-11}
+          - {security_id: S4, trade_date: 2026-03-12}
+          - {security_id: S4, trade_date: 2026-03-13}
+          - {security_id: S4, trade_date: 2026-03-16}
+          - {security_id: S4, trade_date: 2026-03-17}
+          - {security_id: S4, trade_date: 2026-03-18}
+          - {security_id: S4, trade_date: 2026-03-19}
+          - {security_id: S4, trade_date: 2026-03-20}
+    expect:
+      rows:
+        - {date: 2026-03-02, security_id: S4, adjustment_factor_daily: null, atr14: null, atr_ratio: null}
+        - {date: 2026-03-03, security_id: S4, adjustment_factor_daily: 1.0, atr14: null, atr_ratio: null}
+        - {date: 2026-03-04, security_id: S4, adjustment_factor_daily: 1.0, atr14: null, atr_ratio: null}
+        - {date: 2026-03-05, security_id: S4, adjustment_factor_daily: 1.0, atr14: null, atr_ratio: null}
+        - {date: 2026-03-06, security_id: S4, adjustment_factor_daily: 1.0, atr14: null, atr_ratio: null}
+        - {date: 2026-03-09, security_id: S4, adjustment_factor_daily: 1.0, atr14: null, atr_ratio: null}
+        - {date: 2026-03-10, security_id: S4, adjustment_factor_daily: 1.0, atr14: null, atr_ratio: null}
+        - {date: 2026-03-11, security_id: S4, adjustment_factor_daily: 0.5, atr14: null, atr_ratio: null}
+        - {date: 2026-03-12, security_id: S4, adjustment_factor_daily: 1.0, atr14: null, atr_ratio: null}
+        - {date: 2026-03-13, security_id: S4, adjustment_factor_daily: 1.0, atr14: null, atr_ratio: null}
+        - {date: 2026-03-16, security_id: S4, adjustment_factor_daily: 1.0, atr14: null, atr_ratio: null}
+        - {date: 2026-03-17, security_id: S4, adjustment_factor_daily: 1.0, atr14: null, atr_ratio: null}
+        - {date: 2026-03-18, security_id: S4, adjustment_factor_daily: 1.0, atr14: null, atr_ratio: null}
+        - {date: 2026-03-19, security_id: S4, adjustment_factor_daily: 1.0, atr14: 1.0, atr_ratio: null}
+        - {date: 2026-03-20, security_id: S4, adjustment_factor_daily: 1.0, atr14: 1.0, atr_ratio: null}
+
+  - name: fam_rolling_volume_windows_count_rows_not_days
+    description: >
+      Review Focus 2, incremental (overrides.macros.is_incremental: true, vars.recompute_from: '2026-11-01').
+      S5 có 252 dòng raw_volume 1, hệ số 1, là các ngày thứ Hai–Sáu liên tiếp kết thúc 2026-09-15, rồi ngừng, giao dịch lại 2026-11-02 raw_volume 1
+      (sinh 252 dòng bằng format: sql với sequence/explode, lọc thứ Hai–Sáu). Expect đúng một dòng output: 2026-11-02 có volume_sum_252 = 252.0, adv30 = 1.0.
+    model: __fam_rolling
+    overrides:
+      macros:
+        is_incremental: true
+      vars:
+        recompute_from: '2026-11-01'
+    given:
+      - input: ref('__fam_price')
+        format: sql
+        rows: |
+          with days as (
+              select explode(sequence(date '2025-09-29', date '2026-09-15')) as d
+          )
+          select
+              'S5' as security_id,
+              d as date,
+              cast(10.0 as double) as raw_high,
+              cast(10.0 as double) as raw_low,
+              cast(1.0 as double) as raw_volume,
+              cast(10.0 as double) as prev_close_asof,
+              cast(1.0 as double) as price_basis_factor,
+              cast(1.0 as double) as split_basis_factor,
+              cast(0.0 as double) as log_return
+          from days
+          where dayofweek(d) not in (1, 7)
+          union all
+          select
+              'S5' as security_id,
+              date '2026-11-02' as date,
+              cast(10.0 as double) as raw_high,
+              cast(10.0 as double) as raw_low,
+              cast(1.0 as double) as raw_volume,
+              cast(10.0 as double) as prev_close_asof,
+              cast(1.0 as double) as price_basis_factor,
+              cast(1.0 as double) as split_basis_factor,
+              cast(0.0 as double) as log_return
+      - input: ref('__fam_benchmark')
+        format: sql
+        rows: |
+          select cast(null as date) as date, cast(null as double) as log_return where 1 = 0
+      - input: ref('std_pd_security')
+        format: sql
+        rows: |
+          select cast(null as string) as security_id, cast(null as string) as issuer_category where 1 = 0
+      - input: ref('std_tx_daily_price_bar')
+        format: sql
+        rows: |
+          select cast(null as string) as security_id, cast(null as date) as trade_date where 1 = 0
+      - input: this
+        format: sql
+        rows: |
+          select cast(null as date) as date, cast(null as string) as security_id where 1 = 0
+    expect:
+      rows:
+        - {date: 2026-11-02, security_id: S5, volume_sum_252: 252.0, adv30: 1.0}
+
+  - name: fam_rolling_volatility_needs_n_min_observations
+    description: >
+      S6 có log_return 0.015625 (số nhị phân, để phương sai ra đúng 0) ở 4 phiên 03-16…03-19 -> historical_volatility_10 03-19 NULL (n_min(10) = 5);
+      S7 giống S6 cộng phiên 03-20 -> historical_volatility_10 03-20 = 0.0 (5 return bằng nhau, phương sai 0).
+    model: __fam_rolling
+    overrides:
+      macros:
+        is_incremental: false
+    given:
+      - input: ref('__fam_price')
+        rows:
+          - {security_id: S6, date: 2026-03-16, raw_high: 10.0, raw_low: 10.0, raw_volume: 100.0, prev_close_asof: 10.0, price_basis_factor: 1.0, split_basis_factor: 1.0, log_return: 0.015625}
+          - {security_id: S6, date: 2026-03-17, raw_high: 10.0, raw_low: 10.0, raw_volume: 100.0, prev_close_asof: 10.0, price_basis_factor: 1.0, split_basis_factor: 1.0, log_return: 0.015625}
+          - {security_id: S6, date: 2026-03-18, raw_high: 10.0, raw_low: 10.0, raw_volume: 100.0, prev_close_asof: 10.0, price_basis_factor: 1.0, split_basis_factor: 1.0, log_return: 0.015625}
+          - {security_id: S6, date: 2026-03-19, raw_high: 10.0, raw_low: 10.0, raw_volume: 100.0, prev_close_asof: 10.0, price_basis_factor: 1.0, split_basis_factor: 1.0, log_return: 0.015625}
+          - {security_id: S7, date: 2026-03-16, raw_high: 10.0, raw_low: 10.0, raw_volume: 100.0, prev_close_asof: 10.0, price_basis_factor: 1.0, split_basis_factor: 1.0, log_return: 0.015625}
+          - {security_id: S7, date: 2026-03-17, raw_high: 10.0, raw_low: 10.0, raw_volume: 100.0, prev_close_asof: 10.0, price_basis_factor: 1.0, split_basis_factor: 1.0, log_return: 0.015625}
+          - {security_id: S7, date: 2026-03-18, raw_high: 10.0, raw_low: 10.0, raw_volume: 100.0, prev_close_asof: 10.0, price_basis_factor: 1.0, split_basis_factor: 1.0, log_return: 0.015625}
+          - {security_id: S7, date: 2026-03-19, raw_high: 10.0, raw_low: 10.0, raw_volume: 100.0, prev_close_asof: 10.0, price_basis_factor: 1.0, split_basis_factor: 1.0, log_return: 0.015625}
+          - {security_id: S7, date: 2026-03-20, raw_high: 10.0, raw_low: 10.0, raw_volume: 100.0, prev_close_asof: 10.0, price_basis_factor: 1.0, split_basis_factor: 1.0, log_return: 0.015625}
+      - input: ref('__fam_benchmark')
+        format: sql
+        rows: |
+          select cast(null as date) as date, cast(null as double) as log_return where 1 = 0
+      - input: ref('std_pd_security')
+        format: sql
+        rows: |
+          select cast(null as string) as security_id, cast(null as string) as issuer_category where 1 = 0
+      - input: ref('std_tx_daily_price_bar')
+        format: sql
+        rows: |
+          select cast(null as string) as security_id, cast(null as date) as trade_date where 1 = 0
+      - input: this
+        format: sql
+        rows: |
+          select cast(null as date) as date, cast(null as string) as security_id where 1 = 0
+    expect:
+      rows:
+        - {date: 2026-03-16, security_id: S6, historical_volatility_10: null}
+        - {date: 2026-03-17, security_id: S6, historical_volatility_10: null}
+        - {date: 2026-03-18, security_id: S6, historical_volatility_10: null}
+        - {date: 2026-03-19, security_id: S6, historical_volatility_10: null}
+        - {date: 2026-03-16, security_id: S7, historical_volatility_10: null}
+        - {date: 2026-03-17, security_id: S7, historical_volatility_10: null}
+        - {date: 2026-03-18, security_id: S7, historical_volatility_10: null}
+        - {date: 2026-03-19, security_id: S7, historical_volatility_10: null}
+        - {date: 2026-03-20, security_id: S7, historical_volatility_10: 0.0}
+
+  - name: fam_rolling_beta_is_exact_when_stock_is_twice_the_benchmark
+    description: >
+      Step 1 Task 6. S1 dòng 03-02…03-20 (15 phiên), log_return 03-02 NULL, ngày khác = 2·m.
+      Expect ở 03-20 (14 cặp, n_min(30) = 14): beta_last_30_days_spy 2.0, correlation_last_30_days_spy 1.0, unsystematic_risk_last_30_days 0.0;
+      beta_last_60_days_spy, beta_last_90_days_spy, beta_last_360_days_spy, correlation_last_60_days_spy NULL (n_min(60) = 28).
+    model: __fam_rolling
+    overrides:
+      macros:
+        is_incremental: false
+    given:
+      - input: ref('__fam_price')
+        rows:
+          - {security_id: S1, date: 2026-03-02, raw_high: 10.0, raw_low: 10.0, raw_volume: 100.0, prev_close_asof: 10.0, price_basis_factor: 1.0, split_basis_factor: 1.0, log_return: null}
+          - {security_id: S1, date: 2026-03-03, raw_high: 10.0, raw_low: 10.0, raw_volume: 100.0, prev_close_asof: 10.0, price_basis_factor: 1.0, split_basis_factor: 1.0, log_return: -0.03125}
+          - {security_id: S1, date: 2026-03-04, raw_high: 10.0, raw_low: 10.0, raw_volume: 100.0, prev_close_asof: 10.0, price_basis_factor: 1.0, split_basis_factor: 1.0, log_return: 0.125}
+          - {security_id: S1, date: 2026-03-05, raw_high: 10.0, raw_low: 10.0, raw_volume: 100.0, prev_close_asof: 10.0, price_basis_factor: 1.0, split_basis_factor: 1.0, log_return: -0.09375}
+          - {security_id: S1, date: 2026-03-06, raw_high: 10.0, raw_low: 10.0, raw_volume: 100.0, prev_close_asof: 10.0, price_basis_factor: 1.0, split_basis_factor: 1.0, log_return: 0.03125}
+          - {security_id: S1, date: 2026-03-09, raw_high: 10.0, raw_low: 10.0, raw_volume: 100.0, prev_close_asof: 10.0, price_basis_factor: 1.0, split_basis_factor: 1.0, log_return: 0.0}
+          - {security_id: S1, date: 2026-03-10, raw_high: 10.0, raw_low: 10.0, raw_volume: 100.0, prev_close_asof: 10.0, price_basis_factor: 1.0, split_basis_factor: 1.0, log_return: -0.0625}
+          - {security_id: S1, date: 2026-03-11, raw_high: 10.0, raw_low: 10.0, raw_volume: 100.0, prev_close_asof: 10.0, price_basis_factor: 1.0, split_basis_factor: 1.0, log_return: 0.09375}
+          - {security_id: S1, date: 2026-03-12, raw_high: 10.0, raw_low: 10.0, raw_volume: 100.0, prev_close_asof: 10.0, price_basis_factor: 1.0, split_basis_factor: 1.0, log_return: 0.03125}
+          - {security_id: S1, date: 2026-03-13, raw_high: 10.0, raw_low: 10.0, raw_volume: 100.0, prev_close_asof: 10.0, price_basis_factor: 1.0, split_basis_factor: 1.0, log_return: -0.03125}
+          - {security_id: S1, date: 2026-03-16, raw_high: 10.0, raw_low: 10.0, raw_volume: 100.0, prev_close_asof: 10.0, price_basis_factor: 1.0, split_basis_factor: 1.0, log_return: 0.0625}
+          - {security_id: S1, date: 2026-03-17, raw_high: 10.0, raw_low: 10.0, raw_volume: 100.0, prev_close_asof: 10.0, price_basis_factor: 1.0, split_basis_factor: 1.0, log_return: -0.125}
+          - {security_id: S1, date: 2026-03-18, raw_high: 10.0, raw_low: 10.0, raw_volume: 100.0, prev_close_asof: 10.0, price_basis_factor: 1.0, split_basis_factor: 1.0, log_return: 0.015625}
+          - {security_id: S1, date: 2026-03-19, raw_high: 10.0, raw_low: 10.0, raw_volume: 100.0, prev_close_asof: 10.0, price_basis_factor: 1.0, split_basis_factor: 1.0, log_return: 0.046875}
+          - {security_id: S1, date: 2026-03-20, raw_high: 10.0, raw_low: 10.0, raw_volume: 100.0, prev_close_asof: 10.0, price_basis_factor: 1.0, split_basis_factor: 1.0, log_return: -0.015625}
+      - input: ref('__fam_benchmark')
+        format: sql
+        rows: |
+          select cast(date as date) as date, cast(log_return as double) as log_return
+          from (
+              values
+              ('2026-02-23', cast(null as double)),
+              ('2026-02-24', 0.015625),
+              ('2026-02-25', -0.03125),
+              ('2026-02-26', 0.046875),
+              ('2026-02-27', 0.0),
+              ('2026-03-02', 0.03125),
+              ('2026-03-03', -0.015625),
+              ('2026-03-04', 0.0625),
+              ('2026-03-05', -0.046875),
+              ('2026-03-06', 0.015625),
+              ('2026-03-09', 0.0),
+              ('2026-03-10', -0.03125),
+              ('2026-03-11', 0.046875),
+              ('2026-03-12', 0.015625),
+              ('2026-03-13', -0.015625),
+              ('2026-03-16', 0.03125),
+              ('2026-03-17', -0.0625),
+              ('2026-03-18', 0.0078125),
+              ('2026-03-19', 0.0234375),
+              ('2026-03-20', -0.0078125)
+          ) as t(date, log_return)
+      - input: ref('std_pd_security')
+        rows:
+          - {security_id: S2, issuer_category: 'Stock'}
+      - input: ref('std_tx_daily_price_bar')
+        rows:
+          - {security_id: S2, trade_date: 2026-02-20}
+          - {security_id: S2, trade_date: 2026-02-23}
+          - {security_id: S2, trade_date: 2026-02-24}
+          - {security_id: S2, trade_date: 2026-02-25}
+          - {security_id: S2, trade_date: 2026-02-26}
+          - {security_id: S2, trade_date: 2026-02-27}
+          - {security_id: S2, trade_date: 2026-03-02}
+          - {security_id: S2, trade_date: 2026-03-03}
+          - {security_id: S2, trade_date: 2026-03-04}
+          - {security_id: S2, trade_date: 2026-03-05}
+          - {security_id: S2, trade_date: 2026-03-06}
+          - {security_id: S2, trade_date: 2026-03-09}
+          - {security_id: S2, trade_date: 2026-03-10}
+          - {security_id: S2, trade_date: 2026-03-11}
+          - {security_id: S2, trade_date: 2026-03-12}
+          - {security_id: S2, trade_date: 2026-03-13}
+          - {security_id: S2, trade_date: 2026-03-16}
+          - {security_id: S2, trade_date: 2026-03-17}
+          - {security_id: S2, trade_date: 2026-03-18}
+          - {security_id: S2, trade_date: 2026-03-19}
+          - {security_id: S2, trade_date: 2026-03-20}
+      - input: this
+        format: sql
+        rows: |
+          select cast(null as date) as date, cast(null as string) as security_id where 1 = 0
+    expect:
+      rows:
+        - {date: 2026-03-02, security_id: S1, beta_last_30_days_spy: null, correlation_last_30_days_spy: null, unsystematic_risk_last_30_days: null, beta_last_60_days_spy: null, beta_last_90_days_spy: null, beta_last_360_days_spy: null, correlation_last_60_days_spy: null}
+        - {date: 2026-03-03, security_id: S1, beta_last_30_days_spy: null, correlation_last_30_days_spy: null, unsystematic_risk_last_30_days: null, beta_last_60_days_spy: null, beta_last_90_days_spy: null, beta_last_360_days_spy: null, correlation_last_60_days_spy: null}
+        - {date: 2026-03-04, security_id: S1, beta_last_30_days_spy: null, correlation_last_30_days_spy: null, unsystematic_risk_last_30_days: null, beta_last_60_days_spy: null, beta_last_90_days_spy: null, beta_last_360_days_spy: null, correlation_last_60_days_spy: null}
+        - {date: 2026-03-05, security_id: S1, beta_last_30_days_spy: null, correlation_last_30_days_spy: null, unsystematic_risk_last_30_days: null, beta_last_60_days_spy: null, beta_last_90_days_spy: null, beta_last_360_days_spy: null, correlation_last_60_days_spy: null}
+        - {date: 2026-03-06, security_id: S1, beta_last_30_days_spy: null, correlation_last_30_days_spy: null, unsystematic_risk_last_30_days: null, beta_last_60_days_spy: null, beta_last_90_days_spy: null, beta_last_360_days_spy: null, correlation_last_60_days_spy: null}
+        - {date: 2026-03-09, security_id: S1, beta_last_30_days_spy: null, correlation_last_30_days_spy: null, unsystematic_risk_last_30_days: null, beta_last_60_days_spy: null, beta_last_90_days_spy: null, beta_last_360_days_spy: null, correlation_last_60_days_spy: null}
+        - {date: 2026-03-10, security_id: S1, beta_last_30_days_spy: null, correlation_last_30_days_spy: null, unsystematic_risk_last_30_days: null, beta_last_60_days_spy: null, beta_last_90_days_spy: null, beta_last_360_days_spy: null, correlation_last_60_days_spy: null}
+        - {date: 2026-03-11, security_id: S1, beta_last_30_days_spy: null, correlation_last_30_days_spy: null, unsystematic_risk_last_30_days: null, beta_last_60_days_spy: null, beta_last_90_days_spy: null, beta_last_360_days_spy: null, correlation_last_60_days_spy: null}
+        - {date: 2026-03-12, security_id: S1, beta_last_30_days_spy: null, correlation_last_30_days_spy: null, unsystematic_risk_last_30_days: null, beta_last_60_days_spy: null, beta_last_90_days_spy: null, beta_last_360_days_spy: null, correlation_last_60_days_spy: null}
+        - {date: 2026-03-13, security_id: S1, beta_last_30_days_spy: null, correlation_last_30_days_spy: null, unsystematic_risk_last_30_days: null, beta_last_60_days_spy: null, beta_last_90_days_spy: null, beta_last_360_days_spy: null, correlation_last_60_days_spy: null}
+        - {date: 2026-03-16, security_id: S1, beta_last_30_days_spy: null, correlation_last_30_days_spy: null, unsystematic_risk_last_30_days: null, beta_last_60_days_spy: null, beta_last_90_days_spy: null, beta_last_360_days_spy: null, correlation_last_60_days_spy: null}
+        - {date: 2026-03-17, security_id: S1, beta_last_30_days_spy: null, correlation_last_30_days_spy: null, unsystematic_risk_last_30_days: null, beta_last_60_days_spy: null, beta_last_90_days_spy: null, beta_last_360_days_spy: null, correlation_last_60_days_spy: null}
+        - {date: 2026-03-18, security_id: S1, beta_last_30_days_spy: null, correlation_last_30_days_spy: null, unsystematic_risk_last_30_days: null, beta_last_60_days_spy: null, beta_last_90_days_spy: null, beta_last_360_days_spy: null, correlation_last_60_days_spy: null}
+        - {date: 2026-03-19, security_id: S1, beta_last_30_days_spy: null, correlation_last_30_days_spy: null, unsystematic_risk_last_30_days: null, beta_last_60_days_spy: null, beta_last_90_days_spy: null, beta_last_360_days_spy: null, correlation_last_60_days_spy: null}
+        - {date: 2026-03-20, security_id: S1, beta_last_30_days_spy: 2.0, correlation_last_30_days_spy: 1.0, unsystematic_risk_last_30_days: 0.0, beta_last_60_days_spy: null, beta_last_90_days_spy: null, beta_last_360_days_spy: null, correlation_last_60_days_spy: null}
+
+  - name: fam_rolling_regression_drops_the_return_across_a_suspension
+    description: >
+      Step 1 Task 6. S2 dòng mọi phiên 02-23…03-20 TRỪ 03-11, 03-12, 03-13 (17 dòng); log_return 02-23 NULL, 03-16 0.5, ngày khác 2·m.
+      Expect ở 03-20: beta_last_30_days_spy 2.0 (cặp hợp lệ: 02-24…03-10 = 11, 03-17…03-20 = 4, tổng 15 >= 14; 03-16 bị loại vì dòng trước là 03-10, còn phiên liền trước là 03-13).
+    model: __fam_rolling
+    overrides:
+      macros:
+        is_incremental: false
+    given:
+      - input: ref('__fam_price')
+        rows:
+          - {security_id: S2, date: 2026-02-23, raw_high: 10.0, raw_low: 10.0, raw_volume: 100.0, prev_close_asof: 10.0, price_basis_factor: 1.0, split_basis_factor: 1.0, log_return: null}
+          - {security_id: S2, date: 2026-02-24, raw_high: 10.0, raw_low: 10.0, raw_volume: 100.0, prev_close_asof: 10.0, price_basis_factor: 1.0, split_basis_factor: 1.0, log_return: 0.03125}
+          - {security_id: S2, date: 2026-02-25, raw_high: 10.0, raw_low: 10.0, raw_volume: 100.0, prev_close_asof: 10.0, price_basis_factor: 1.0, split_basis_factor: 1.0, log_return: -0.0625}
+          - {security_id: S2, date: 2026-02-26, raw_high: 10.0, raw_low: 10.0, raw_volume: 100.0, prev_close_asof: 10.0, price_basis_factor: 1.0, split_basis_factor: 1.0, log_return: 0.09375}
+          - {security_id: S2, date: 2026-02-27, raw_high: 10.0, raw_low: 10.0, raw_volume: 100.0, prev_close_asof: 10.0, price_basis_factor: 1.0, split_basis_factor: 1.0, log_return: 0.0}
+          - {security_id: S2, date: 2026-03-02, raw_high: 10.0, raw_low: 10.0, raw_volume: 100.0, prev_close_asof: 10.0, price_basis_factor: 1.0, split_basis_factor: 1.0, log_return: 0.0625}
+          - {security_id: S2, date: 2026-03-03, raw_high: 10.0, raw_low: 10.0, raw_volume: 100.0, prev_close_asof: 10.0, price_basis_factor: 1.0, split_basis_factor: 1.0, log_return: -0.03125}
+          - {security_id: S2, date: 2026-03-04, raw_high: 10.0, raw_low: 10.0, raw_volume: 100.0, prev_close_asof: 10.0, price_basis_factor: 1.0, split_basis_factor: 1.0, log_return: 0.125}
+          - {security_id: S2, date: 2026-03-05, raw_high: 10.0, raw_low: 10.0, raw_volume: 100.0, prev_close_asof: 10.0, price_basis_factor: 1.0, split_basis_factor: 1.0, log_return: -0.09375}
+          - {security_id: S2, date: 2026-03-06, raw_high: 10.0, raw_low: 10.0, raw_volume: 100.0, prev_close_asof: 10.0, price_basis_factor: 1.0, split_basis_factor: 1.0, log_return: 0.03125}
+          - {security_id: S2, date: 2026-03-09, raw_high: 10.0, raw_low: 10.0, raw_volume: 100.0, prev_close_asof: 10.0, price_basis_factor: 1.0, split_basis_factor: 1.0, log_return: 0.0}
+          - {security_id: S2, date: 2026-03-10, raw_high: 10.0, raw_low: 10.0, raw_volume: 100.0, prev_close_asof: 10.0, price_basis_factor: 1.0, split_basis_factor: 1.0, log_return: -0.0625}
+          - {security_id: S2, date: 2026-03-16, raw_high: 10.0, raw_low: 10.0, raw_volume: 100.0, prev_close_asof: 10.0, price_basis_factor: 1.0, split_basis_factor: 1.0, log_return: 0.5}
+          - {security_id: S2, date: 2026-03-17, raw_high: 10.0, raw_low: 10.0, raw_volume: 100.0, prev_close_asof: 10.0, price_basis_factor: 1.0, split_basis_factor: 1.0, log_return: -0.125}
+          - {security_id: S2, date: 2026-03-18, raw_high: 10.0, raw_low: 10.0, raw_volume: 100.0, prev_close_asof: 10.0, price_basis_factor: 1.0, split_basis_factor: 1.0, log_return: 0.015625}
+          - {security_id: S2, date: 2026-03-19, raw_high: 10.0, raw_low: 10.0, raw_volume: 100.0, prev_close_asof: 10.0, price_basis_factor: 1.0, split_basis_factor: 1.0, log_return: 0.046875}
+          - {security_id: S2, date: 2026-03-20, raw_high: 10.0, raw_low: 10.0, raw_volume: 100.0, prev_close_asof: 10.0, price_basis_factor: 1.0, split_basis_factor: 1.0, log_return: -0.015625}
+      - input: ref('__fam_benchmark')
+        format: sql
+        rows: |
+          select cast(date as date) as date, cast(log_return as double) as log_return
+          from (
+              values
+              ('2026-02-23', cast(null as double)),
+              ('2026-02-24', 0.015625),
+              ('2026-02-25', -0.03125),
+              ('2026-02-26', 0.046875),
+              ('2026-02-27', 0.0),
+              ('2026-03-02', 0.03125),
+              ('2026-03-03', -0.015625),
+              ('2026-03-04', 0.0625),
+              ('2026-03-05', -0.046875),
+              ('2026-03-06', 0.015625),
+              ('2026-03-09', 0.0),
+              ('2026-03-10', -0.03125),
+              ('2026-03-11', 0.046875),
+              ('2026-03-12', 0.015625),
+              ('2026-03-13', -0.015625),
+              ('2026-03-16', 0.03125),
+              ('2026-03-17', -0.0625),
+              ('2026-03-18', 0.0078125),
+              ('2026-03-19', 0.0234375),
+              ('2026-03-20', -0.0078125)
+          ) as t(date, log_return)
+      - input: ref('std_pd_security')
+        rows:
+          - {security_id: S2, issuer_category: 'Stock'}
+      - input: ref('std_tx_daily_price_bar')
+        rows:
+          - {security_id: S2, trade_date: 2026-02-20}
+          - {security_id: S2, trade_date: 2026-02-23}
+          - {security_id: S2, trade_date: 2026-02-24}
+          - {security_id: S2, trade_date: 2026-02-25}
+          - {security_id: S2, trade_date: 2026-02-26}
+          - {security_id: S2, trade_date: 2026-02-27}
+          - {security_id: S2, trade_date: 2026-03-02}
+          - {security_id: S2, trade_date: 2026-03-03}
+          - {security_id: S2, trade_date: 2026-03-04}
+          - {security_id: S2, trade_date: 2026-03-05}
+          - {security_id: S2, trade_date: 2026-03-06}
+          - {security_id: S2, trade_date: 2026-03-09}
+          - {security_id: S2, trade_date: 2026-03-10}
+          - {security_id: S2, trade_date: 2026-03-11}
+          - {security_id: S2, trade_date: 2026-03-12}
+          - {security_id: S2, trade_date: 2026-03-13}
+          - {security_id: S2, trade_date: 2026-03-16}
+          - {security_id: S2, trade_date: 2026-03-17}
+          - {security_id: S2, trade_date: 2026-03-18}
+          - {security_id: S2, trade_date: 2026-03-19}
+          - {security_id: S2, trade_date: 2026-03-20}
+      - input: this
+        format: sql
+        rows: |
+          select cast(null as date) as date, cast(null as string) as security_id where 1 = 0
+    expect:
+      rows:
+        - {date: 2026-02-23, security_id: S2, beta_last_30_days_spy: null}
+        - {date: 2026-02-24, security_id: S2, beta_last_30_days_spy: null}
+        - {date: 2026-02-25, security_id: S2, beta_last_30_days_spy: null}
+        - {date: 2026-02-26, security_id: S2, beta_last_30_days_spy: null}
+        - {date: 2026-02-27, security_id: S2, beta_last_30_days_spy: null}
+        - {date: 2026-03-02, security_id: S2, beta_last_30_days_spy: null}
+        - {date: 2026-03-03, security_id: S2, beta_last_30_days_spy: null}
+        - {date: 2026-03-04, security_id: S2, beta_last_30_days_spy: null}
+        - {date: 2026-03-05, security_id: S2, beta_last_30_days_spy: null}
+        - {date: 2026-03-06, security_id: S2, beta_last_30_days_spy: null}
+        - {date: 2026-03-09, security_id: S2, beta_last_30_days_spy: null}
+        - {date: 2026-03-10, security_id: S2, beta_last_30_days_spy: null}
+        - {date: 2026-03-16, security_id: S2, beta_last_30_days_spy: null}
+        - {date: 2026-03-17, security_id: S2, beta_last_30_days_spy: null}
+        - {date: 2026-03-18, security_id: S2, beta_last_30_days_spy: null}
+        - {date: 2026-03-19, security_id: S2, beta_last_30_days_spy: 2.0}
+        - {date: 2026-03-20, security_id: S2, beta_last_30_days_spy: 2.0}
+
+  - name: fam_rolling_beta_is_null_below_n_min
+    description: >
+      Step 1 Task 6. S3 dòng 03-06…03-20 (11 dòng, 10 cặp) -> beta_last_30_days_spy NULL ở 03-20.
+    model: __fam_rolling
+    overrides:
+      macros:
+        is_incremental: false
+    given:
+      - input: ref('__fam_price')
+        rows:
+          - {security_id: S3, date: 2026-03-06, raw_high: 10.0, raw_low: 10.0, raw_volume: 100.0, prev_close_asof: 10.0, price_basis_factor: 1.0, split_basis_factor: 1.0, log_return: null}
+          - {security_id: S3, date: 2026-03-09, raw_high: 10.0, raw_low: 10.0, raw_volume: 100.0, prev_close_asof: 10.0, price_basis_factor: 1.0, split_basis_factor: 1.0, log_return: 0.0}
+          - {security_id: S3, date: 2026-03-10, raw_high: 10.0, raw_low: 10.0, raw_volume: 100.0, prev_close_asof: 10.0, price_basis_factor: 1.0, split_basis_factor: 1.0, log_return: -0.0625}
+          - {security_id: S3, date: 2026-03-11, raw_high: 10.0, raw_low: 10.0, raw_volume: 100.0, prev_close_asof: 10.0, price_basis_factor: 1.0, split_basis_factor: 1.0, log_return: 0.09375}
+          - {security_id: S3, date: 2026-03-12, raw_high: 10.0, raw_low: 10.0, raw_volume: 100.0, prev_close_asof: 10.0, price_basis_factor: 1.0, split_basis_factor: 1.0, log_return: 0.03125}
+          - {security_id: S3, date: 2026-03-13, raw_high: 10.0, raw_low: 10.0, raw_volume: 100.0, prev_close_asof: 10.0, price_basis_factor: 1.0, split_basis_factor: 1.0, log_return: -0.03125}
+          - {security_id: S3, date: 2026-03-16, raw_high: 10.0, raw_low: 10.0, raw_volume: 100.0, prev_close_asof: 10.0, price_basis_factor: 1.0, split_basis_factor: 1.0, log_return: 0.0625}
+          - {security_id: S3, date: 2026-03-17, raw_high: 10.0, raw_low: 10.0, raw_volume: 100.0, prev_close_asof: 10.0, price_basis_factor: 1.0, split_basis_factor: 1.0, log_return: -0.125}
+          - {security_id: S3, date: 2026-03-18, raw_high: 10.0, raw_low: 10.0, raw_volume: 100.0, prev_close_asof: 10.0, price_basis_factor: 1.0, split_basis_factor: 1.0, log_return: 0.015625}
+          - {security_id: S3, date: 2026-03-19, raw_high: 10.0, raw_low: 10.0, raw_volume: 100.0, prev_close_asof: 10.0, price_basis_factor: 1.0, split_basis_factor: 1.0, log_return: 0.046875}
+          - {security_id: S3, date: 2026-03-20, raw_high: 10.0, raw_low: 10.0, raw_volume: 100.0, prev_close_asof: 10.0, price_basis_factor: 1.0, split_basis_factor: 1.0, log_return: -0.015625}
+      - input: ref('__fam_benchmark')
+        format: sql
+        rows: |
+          select cast(date as date) as date, cast(log_return as double) as log_return
+          from (
+              values
+              ('2026-02-23', cast(null as double)),
+              ('2026-02-24', 0.015625),
+              ('2026-02-25', -0.03125),
+              ('2026-02-26', 0.046875),
+              ('2026-02-27', 0.0),
+              ('2026-03-02', 0.03125),
+              ('2026-03-03', -0.015625),
+              ('2026-03-04', 0.0625),
+              ('2026-03-05', -0.046875),
+              ('2026-03-06', 0.015625),
+              ('2026-03-09', 0.0),
+              ('2026-03-10', -0.03125),
+              ('2026-03-11', 0.046875),
+              ('2026-03-12', 0.015625),
+              ('2026-03-13', -0.015625),
+              ('2026-03-16', 0.03125),
+              ('2026-03-17', -0.0625),
+              ('2026-03-18', 0.0078125),
+              ('2026-03-19', 0.0234375),
+              ('2026-03-20', -0.0078125)
+          ) as t(date, log_return)
+      - input: ref('std_pd_security')
+        rows:
+          - {security_id: S2, issuer_category: 'Stock'}
+      - input: ref('std_tx_daily_price_bar')
+        rows:
+          - {security_id: S2, trade_date: 2026-02-20}
+          - {security_id: S2, trade_date: 2026-02-23}
+          - {security_id: S2, trade_date: 2026-02-24}
+          - {security_id: S2, trade_date: 2026-02-25}
+          - {security_id: S2, trade_date: 2026-02-26}
+          - {security_id: S2, trade_date: 2026-02-27}
+          - {security_id: S2, trade_date: 2026-03-02}
+          - {security_id: S2, trade_date: 2026-03-03}
+          - {security_id: S2, trade_date: 2026-03-04}
+          - {security_id: S2, trade_date: 2026-03-05}
+          - {security_id: S2, trade_date: 2026-03-06}
+          - {security_id: S2, trade_date: 2026-03-09}
+          - {security_id: S2, trade_date: 2026-03-10}
+          - {security_id: S2, trade_date: 2026-03-11}
+          - {security_id: S2, trade_date: 2026-03-12}
+          - {security_id: S2, trade_date: 2026-03-13}
+          - {security_id: S2, trade_date: 2026-03-16}
+          - {security_id: S2, trade_date: 2026-03-17}
+          - {security_id: S2, trade_date: 2026-03-18}
+          - {security_id: S2, trade_date: 2026-03-19}
+          - {security_id: S2, trade_date: 2026-03-20}
+      - input: this
+        format: sql
+        rows: |
+          select cast(null as date) as date, cast(null as string) as security_id where 1 = 0
+    expect:
+      rows:
+        - {date: 2026-03-06, security_id: S3, beta_last_30_days_spy: null}
+        - {date: 2026-03-09, security_id: S3, beta_last_30_days_spy: null}
+        - {date: 2026-03-10, security_id: S3, beta_last_30_days_spy: null}
+        - {date: 2026-03-11, security_id: S3, beta_last_30_days_spy: null}
+        - {date: 2026-03-12, security_id: S3, beta_last_30_days_spy: null}
+        - {date: 2026-03-13, security_id: S3, beta_last_30_days_spy: null}
+        - {date: 2026-03-16, security_id: S3, beta_last_30_days_spy: null}
+        - {date: 2026-03-17, security_id: S3, beta_last_30_days_spy: null}
+        - {date: 2026-03-18, security_id: S3, beta_last_30_days_spy: null}
+        - {date: 2026-03-19, security_id: S3, beta_last_30_days_spy: null}
+        - {date: 2026-03-20, security_id: S3, beta_last_30_days_spy: null}
+
+  - name: fam_rolling_incremental_lookback_keeps_the_first_pair
+    description: >
+      Step 1 Task 6 (Review Focus 1). Dữ liệu S2, incremental recompute_from: '2026-03-01', this rỗng.
+      Expect: không có dòng nào trước 03-01; ở 03-20 beta_last_30_days_spy 2.0 (cặp 02-24…02-27 nằm trong phần nhìn lùi, và cặp 03-02 cần dòng 02-27 để kiểm phiên liền trước).
+    model: __fam_rolling
+    overrides:
+      macros:
+        is_incremental: true
+      vars:
+        recompute_from: '2026-03-01'
+    given:
+      - input: ref('__fam_price')
+        rows:
+          - {security_id: S2, date: 2026-02-23, raw_high: 10.0, raw_low: 10.0, raw_volume: 100.0, prev_close_asof: 10.0, price_basis_factor: 1.0, split_basis_factor: 1.0, log_return: null}
+          - {security_id: S2, date: 2026-02-24, raw_high: 10.0, raw_low: 10.0, raw_volume: 100.0, prev_close_asof: 10.0, price_basis_factor: 1.0, split_basis_factor: 1.0, log_return: 0.03125}
+          - {security_id: S2, date: 2026-02-25, raw_high: 10.0, raw_low: 10.0, raw_volume: 100.0, prev_close_asof: 10.0, price_basis_factor: 1.0, split_basis_factor: 1.0, log_return: -0.0625}
+          - {security_id: S2, date: 2026-02-26, raw_high: 10.0, raw_low: 10.0, raw_volume: 100.0, prev_close_asof: 10.0, price_basis_factor: 1.0, split_basis_factor: 1.0, log_return: 0.09375}
+          - {security_id: S2, date: 2026-02-27, raw_high: 10.0, raw_low: 10.0, raw_volume: 100.0, prev_close_asof: 10.0, price_basis_factor: 1.0, split_basis_factor: 1.0, log_return: 0.0}
+          - {security_id: S2, date: 2026-03-02, raw_high: 10.0, raw_low: 10.0, raw_volume: 100.0, prev_close_asof: 10.0, price_basis_factor: 1.0, split_basis_factor: 1.0, log_return: 0.0625}
+          - {security_id: S2, date: 2026-03-03, raw_high: 10.0, raw_low: 10.0, raw_volume: 100.0, prev_close_asof: 10.0, price_basis_factor: 1.0, split_basis_factor: 1.0, log_return: -0.03125}
+          - {security_id: S2, date: 2026-03-04, raw_high: 10.0, raw_low: 10.0, raw_volume: 100.0, prev_close_asof: 10.0, price_basis_factor: 1.0, split_basis_factor: 1.0, log_return: 0.125}
+          - {security_id: S2, date: 2026-03-05, raw_high: 10.0, raw_low: 10.0, raw_volume: 100.0, prev_close_asof: 10.0, price_basis_factor: 1.0, split_basis_factor: 1.0, log_return: -0.09375}
+          - {security_id: S2, date: 2026-03-06, raw_high: 10.0, raw_low: 10.0, raw_volume: 100.0, prev_close_asof: 10.0, price_basis_factor: 1.0, split_basis_factor: 1.0, log_return: 0.03125}
+          - {security_id: S2, date: 2026-03-09, raw_high: 10.0, raw_low: 10.0, raw_volume: 100.0, prev_close_asof: 10.0, price_basis_factor: 1.0, split_basis_factor: 1.0, log_return: 0.0}
+          - {security_id: S2, date: 2026-03-10, raw_high: 10.0, raw_low: 10.0, raw_volume: 100.0, prev_close_asof: 10.0, price_basis_factor: 1.0, split_basis_factor: 1.0, log_return: -0.0625}
+          - {security_id: S2, date: 2026-03-16, raw_high: 10.0, raw_low: 10.0, raw_volume: 100.0, prev_close_asof: 10.0, price_basis_factor: 1.0, split_basis_factor: 1.0, log_return: 0.5}
+          - {security_id: S2, date: 2026-03-17, raw_high: 10.0, raw_low: 10.0, raw_volume: 100.0, prev_close_asof: 10.0, price_basis_factor: 1.0, split_basis_factor: 1.0, log_return: -0.125}
+          - {security_id: S2, date: 2026-03-18, raw_high: 10.0, raw_low: 10.0, raw_volume: 100.0, prev_close_asof: 10.0, price_basis_factor: 1.0, split_basis_factor: 1.0, log_return: 0.015625}
+          - {security_id: S2, date: 2026-03-19, raw_high: 10.0, raw_low: 10.0, raw_volume: 100.0, prev_close_asof: 10.0, price_basis_factor: 1.0, split_basis_factor: 1.0, log_return: 0.046875}
+          - {security_id: S2, date: 2026-03-20, raw_high: 10.0, raw_low: 10.0, raw_volume: 100.0, prev_close_asof: 10.0, price_basis_factor: 1.0, split_basis_factor: 1.0, log_return: -0.015625}
+      - input: ref('__fam_benchmark')
+        format: sql
+        rows: |
+          select cast(date as date) as date, cast(log_return as double) as log_return
+          from (
+              values
+              ('2026-02-23', cast(null as double)),
+              ('2026-02-24', 0.015625),
+              ('2026-02-25', -0.03125),
+              ('2026-02-26', 0.046875),
+              ('2026-02-27', 0.0),
+              ('2026-03-02', 0.03125),
+              ('2026-03-03', -0.015625),
+              ('2026-03-04', 0.0625),
+              ('2026-03-05', -0.046875),
+              ('2026-03-06', 0.015625),
+              ('2026-03-09', 0.0),
+              ('2026-03-10', -0.03125),
+              ('2026-03-11', 0.046875),
+              ('2026-03-12', 0.015625),
+              ('2026-03-13', -0.015625),
+              ('2026-03-16', 0.03125),
+              ('2026-03-17', -0.0625),
+              ('2026-03-18', 0.0078125),
+              ('2026-03-19', 0.0234375),
+              ('2026-03-20', -0.0078125)
+          ) as t(date, log_return)
+      - input: ref('std_pd_security')
+        rows:
+          - {security_id: S2, issuer_category: 'Stock'}
+      - input: ref('std_tx_daily_price_bar')
+        rows:
+          - {security_id: S2, trade_date: 2026-02-20}
+          - {security_id: S2, trade_date: 2026-02-23}
+          - {security_id: S2, trade_date: 2026-02-24}
+          - {security_id: S2, trade_date: 2026-02-25}
+          - {security_id: S2, trade_date: 2026-02-26}
+          - {security_id: S2, trade_date: 2026-02-27}
+          - {security_id: S2, trade_date: 2026-03-02}
+          - {security_id: S2, trade_date: 2026-03-03}
+          - {security_id: S2, trade_date: 2026-03-04}
+          - {security_id: S2, trade_date: 2026-03-05}
+          - {security_id: S2, trade_date: 2026-03-06}
+          - {security_id: S2, trade_date: 2026-03-09}
+          - {security_id: S2, trade_date: 2026-03-10}
+          - {security_id: S2, trade_date: 2026-03-11}
+          - {security_id: S2, trade_date: 2026-03-12}
+          - {security_id: S2, trade_date: 2026-03-13}
+          - {security_id: S2, trade_date: 2026-03-16}
+          - {security_id: S2, trade_date: 2026-03-17}
+          - {security_id: S2, trade_date: 2026-03-18}
+          - {security_id: S2, trade_date: 2026-03-19}
+          - {security_id: S2, trade_date: 2026-03-20}
+      - input: this
+        format: sql
+        rows: |
+          select cast(null as date) as date, cast(null as string) as security_id where 1 = 0
+    expect:
+      rows:
+        - {date: 2026-03-02, security_id: S2, beta_last_30_days_spy: null}
+        - {date: 2026-03-03, security_id: S2, beta_last_30_days_spy: null}
+        - {date: 2026-03-04, security_id: S2, beta_last_30_days_spy: null}
+        - {date: 2026-03-05, security_id: S2, beta_last_30_days_spy: null}
+        - {date: 2026-03-06, security_id: S2, beta_last_30_days_spy: null}
+        - {date: 2026-03-09, security_id: S2, beta_last_30_days_spy: null}
+        - {date: 2026-03-10, security_id: S2, beta_last_30_days_spy: null}
+        - {date: 2026-03-16, security_id: S2, beta_last_30_days_spy: null}
+        - {date: 2026-03-17, security_id: S2, beta_last_30_days_spy: null}
+        - {date: 2026-03-18, security_id: S2, beta_last_30_days_spy: null}
+        - {date: 2026-03-19, security_id: S2, beta_last_30_days_spy: 2.0}
+        - {date: 2026-03-20, security_id: S2, beta_last_30_days_spy: 2.0}
+

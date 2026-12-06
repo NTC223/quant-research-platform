@@ -1,0 +1,71 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: trino
+  namespace: airflow
+spec:
+  type: ExternalName
+  externalName: alpha-data-trino.data.svc.cluster.local
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: spark-thriftserver
+  namespace: airflow
+spec:
+  type: ExternalName
+  externalName: spark-thriftserver.data.svc.cluster.local
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: spark-master
+  namespace: airflow
+spec:
+  type: ExternalName
+  externalName: spark-master.data.svc.cluster.local
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: minio
+  namespace: airflow
+spec:
+  type: ExternalName
+  externalName: alpha-data-minio.data.svc.cluster.local
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: hive-metastore
+  namespace: airflow
+spec:
+  type: ExternalName
+  externalName: hive-metastore.data.svc.cluster.local
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: postgres
+  namespace: airflow
+spec:
+  type: ExternalName
+  externalName: postgres-service.platform.svc.cluster.local
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: redis
+  namespace: airflow
+spec:
+  type: ExternalName
+  externalName: redis.platform.svc.cluster.local
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: airflow-apiserver
+  namespace: airflow
+spec:
+  type: ExternalName
+  externalName: alpha-airflow-api-server.airflow.svc.cluster.local

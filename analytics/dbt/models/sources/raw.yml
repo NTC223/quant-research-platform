@@ -1,0 +1,199 @@
+version: 2
+
+sources:
+  - name: raw
+    description: Physical source-aligned Iceberg tables produced by Spark.
+    schema: "{{ var('env_raw', 'raw') }}"
+    tables:
+      - name: raw_sharadar_tickers
+        description: Danh mục mã của Sharadar; một dòng cho mỗi (source_table, permaticker) mỗi phiên bản SCD2.
+        columns:
+          - name: source_table
+            data_tests: [not_null]
+          - name: permaticker
+            data_tests: [not_null]
+          - name: ticker
+            data_tests: [not_null]
+          - name: valid_from_run
+            data_tests: [not_null]
+          - name: valid_to_run
+          - name: load_mode
+            data_tests:
+              - not_null
+              - accepted_values:
+                  values: ['backfill', 'incremental']
+          - name: requested_at
+            data_tests: [not_null]
+
+      - name: raw_sharadar_stocks
+        description: Giá ngày (SEP). split_adj_open/split_adj_high/split_adj_low/split_adj_close/volume đã chia split hồi tố; raw_close là giá thô; close là giá điều chỉnh chia tách và cổ tức.
+        columns: &sharadar_ticker_date_columns
+          - name: permaticker
+            data_tests: [not_null]
+          - name: ticker
+            data_tests: [not_null]
+          - name: date
+            data_tests: [not_null]
+          - name: origin_date
+            data_tests: [not_null]
+          - name: valid_from_run
+            data_tests: [not_null]
+          - name: valid_to_run
+          - name: load_mode
+            data_tests:
+              - not_null
+              - accepted_values:
+                  values: ['backfill', 'incremental']
+          - name: requested_at
+            data_tests: [not_null]
+
+      - name: raw_sharadar_funds
+        description: Giá ngày quỹ/ETF và benchmark (SFP). split_adj_open/split_adj_high/split_adj_low/split_adj_close/volume đã chia split hồi tố; raw_close là giá thô; close là giá điều chỉnh chia tách và cổ tức.
+        columns: *sharadar_ticker_date_columns
+
+      - name: raw_sharadar_daily
+        description: Số liệu định giá ngày (DAILY) do Sharadar tính; marketcap và ev tính bằng triệu USD.
+        columns: *sharadar_ticker_date_columns
+
+      - name: raw_sharadar_fundamentals
+        description: Báo cáo tài chính (SF1), mọi dimension; date là ngày nộp ở AR*, cuối kỳ ở MR*.
+        columns: *sharadar_ticker_date_columns
+
+      - name: raw_sharadar_insiders
+        description: Giao dịch nội bộ (SF2); date là ngày nộp hồ sơ.
+        columns: *sharadar_ticker_date_columns
+
+      - name: raw_sharadar_actions
+        description: Sự kiện doanh nghiệp (ACTIONS). contraticker rỗng được ghi là chuỗi 'N/A'.
+        columns: *sharadar_ticker_date_columns
+
+      - name: raw_sharadar_events
+        description: Hồ sơ 8-K (EVENTS); eventcodes là nhiều mã nối bằng '|'.
+        columns: *sharadar_ticker_date_columns
+
+      - name: raw_sharadar_sp500
+        description: Thành phần S&P 500 (SP500); action nhận added, removed, current, historical.
+        columns: *sharadar_ticker_date_columns
+
+      - name: raw_sharadar_holdings_ticker
+        description: Sở hữu tổ chức 13F tổng hợp theo mã (SF3A); date là ngày cuối quý.
+        columns: *sharadar_ticker_date_columns
+
+      - name: raw_fred_series_observations
+        description: >
+          Quan sát macro kèm vintage. Landing gọi theo cửa sổ realtime nên một giá trị sống qua
+          nhiều cửa sổ xuất hiện nhiều lần với realtime_start bị cắt về đầu cửa sổ.
+        columns:
+          - name: series_id
+            data_tests: [not_null]
+          - name: date
+            data_tests: [not_null]
+          - name: realtime_start
+            data_tests: [not_null]
+          - name: origin_date
+            data_tests: [not_null]
+          - name: valid_from_run
+            data_tests: [not_null]
+          - name: valid_to_run
+          - name: load_mode
+            data_tests:
+              - not_null
+              - accepted_values:
+                  values: ['backfill', 'incremental']
+
+      - name: raw_alpaca_daily_bars
+        description: >
+          Bar ngày cổ phiếu Mỹ feed SIP từ Alpaca Market Data API; có VWAP theo ngày (nguồn duy nhất
+          của field vwap cho engine, nguyên nhân C-07).
+        columns:
+          - name: symbol
+            data_tests: [not_null]
+          - name: date
+            data_tests: [not_null]
+          - name: origin_date
+            data_tests: [not_null]
+          - name: valid_from_run
+            data_tests: [not_null]
+          - name: valid_to_run
+          - name: load_mode
+            data_tests:
+              - not_null
+              - accepted_values:
+                  values: ['backfill', 'incremental']
+          - name: requested_at
+            data_tests: [not_null]
+
+      - name: raw_load_log
+        description: Dấu hoàn tất của mỗi lượt raw và sổ bỏ dòng (spec 2026-10-14 §5.2 bước 6).
+        columns:
+          - name: target_table
+            data_tests: [not_null]
+          - name: source
+            data_tests: [not_null]
+          - name: endpoint
+            data_tests: [not_null]
+          - name: run_date
+            data_tests: [not_null]
+          - name: mode
+            data_tests: [not_null]
+          - name: rows_delivered
+            data_tests: [not_null]
+          - name: rows_duplicate
+            data_tests: [not_null]
+          - name: rows_unresolved
+            data_tests: [not_null]
+          - name: rows_refused
+            data_tests: [not_null]
+          - name: refused_age_p50
+          - name: refused_age_p90
+          - name: refused_age_max
+          - name: rows_new
+            data_tests: [not_null]
+          - name: rows_changed
+            data_tests: [not_null]
+          - name: rows_unchanged
+            data_tests: [not_null]
+          - name: rows_removed
+            data_tests: [not_null]
+          - name: applied_at
+            data_tests: [not_null]
+          - name: requested_at_max
+          - name: slot_id
+          - name: scope_keys
+          - name: pulled_at
+
+      - name: raw_sharadar_stocks__unresolved
+        description: Dòng stocks không tra được permaticker (spec 2026-10-14 §5.2).
+        columns: &sharadar_unresolved_columns
+          - name: reason
+            data_tests: [not_null]
+          - name: run_date
+            data_tests: [not_null]
+
+      - name: raw_sharadar_daily__unresolved
+        description: Dòng daily không tra được permaticker.
+        columns: *sharadar_unresolved_columns
+
+      - name: raw_sharadar_fundamentals__unresolved
+        description: Dòng fundamentals không tra được permaticker.
+        columns: *sharadar_unresolved_columns
+
+      - name: raw_sharadar_insiders__unresolved
+        description: Dòng insiders không tra được permaticker.
+        columns: *sharadar_unresolved_columns
+
+      - name: raw_sharadar_actions__unresolved
+        description: Dòng actions không tra được permaticker.
+        columns: *sharadar_unresolved_columns
+
+      - name: raw_sharadar_events__unresolved
+        description: Dòng events không tra được permaticker.
+        columns: *sharadar_unresolved_columns
+
+      - name: raw_sharadar_sp500__unresolved
+        description: Dòng sp500 không tra được permaticker.
+        columns: *sharadar_unresolved_columns
+
+      - name: raw_sharadar_holdings_ticker__unresolved
+        description: Dòng holdings_ticker không tra được permaticker.
+        columns: *sharadar_unresolved_columns

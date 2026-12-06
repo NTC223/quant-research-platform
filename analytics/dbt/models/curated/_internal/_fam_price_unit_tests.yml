@@ -1,0 +1,195 @@
+unit_tests:
+  - name: fam_price_incremental_continues_state_across_weekend_and_suspension
+    description: >
+      Review Focus 2 và 3. recompute_from = 2026-11-01 (Chủ Nhật; 10-31 là Thứ Bảy). S1 giao dịch tới Thứ Sáu 10-30, split 2:1
+      hiệu lực Thứ Ba 11-03. S2 tạm ngừng sau 2026-09-15, giao dịch lại Thứ Tư 11-04. this có dòng 10-29 (G 2,5) và 10-30 (G 3,0)
+      của S1 -> trạng thái là dòng MỚI NHẤT (10-30); dòng 11-02 của this (dư âm một lượt hỏng, G 99) phải bị bỏ qua.
+      Tính tay:
+        S1 11-02: không sự kiện, hạng tử 0 -> G = 3,0, Gs = 1,5. 11-03: split_f = 1/2, div_f = 10/10 = 1 -> exp(-ln 0,5) = 2
+          -> G = 6,0, Gs = 3,0. adj_factor (lùi, trong phần đọc): 0,5 trước 11-03, 1 từ 11-03 -> close 10-30 = 11-02 = 20 x 0,5 = 10,
+          11-03 = 10 -> returns 0 và 0; prev_close_asof = prev_close / adj_factor: 11-02 = 10 / 0,5 = 20, 11-03 = 10 / 1 = 10.
+        S2 11-04: dòng trước là 09-15 (raw 8), cách 35 phiên; hạng tử 0 -> G = 1,25, Gs = 0,5 (từ this 09-15);
+          returns = 10 / 8 - 1 = 0,25; prev_close_asof = 8.
+      Kỳ vọng KHÔNG có dòng nào trước 11-01: 09-14, 09-15, 10-29, 10-30 là dòng nhìn lùi, ghi ra là xoá trắng tháng của chúng.
+      Số học: exp(+-ln 0,5) làm tròn đúng về 0,5 / 2 (sai số của ln 0,5 cỡ 2e-17, dưới nửa ulp); nhân với 3,0 và 1,5 là phép nhân
+      chính xác. Nếu Spark trả lệch một ulp thì BÁO, không sửa kỳ vọng.
+    model: __fam_price
+    overrides:
+      macros:
+        is_incremental: true
+      vars:
+        recompute_from: '2026-11-01'
+    given:
+      - input: ref('std_tx_daily_price_bar')
+        rows:
+          - {security_id: S1, trade_date: 2026-10-29, raw_open: 20.0, raw_high: 20.0, raw_low: 20.0, raw_close: 20.0, raw_volume: 100, known_from: 2026-10-29, source_run_date: 2026-10-29}
+          - {security_id: S1, trade_date: 2026-10-30, raw_open: 20.0, raw_high: 20.0, raw_low: 20.0, raw_close: 20.0, raw_volume: 100, known_from: 2026-10-30, source_run_date: 2026-10-30}
+          - {security_id: S1, trade_date: 2026-11-02, raw_open: 20.0, raw_high: 20.0, raw_low: 20.0, raw_close: 20.0, raw_volume: 100, known_from: 2026-11-02, source_run_date: 2026-11-02}
+          - {security_id: S1, trade_date: 2026-11-03, raw_open: 10.0, raw_high: 10.0, raw_low: 10.0, raw_close: 10.0, raw_volume: 200, known_from: 2026-11-03, source_run_date: 2026-11-03}
+          - {security_id: S2, trade_date: 2026-09-14, raw_open: 8.0, raw_high: 8.0, raw_low: 8.0, raw_close: 8.0, raw_volume: 50, known_from: 2026-09-14, source_run_date: 2026-09-14}
+          - {security_id: S2, trade_date: 2026-09-15, raw_open: 8.0, raw_high: 8.0, raw_low: 8.0, raw_close: 8.0, raw_volume: 50, known_from: 2026-09-15, source_run_date: 2026-09-15}
+          - {security_id: S2, trade_date: 2026-11-04, raw_open: 10.0, raw_high: 10.0, raw_low: 10.0, raw_close: 10.0, raw_volume: 50, known_from: 2026-11-04, source_run_date: 2026-11-04}
+      - input: ref('std_ev_stock_split')
+        rows:
+          - {security_id: S1, split_effective_date: 2026-11-03, numerator: 2, denominator: 1, known_from: 2026-11-03, source_run_date: 2026-11-03}
+      - input: ref('std_ev_cash_dividend')
+        format: sql
+        rows: |
+          select cast(null as string) as security_id, cast(null as date) as ex_dividend_date, cast(null as double) as dividend,
+                 cast(null as date) as known_from, cast(null as date) as source_run_date
+          where 1 = 0
+      - input: ref('std_ev_spinoff')
+        format: sql
+        rows: |
+          select cast(null as string) as security_id, cast(null as date) as spinoff_date, cast(null as string) as spunoff_symbol,
+                 cast(null as double) as spinoff_value_per_share, cast(null as date) as known_from, cast(null as date) as source_run_date
+          where 1 = 0
+      - input: ref('std_pd_security')
+        rows:
+          - {security_id: S1, issuer_category: 'Stock'}
+          - {security_id: S2, issuer_category: 'Stock'}
+      - input: this
+        rows:
+          - {security_id: S1, date: 2026-10-29, price_basis_factor: 2.5, split_basis_factor: 1.0}
+          - {security_id: S1, date: 2026-10-30, price_basis_factor: 3.0, split_basis_factor: 1.5}
+          - {security_id: S1, date: 2026-11-02, price_basis_factor: 99.0, split_basis_factor: 99.0}
+          - {security_id: S2, date: 2026-09-15, price_basis_factor: 1.25, split_basis_factor: 0.5}
+    expect:
+      rows:
+        - {security_id: S1, date: 2026-11-02, price_basis_factor: 3.0, split_basis_factor: 1.5, returns: 0.0, prev_close_asof: 20.0, split_adj_factor: 0.5}
+        - {security_id: S1, date: 2026-11-03, price_basis_factor: 6.0, split_basis_factor: 3.0, returns: 0.0, prev_close_asof: 10.0, split_adj_factor: 1.0}
+        - {security_id: S2, date: 2026-11-04, price_basis_factor: 1.25, split_basis_factor: 0.5, returns: 0.25, prev_close_asof: 8.0, split_adj_factor: 1.0}
+  - name: fam_price_full_build_matches_the_incremental_values_of_the_day
+    description: >
+      Nhánh full build (không đọc this, không lọc ngày) trên cùng bars và cùng split 2:1 ngày 11-03 như ca incremental. Neo E của full
+      build và của ca incremental cùng là 11-04, nhưng phần đọc khác (full đọc mọi dòng). Các cột loại (a) của bảng phân loại phải ra ĐÚNG
+      số của ca incremental: returns 0 / 0, prev_close_asof 20 / 10 cho 11-02 / 11-03 của S1; returns 0,25, prev_close_asof 8 cho 11-04 của S2.
+      Tính tay full build: a = 0,5 trước 11-03, 1 từ 11-03 -> close S1 mọi ngày = 10; prev_close_asof 10-30 = 10 / 0,5 = 20,
+      11-02 = 20, 11-03 = 10 / 1 = 10. G, Gs bắt đầu từ 1 (không có trạng thái): 1 tới 11-02, 2 từ 11-03. Với this của ca incremental
+      (G 3,0 ở 10-30) tỷ số G[11-03] / G[11-02] = 2 ở cả hai ca: engine chỉ dùng tỷ số (spec nền giá §3.2).
+    model: __fam_price
+    overrides:
+      macros:
+        is_incremental: false
+    given:
+      - input: ref('std_tx_daily_price_bar')
+        rows:
+          - {security_id: S1, trade_date: 2026-10-29, raw_open: 20.0, raw_high: 20.0, raw_low: 20.0, raw_close: 20.0, raw_volume: 100, known_from: 2026-10-29, source_run_date: 2026-10-29}
+          - {security_id: S1, trade_date: 2026-10-30, raw_open: 20.0, raw_high: 20.0, raw_low: 20.0, raw_close: 20.0, raw_volume: 100, known_from: 2026-10-30, source_run_date: 2026-10-30}
+          - {security_id: S1, trade_date: 2026-11-02, raw_open: 20.0, raw_high: 20.0, raw_low: 20.0, raw_close: 20.0, raw_volume: 100, known_from: 2026-11-02, source_run_date: 2026-11-02}
+          - {security_id: S1, trade_date: 2026-11-03, raw_open: 10.0, raw_high: 10.0, raw_low: 10.0, raw_close: 10.0, raw_volume: 200, known_from: 2026-11-03, source_run_date: 2026-11-03}
+          - {security_id: S2, trade_date: 2026-09-15, raw_open: 8.0, raw_high: 8.0, raw_low: 8.0, raw_close: 8.0, raw_volume: 50, known_from: 2026-09-15, source_run_date: 2026-09-15}
+          - {security_id: S2, trade_date: 2026-11-04, raw_open: 10.0, raw_high: 10.0, raw_low: 10.0, raw_close: 10.0, raw_volume: 50, known_from: 2026-11-04, source_run_date: 2026-11-04}
+      - input: ref('std_ev_stock_split')
+        rows:
+          - {security_id: S1, split_effective_date: 2026-11-03, numerator: 2, denominator: 1, known_from: 2026-11-03, source_run_date: 2026-11-03}
+      - input: ref('std_ev_cash_dividend')
+        format: sql
+        rows: |
+          select cast(null as string) as security_id, cast(null as date) as ex_dividend_date, cast(null as double) as dividend,
+                 cast(null as date) as known_from, cast(null as date) as source_run_date
+          where 1 = 0
+      - input: ref('std_ev_spinoff')
+        format: sql
+        rows: |
+          select cast(null as string) as security_id, cast(null as date) as spinoff_date, cast(null as string) as spunoff_symbol,
+                 cast(null as double) as spinoff_value_per_share, cast(null as date) as known_from, cast(null as date) as source_run_date
+          where 1 = 0
+      - input: ref('std_pd_security')
+        rows:
+          - {security_id: S1, issuer_category: 'Stock'}
+          - {security_id: S2, issuer_category: 'Stock'}
+    expect:
+      rows:
+        - {security_id: S1, date: 2026-10-29, price_basis_factor: 1.0, split_basis_factor: 1.0, returns: null, prev_close_asof: null, split_adj_factor: 0.5}
+        - {security_id: S1, date: 2026-10-30, price_basis_factor: 1.0, split_basis_factor: 1.0, returns: 0.0, prev_close_asof: 20.0, split_adj_factor: 0.5}
+        - {security_id: S1, date: 2026-11-02, price_basis_factor: 1.0, split_basis_factor: 1.0, returns: 0.0, prev_close_asof: 20.0, split_adj_factor: 0.5}
+        - {security_id: S1, date: 2026-11-03, price_basis_factor: 2.0, split_basis_factor: 2.0, returns: 0.0, prev_close_asof: 10.0, split_adj_factor: 1.0}
+        - {security_id: S2, date: 2026-09-15, price_basis_factor: 1.0, split_basis_factor: 1.0, returns: null, prev_close_asof: null, split_adj_factor: 1.0}
+        - {security_id: S2, date: 2026-11-04, price_basis_factor: 1.0, split_basis_factor: 1.0, returns: 0.25, prev_close_asof: 8.0, split_adj_factor: 1.0}
+
+  - name: fam_price_adv20_requires_twenty_preceding_bars
+    description: >
+      Kiểm chứng tính toán thực tế cho adv20_asof mới (spec 2026-10-16 Cổng A, R11-06, R16-15):
+      adv20_asof là trung bình volume trên 20 phiên TRƯỚC ĐÓ nhân split_adj_factor, KHÔNG gồm phiên hiện tại (rows between 20 preceding and 1 preceding).
+      Quy ước: adv20_asof = NULL khi < 20 phiên TRƯỚC; đúng 20 phiên đầu tiên (phiên 1 đến 20) phải có adv20_asof IS NULL.
+      Phiên 21 là phiên đầu tiên có đủ 20 phiên trước -> adv20_asof = trung bình 20 phiên trước (không gồm chính nó).
+      Phiên 22 dịch cửa sổ một phiên -> trung bình 20 phiên từ phiên 2 đến phiên 21.
+    model: __fam_price
+    overrides:
+      macros:
+        is_incremental: false
+    given:
+      - input: ref('std_tx_daily_price_bar')
+        rows:
+          - {security_id: S1, trade_date: 2026-01-01, raw_open: 10.0, raw_high: 10.0, raw_low: 10.0, raw_close: 10.0, raw_volume: 100, known_from: 2026-01-01, source_run_date: 2026-01-01}
+          - {security_id: S1, trade_date: 2026-01-02, raw_open: 10.0, raw_high: 10.0, raw_low: 10.0, raw_close: 10.0, raw_volume: 100, known_from: 2026-01-02, source_run_date: 2026-01-02}
+          - {security_id: S1, trade_date: 2026-01-03, raw_open: 10.0, raw_high: 10.0, raw_low: 10.0, raw_close: 10.0, raw_volume: 100, known_from: 2026-01-03, source_run_date: 2026-01-03}
+          - {security_id: S1, trade_date: 2026-01-04, raw_open: 10.0, raw_high: 10.0, raw_low: 10.0, raw_close: 10.0, raw_volume: 100, known_from: 2026-01-04, source_run_date: 2026-01-04}
+          - {security_id: S1, trade_date: 2026-01-05, raw_open: 10.0, raw_high: 10.0, raw_low: 10.0, raw_close: 10.0, raw_volume: 100, known_from: 2026-01-05, source_run_date: 2026-01-05}
+          - {security_id: S1, trade_date: 2026-01-06, raw_open: 10.0, raw_high: 10.0, raw_low: 10.0, raw_close: 10.0, raw_volume: 100, known_from: 2026-01-06, source_run_date: 2026-01-06}
+          - {security_id: S1, trade_date: 2026-01-07, raw_open: 10.0, raw_high: 10.0, raw_low: 10.0, raw_close: 10.0, raw_volume: 100, known_from: 2026-01-07, source_run_date: 2026-01-07}
+          - {security_id: S1, trade_date: 2026-01-08, raw_open: 10.0, raw_high: 10.0, raw_low: 10.0, raw_close: 10.0, raw_volume: 100, known_from: 2026-01-08, source_run_date: 2026-01-08}
+          - {security_id: S1, trade_date: 2026-01-09, raw_open: 10.0, raw_high: 10.0, raw_low: 10.0, raw_close: 10.0, raw_volume: 100, known_from: 2026-01-09, source_run_date: 2026-01-09}
+          - {security_id: S1, trade_date: 2026-01-10, raw_open: 10.0, raw_high: 10.0, raw_low: 10.0, raw_close: 10.0, raw_volume: 100, known_from: 2026-01-10, source_run_date: 2026-01-10}
+          - {security_id: S1, trade_date: 2026-01-11, raw_open: 10.0, raw_high: 10.0, raw_low: 10.0, raw_close: 10.0, raw_volume: 100, known_from: 2026-01-11, source_run_date: 2026-01-11}
+          - {security_id: S1, trade_date: 2026-01-12, raw_open: 10.0, raw_high: 10.0, raw_low: 10.0, raw_close: 10.0, raw_volume: 100, known_from: 2026-01-12, source_run_date: 2026-01-12}
+          - {security_id: S1, trade_date: 2026-01-13, raw_open: 10.0, raw_high: 10.0, raw_low: 10.0, raw_close: 10.0, raw_volume: 100, known_from: 2026-01-13, source_run_date: 2026-01-13}
+          - {security_id: S1, trade_date: 2026-01-14, raw_open: 10.0, raw_high: 10.0, raw_low: 10.0, raw_close: 10.0, raw_volume: 100, known_from: 2026-01-14, source_run_date: 2026-01-14}
+          - {security_id: S1, trade_date: 2026-01-15, raw_open: 10.0, raw_high: 10.0, raw_low: 10.0, raw_close: 10.0, raw_volume: 100, known_from: 2026-01-15, source_run_date: 2026-01-15}
+          - {security_id: S1, trade_date: 2026-01-16, raw_open: 10.0, raw_high: 10.0, raw_low: 10.0, raw_close: 10.0, raw_volume: 100, known_from: 2026-01-16, source_run_date: 2026-01-16}
+          - {security_id: S1, trade_date: 2026-01-17, raw_open: 10.0, raw_high: 10.0, raw_low: 10.0, raw_close: 10.0, raw_volume: 100, known_from: 2026-01-17, source_run_date: 2026-01-17}
+          - {security_id: S1, trade_date: 2026-01-18, raw_open: 10.0, raw_high: 10.0, raw_low: 10.0, raw_close: 10.0, raw_volume: 100, known_from: 2026-01-18, source_run_date: 2026-01-18}
+          - {security_id: S1, trade_date: 2026-01-19, raw_open: 10.0, raw_high: 10.0, raw_low: 10.0, raw_close: 10.0, raw_volume: 100, known_from: 2026-01-19, source_run_date: 2026-01-19}
+          - {security_id: S1, trade_date: 2026-01-20, raw_open: 10.0, raw_high: 10.0, raw_low: 10.0, raw_close: 10.0, raw_volume: 100, known_from: 2026-01-20, source_run_date: 2026-01-20}
+          - {security_id: S1, trade_date: 2026-01-21, raw_open: 10.0, raw_high: 10.0, raw_low: 10.0, raw_close: 10.0, raw_volume: 300, known_from: 2026-01-21, source_run_date: 2026-01-21}
+          - {security_id: S1, trade_date: 2026-01-22, raw_open: 10.0, raw_high: 10.0, raw_low: 10.0, raw_close: 10.0, raw_volume: 500, known_from: 2026-01-22, source_run_date: 2026-01-22}
+      - input: ref('std_ev_stock_split')
+        format: sql
+        rows: |
+          select cast(null as string) as security_id, cast(null as date) as split_effective_date,
+                 cast(null as int) as numerator, cast(null as int) as denominator,
+                 cast(null as date) as known_from, cast(null as date) as source_run_date
+          where 1 = 0
+      - input: ref('std_ev_cash_dividend')
+        format: sql
+        rows: |
+          select cast(null as string) as security_id, cast(null as date) as ex_dividend_date, cast(null as double) as dividend,
+                 cast(null as date) as known_from, cast(null as date) as source_run_date
+          where 1 = 0
+      - input: ref('std_ev_spinoff')
+        format: sql
+        rows: |
+          select cast(null as string) as security_id, cast(null as date) as spinoff_date, cast(null as string) as spunoff_symbol,
+                 cast(null as double) as spinoff_value_per_share, cast(null as date) as known_from, cast(null as date) as source_run_date
+          where 1 = 0
+      - input: ref('std_pd_security')
+        format: sql
+        rows: |
+          select cast(null as string) as security_id, cast(null as string) as issuer_category
+          where 1 = 0
+    expect:
+      rows:
+        - {security_id: S1, date: 2026-01-01, adv20_asof: null}
+        - {security_id: S1, date: 2026-01-02, adv20_asof: null}
+        - {security_id: S1, date: 2026-01-03, adv20_asof: null}
+        - {security_id: S1, date: 2026-01-04, adv20_asof: null}
+        - {security_id: S1, date: 2026-01-05, adv20_asof: null}
+        - {security_id: S1, date: 2026-01-06, adv20_asof: null}
+        - {security_id: S1, date: 2026-01-07, adv20_asof: null}
+        - {security_id: S1, date: 2026-01-08, adv20_asof: null}
+        - {security_id: S1, date: 2026-01-09, adv20_asof: null}
+        - {security_id: S1, date: 2026-01-10, adv20_asof: null}
+        - {security_id: S1, date: 2026-01-11, adv20_asof: null}
+        - {security_id: S1, date: 2026-01-12, adv20_asof: null}
+        - {security_id: S1, date: 2026-01-13, adv20_asof: null}
+        - {security_id: S1, date: 2026-01-14, adv20_asof: null}
+        - {security_id: S1, date: 2026-01-15, adv20_asof: null}
+        - {security_id: S1, date: 2026-01-16, adv20_asof: null}
+        - {security_id: S1, date: 2026-01-17, adv20_asof: null}
+        - {security_id: S1, date: 2026-01-18, adv20_asof: null}
+        - {security_id: S1, date: 2026-01-19, adv20_asof: null}
+        - {security_id: S1, date: 2026-01-20, adv20_asof: null}
+        - {security_id: S1, date: 2026-01-21, adv20_asof: 100.0}
+        - {security_id: S1, date: 2026-01-22, adv20_asof: 110.0}
+

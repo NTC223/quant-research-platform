@@ -1,0 +1,12 @@
+{
+  "realm": "data-platform",
+  "smtpServer": {
+    "host": "$(env:SMTP_HOST)",
+    "port": "$(env:SMTP_PORT)",
+    "from": "$(env:SMTP_FROM)",
+    "auth": "true",
+    "starttls": "true",
+    "user": "$(env:SMTP_USER)",
+    "password": "$(env:SMTP_PASSWORD)"
+  }
+}

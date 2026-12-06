@@ -1,0 +1,128 @@
+version: 2
+
+models:
+  - name: std_ac_income_statement
+    description: >
+      Báo cáo kết quả kinh doanh (ac area), mỗi lần nộp một phiên bản. Nguồn
+      raw_sharadar_fundamentals, dimension ARQ (các quý) và ARY (FY). Khoá
+      (reporting_security_id, fiscal_year, period, known_from). Điểm thời gian: filing (S9).
+      Phần đầu báo cáo (cik, filing_date, period_end_date, calendar_date, reported_currency)
+      nằm ở std_do_financial_report_document (S15).
+      Không có bảng Fiscal Period riêng (spec D1) -- fiscal_year/period denormalized trực tiếp.
+      Chỉ có dòng của chứng khoán MANG báo cáo: class phụ và cổ phiếu nối tiếp được curated
+      điền qua cik. Số 0 của Sharadar được chép nguyên và có thể nghĩa là "không báo cáo";
+      curated phải tính đến điều này. eps_basic, eps_diluted, weighted_average_shs_out(_dil),
+      dividends_per_share đã quy về nền thô. Spec
+      docs/superpowers/specs/2026-10-05-sharadar-standardize-design.md §6.1, §7.
+    data_tests: &fundamentals_tests
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns: [reporting_security_id, fiscal_year, period, known_from]
+    columns: &fundamentals_columns
+      - name: reporting_security_id
+        description: Chứng khoán mà Sharadar gắn báo cáo. FK tới std_pd_security.security_id.
+        data_tests:
+          - not_null
+          - relationships:
+              to: ref('std_pd_security')
+              field: security_id
+      - name: fiscal_year
+        description: Năm tài chính, tách từ fiscalperiod của Sharadar.
+        data_tests: [not_null]
+      - name: period
+        description: Q1..Q4 (dimension ARQ) hoặc FY (dimension ARY).
+        data_tests:
+          - not_null
+          - accepted_values:
+              values: ['Q1', 'Q2', 'Q3', 'Q4', 'FY']
+      - name: known_from
+        description: Ngày sớm nhất một backtest được phép nhìn thấy dòng này; bản đầu là ngày nộp đẩy tới ngày giao dịch kế tiếp.
+        data_tests: [not_null]
+      - name: known_from_basis
+        description: >
+          'business_date' = known_from lấy từ ngày nộp. 'system_time' = lấy từ run_date, tức một
+          lần nạp sau đó đổi nội dung của cùng một lần nộp; nó MANG trọn độ trễ ingest. Mọi bản
+          đính chính (V2+) đều là 'system_time'.
+        data_tests:
+          - not_null
+          - accepted_values:
+              values: ['business_date', 'system_time']
+  - name: std_ac_balance_sheet_statement
+    description: >
+      Bảng cân đối kế toán tại thời điểm cuối kỳ (ac area), mỗi lần nộp một phiên bản. Cùng nguồn, cùng khoá và cùng
+      tập dòng với std_ac_income_statement. Điểm thời gian: filing (S9). Phần đầu báo cáo nằm ở
+      std_do_financial_report_document (S15). Số 0 của Sharadar được chép nguyên và có thể nghĩa
+      là "không báo cáo". Spec
+      docs/superpowers/specs/2026-10-05-sharadar-standardize-design.md §6.1, §7.
+    data_tests: *fundamentals_tests
+    columns: *fundamentals_columns
+  - name: std_ac_cash_flow_statement
+    description: >
+      Báo cáo lưu chuyển tiền tệ (ac area), mỗi lần nộp một phiên bản. Cùng nguồn, cùng khoá và
+      cùng tập dòng với std_ac_income_statement. Điểm thời gian: filing (S9). Phần đầu báo cáo
+      nằm ở std_do_financial_report_document (S15). Số 0 của Sharadar được chép nguyên và có thể
+      nghĩa là "không báo cáo". capital_expenditure là capex ròng, có thể dương. Spec
+      docs/superpowers/specs/2026-10-05-sharadar-standardize-design.md §6.1, §7.
+    data_tests: *fundamentals_tests
+    columns: *fundamentals_columns
+
+  - name: std_ac_valuation_metric
+    description: >
+      Giá trị doanh nghiệp và vốn hoá ngày do Sharadar tính (ac area), đơn vị USD (nguồn tính bằng triệu). Khoá
+      (security_id, trade_date, known_from). Số của nhà cung cấp: không phải số curated tự
+      dựng từ báo cáo. Gộp std_tx_market_cap_observation (S4, S10). Điểm thời gian: observation (S9).
+      Model khai báo qua std_simple_model.
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns: [security_id, trade_date, known_from]
+    columns:
+      - name: security_id
+        description: FK tới std_pd_security.
+        data_tests:
+          - not_null
+          - relationships:
+              to: ref('std_pd_security')
+              field: security_id
+      - name: trade_date
+        data_tests: [not_null]
+      - name: enterprise_value
+        description: daily.ev × 1.000.000.
+      - name: market_cap
+        description: >
+          Vốn hoá theo ngày do Sharadar tính, USD (nguồn tính bằng triệu, daily.marketcap × 1.000.000). Số của nhà cung
+          cấp; `curated_universe_membership` dùng giá trị phiên trước làm sàn tư cách. Có
+          thể null (mã không có dòng DAILY).
+      - name: vendor_evebit
+        description: Tỷ số EV trên EBIT theo ngày do Sharadar tính.
+      - name: vendor_evebitda
+        description: Tỷ số EV trên EBITDA theo ngày do Sharadar tính.
+      - name: vendor_pe
+        description: Tỷ số giá trên lợi nhuận (P/E) theo ngày do Sharadar tính.
+      - name: vendor_pb
+        description: Tỷ số giá trên giá trị sổ sách (P/B) theo ngày do Sharadar tính.
+      - name: vendor_ps
+        description: Tỷ số giá trên doanh thu (P/S) theo ngày do Sharadar tính.
+      - name: source_run_date
+        data_tests: [not_null]
+      - name: known_from
+        description: Bản đầu là ngày giao dịch (đã đẩy tới ngày giao dịch kế tiếp nếu rơi vào ngày nghỉ).
+        data_tests: [not_null]
+      - name: known_from_basis
+        description: business_date cho bản đầu; system_time cho bản đính chính.
+        data_tests:
+          - not_null
+          - accepted_values:
+              values: ['business_date', 'system_time']
+
+  - name: std_ac_vendor_financial_metric
+    description: >
+      Mọi con số do Sharadar tự tính từ báo cáo (ac area): tỷ số, số bình quân, bản quy đổi USD, và ảnh
+      chụp số định giá tại ngày nộp; tức phần còn lại của SF1 sau ba bảng báo cáo, dưới tên Sharadar
+      có tiền tố vendor_. Bảng oracle để đối chiếu tỷ số curated tự tính, không phải
+      nguồn cho field. Giữ nguyên nền của nhà cung cấp: không cột nào được quy về nền thô, kể cả
+      vendor_price. Cùng khoá và cùng tập dòng với std_ac_income_statement. Điểm thời gian: filing (S9).
+      Phần đầu báo cáo nằm ở std_do_financial_report_document (S15). Spec
+      docs/superpowers/specs/2026-10-05-sharadar-standardize-design.md §5, §7.
+    data_tests: *fundamentals_tests
+    columns: *fundamentals_columns
+
+

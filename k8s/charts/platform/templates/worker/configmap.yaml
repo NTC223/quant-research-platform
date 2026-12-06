@@ -1,0 +1,15 @@
+{{- if .Values.worker.enabled }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "platform.worker.configmapName" . }}
+  namespace: {{ include "platform.namespace" . }}
+  labels:
+    {{- include "platform.worker.labels" . | nindent 4 }}
+{{- if .Values.worker.configmap.enabled }}
+data:
+{{- range $key, $value := .Values.worker.configmap.data }}
+  {{ $key }}: {{ $value | quote }}
+{{- end }}
+{{- end }}
+{{- end }}

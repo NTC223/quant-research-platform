@@ -1,0 +1,61 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: ${JOB_NAME}
+  namespace: loadtest
+  labels:
+    app.kubernetes.io/part-of: loadtest
+spec:
+  backoffLimit: 0
+  activeDeadlineSeconds: ${ACTIVE_DEADLINE_SECONDS}
+  ttlSecondsAfterFinished: 3600
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: k6-loadtest
+    spec:
+      restartPolicy: Never
+      affinity:
+        nodeAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            nodeSelectorTerms:
+              - matchExpressions:
+                  - key: kubernetes.io/hostname
+                    operator: In
+                    values: [k8s-worker-1, k8s-worker-2]
+      containers:
+        - name: k6
+          image: ${K6_IMAGE}
+          command: ["k6", "run", "--quiet", "--no-color", "--include-system-env-vars", "/scripts/${K6_SCRIPT}"]
+          env:
+            - {name: TARGET_URL, value: "${TARGET_URL}"}
+            - {name: TARGET_HOST, value: "${TARGET_HOST}"}
+            - {name: USERS, value: "${USERS}"}
+            - {name: RATES, value: "${RATES}"}
+            - {name: STEP_SECONDS, value: "${STEP_SECONDS}"}
+            - {name: MAX_VUS, value: "${MAX_VUS}"}
+            - {name: COLDSTART_RPS, value: "${COLDSTART_RPS}"}
+            - {name: EXCLUDE_ENDPOINTS, value: "${EXCLUDE_ENDPOINTS}"}
+            - {name: E2E_LEVELS, value: "${E2E_LEVELS}"}
+            - {name: E2E_STAGE_SECONDS, value: "${E2E_STAGE_SECONDS}"}
+            - name: LOADTEST_PASSWORD
+              valueFrom: {secretKeyRef: {name: loadtest-creds, key: LOADTEST_PASSWORD}}
+            - name: CLIENT_ID
+              valueFrom: {secretKeyRef: {name: loadtest-creds, key: CLIENT_ID}}
+            - name: CLIENT_SECRET
+              valueFrom: {secretKeyRef: {name: loadtest-creds, key: CLIENT_SECRET}}
+          resources:
+            requests: {cpu: 500m, memory: 512Mi}
+            limits: {cpu: "1", memory: 1Gi}
+          volumeMounts:
+            - {name: scripts, mountPath: /scripts, readOnly: true}
+      volumes:
+        - name: scripts
+          projected:
+            sources:
+              - configMap: {name: k6-scripts}
+              - configMap:
+                  name: k6-lib
+                  items:
+                    - {key: auth.js, path: lib/auth.js}
+                    - {key: workload.js, path: lib/workload.js}

@@ -1,0 +1,164 @@
+{{- if .Values.worker.enabled }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "platform.worker.deploymentName" . }}
+  namespace: {{ include "platform.namespace" . }}
+  labels:
+    {{- include "platform.worker.labels" . | nindent 4 }}
+spec:
+  {{- if not .Values.worker.keda.enabled }}
+  replicas: {{ .Values.worker.replicaCount }}
+  {{- end }}
+  revisionHistoryLimit: {{ .Values.worker.revisionHistoryLimit }}
+  selector:
+    matchLabels:
+      {{- include "platform.worker.selectorLabels" . | nindent 6 }}
+  strategy:
+    type: {{ .Values.worker.strategy.type }}
+    {{- if eq .Values.worker.strategy.type "RollingUpdate" }}
+    rollingUpdate:
+      maxSurge: {{ .Values.worker.strategy.maxSurge }}
+      maxUnavailable: {{ .Values.worker.strategy.maxUnavailable }}
+    {{- end }}
+  template:
+    metadata:
+      labels:
+        {{- include "platform.worker.selectorLabels" . | nindent 8 }}
+      annotations:
+        checksum/worker-config: {{ include (print $.Template.BasePath "/worker/configmap.yaml") . | sha256sum }}
+        {{- if .Values.configsConfigmap.enabled }}
+        checksum/configs: {{ include (print $.Template.BasePath "/configs-configmap.yaml") . | sha256sum }}
+        {{- end }}
+    spec:
+      serviceAccountName: {{ include "platform.serviceAccountName" . }}
+      terminationGracePeriodSeconds: {{ .Values.worker.terminationGracePeriodSeconds }}
+      {{- if .Values.worker.spreadAcrossNodes }}
+      affinity:
+        podAntiAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            - topologyKey: kubernetes.io/hostname
+              labelSelector:
+                matchLabels:
+                  {{- include "platform.worker.selectorLabels" . | nindent 18 }}
+      {{- end }}
+      {{- if .Values.database.init.checkEnabled }}
+      initContainers:
+        - name: wait-for-research
+          image: "{{ .Values.database.image.repository }}:{{ .Values.database.image.tag }}"
+          imagePullPolicy: IfNotPresent
+          envFrom:
+            - secretRef:
+                name: {{ .Values.database.secret.existingSecret | default .Values.database.secret.name }}
+                optional: false
+          command:
+            - /bin/sh
+            - -ec
+            - |
+              export PGUSER="${POSTGRES_USER:-alpha}"
+              export PGPASSWORD="${POSTGRES_PASSWORD}"
+              export PGDATABASE="${POSTGRES_DB:-alpha_app}"
+              echo "[wait-for-research] checking schema 'research' in ${PGDATABASE}..."
+              for i in $(seq 1 {{ .Values.database.init.checkBackoffLimit }}); do
+                TABLE_COUNT=$(psql -tAc \
+                  "SELECT count(*) FROM information_schema.tables WHERE table_schema='research';" \
+                  -h postgres-service.{{ include "platform.namespace" . }}.svc.cluster.local -p 5432 \
+                  2>/dev/null | tr -dc '0-9')
+                [ -n "${TABLE_COUNT}" ] || TABLE_COUNT=0
+                MARKER=$(psql -tAc \
+                  "SELECT to_regclass('research.alpha_runs') IS NOT NULL;" \
+                  -h postgres-service.{{ include "platform.namespace" . }}.svc.cluster.local -p 5432 \
+                  2>/dev/null | tr -d '[:space:]')
+                echo "[wait-for-research] attempt ${i}/${{ .Values.database.init.checkBackoffLimit }}: ${TABLE_COUNT} tables in research, marker research.alpha_runs=${MARKER:-?}"
+                if [ "${MARKER}" = "t" ] || [ "${TABLE_COUNT}" -ge 24 ]; then
+                  echo "[wait-for-research] schema ready with ${TABLE_COUNT} tables"
+                  exit 0
+                fi
+                sleep 2
+              done
+              echo "[wait-for-research] FATAL: table 'research.alpha_runs' never appeared after $(( {{ .Values.database.init.checkBackoffLimit }} * 2 ))s"
+              echo "[wait-for-research] hint: check init-job pod logs: kubectl logs -n {{ include "platform.namespace" . }} -l app.kubernetes.io/component=database-init"
+              exit 1
+      {{- end }}
+      containers:
+        - image: "{{ .Values.worker.image.repository }}:{{ .Values.worker.image.tag }}"
+          imagePullPolicy: {{ .Values.worker.image.pullPolicy }}
+          name: {{ .Values.worker.name }}
+          {{- $secretEnv := false }}
+          {{- if .Values.worker.secret.enabled }}
+          {{- if or .Values.worker.secret.existingSecret .Values.worker.secret.stringData }}
+          {{- $secretEnv = true }}
+          {{- end }}
+          {{- end }}
+          {{- $configEnv := .Values.worker.configmap.enabled }}
+          {{- if or $secretEnv $configEnv }}
+          envFrom:
+            {{- if $secretEnv }}
+            - secretRef:
+                name: {{ .Values.worker.secret.existingSecret | default (include "platform.worker.secretName" .) }}
+                optional: false
+            {{- end }}
+            {{- if $configEnv }}
+            - configMapRef:
+                name: {{ include "platform.worker.configmapName" . }}
+                optional: false
+            {{- end }}
+          {{- end }}
+          resources:
+            {{- toYaml .Values.worker.resources | nindent 12 }}
+          {{- if .Values.worker.readinessProbe.enabled }}
+          readinessProbe:
+            {{- if .Values.worker.readinessProbe.exec }}
+            exec:
+              command:
+              {{- toYaml .Values.worker.readinessProbe.exec.command | nindent 16 }}
+            {{- else if .Values.worker.readinessProbe.httpGet }}
+            httpGet:
+              path: {{ .Values.worker.readinessProbe.httpGet.path }}
+              port: {{ .Values.worker.readinessProbe.httpGet.port }}
+            {{- else if .Values.worker.readinessProbe.tcpSocket }}
+            tcpSocket:
+              port: {{ .Values.worker.readinessProbe.tcpSocket.port }}
+            {{- end }}
+            initialDelaySeconds: {{ .Values.worker.readinessProbe.initialDelaySeconds }}
+            periodSeconds: {{ .Values.worker.readinessProbe.periodSeconds }}
+            failureThreshold: {{ .Values.worker.readinessProbe.failureThreshold }}
+          {{- end }}
+          {{- if .Values.worker.livenessProbe.enabled }}
+          livenessProbe:
+            {{- if .Values.worker.livenessProbe.exec }}
+            exec:
+              command:
+              {{- toYaml .Values.worker.livenessProbe.exec.command | nindent 16 }}
+            {{- else if .Values.worker.livenessProbe.httpGet }}
+            httpGet:
+              path: {{ .Values.worker.livenessProbe.httpGet.path }}
+              port: {{ .Values.worker.livenessProbe.httpGet.port }}
+            {{- else if .Values.worker.livenessProbe.tcpSocket }}
+            tcpSocket:
+              port: {{ .Values.worker.livenessProbe.tcpSocket.port }}
+            {{- end }}
+            initialDelaySeconds: {{ .Values.worker.livenessProbe.initialDelaySeconds }}
+            periodSeconds: {{ .Values.worker.livenessProbe.periodSeconds }}
+            failureThreshold: {{ .Values.worker.livenessProbe.failureThreshold }}
+          {{- end }}
+          env:
+            - name: FIELDS_CONFIG_DIR
+              value: /configs/fields
+            - name: UNIVERSES_CONFIG_DIR
+              value: /configs/universes
+          {{- if .Values.configsConfigmap.enabled }}
+          volumeMounts:
+            - name: alpha-configs
+              mountPath: /configs
+              readOnly: true
+          {{- end }}
+      {{- if .Values.configsConfigmap.enabled }}
+      volumes:
+        - name: alpha-configs
+          configMap:
+            name: {{ include "platform.configs.configmapName" . }}
+            items:
+              {{- include "platform.configs.items" . | nindent 14 }}
+      {{- end }}
+{{- end }}

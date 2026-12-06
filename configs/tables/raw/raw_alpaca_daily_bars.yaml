@@ -1,0 +1,20 @@
+version: 1
+table: lakehouse.raw.raw_alpaca_daily_bars
+layer: raw
+format: iceberg
+contract: contracts/raw/alpaca/raw_alpaca_daily_bars.schema.yaml
+ownership:
+  owner: data-platform
+data_profile:
+  primary_time_column: date
+  entity_keys:
+  - symbol
+write:
+  mode: scd2-merge
+partition_strategy:
+  mode: manual
+  spec:
+  - transform: month
+    column: origin_date
+table_properties:
+  format-version: '2'

@@ -25,13 +25,13 @@ dependencies = [
 
 [project.scripts]
 pool-run = "app.pool.run:main"
-pool-sharpe-backfill = "app.pool.sharpe_backfill:main"
 pool-rank = "app.pool.rank_cli:main"
 pool-mega-pnl = "app.pool.mega_cli:main_pnl"
 pool-stop = "app.pool.mega_cli:main_stop"
 pool-mega = "app.pool.mega_cli:main_mega"
 pool-night = "app.pool.night_cli:main"
 challenge-points-daily = "app.challenge.daily_points:main"
+
 
 [project.optional-dependencies]
 dev = [

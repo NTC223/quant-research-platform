@@ -1,0 +1,17 @@
+apiVersion: v2
+name: superset
+description: |
+  Apache Superset cho alpha-lakehouse-platform (namespace `superset`, spec 2026-11-15-superset-design §4.2).
+
+  Wrapper chart: chart upstream superset/superset 0.22.8 (app 6.1.0) vendor NGUYÊN VĂN ở charts/superset
+  (`helm pull superset/superset --version 0.22.8 --untar`) -- không sửa file upstream, mọi tuỳ biến nằm ở
+  values.yaml của ta (khối `superset:`) + templates/bootstrap-configmap.yaml.
+type: application
+
+version: 0.1.0
+appVersion: "6.1.0"
+
+dependencies:
+  - name: superset
+    version: "0.22.8"
+    repository: "file://charts/superset"

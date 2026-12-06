@@ -1,0 +1,28 @@
+unit_tests:
+  - name: alpaca_daily_bar_matches_price_bar_and_preserves_full_bar
+    description: >
+      Task 6: Bar Alpaca nguyên vẹn (OHLCV, raw_vwap, trade_count).
+      Khớp với std_tx_daily_price_bar qua abs(a.raw_close - p.raw_close) <= 0.005 * p.raw_close.
+      Gán known_from = trade_date, known_from_basis = business_date.
+    model: std_tx_alpaca_daily_bar
+    overrides:
+      macros:
+        is_incremental: false
+    given:
+      - input: source('raw', 'raw_alpaca_daily_bars')
+        rows:
+          - {symbol: AAPL, date: 2026-10-06, raw_open: 150.0, raw_high: 155.0, raw_low: 149.0, raw_close: 152.0, raw_volume: 1000.0, raw_vwap: 151.5, trade_count: 500, valid_from_run: 2026-10-06, valid_to_run: null, origin_date: 2026-10-06, requested_at: '2026-10-06 20:00:00'}
+      - input: ref('std_pd_security_identifier')
+        rows:
+          - {security_id: S100, scheme: ticker, identifier_value: AAPL, valid_from: 2020-01-01, valid_to: null}
+      - input: ref('std_ev_symbol_change_event')
+        format: sql
+        rows: |
+          select cast(null as string) as security_id, cast(null as string) as old_symbol, cast(null as string) as new_symbol
+          where 1 = 0
+      - input: ref('std_tx_daily_price_bar')
+        rows:
+          - {security_id: S100, trade_date: 2026-10-06, raw_close: 152.0, source_run_date: 2026-10-06}
+    expect:
+      rows:
+        - {security_id: S100, trade_date: 2026-10-06, vendor_symbol: AAPL, raw_open: 150.0, raw_high: 155.0, raw_low: 149.0, raw_close: 152.0, raw_volume: 1000.0, raw_vwap: 151.5, trade_count: 500, source_run_date: 2026-10-06, known_from: 2026-10-06, known_from_basis: business_date}

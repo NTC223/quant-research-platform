@@ -1,0 +1,58 @@
+kind: CronJob
+
+image:
+  repository: 192.168.145.90:5000/registry.k8s.io/descheduler/descheduler
+  tag: v0.30.2
+
+imagePullSecrets:
+  - name: regcred
+
+resources:
+  requests:
+    cpu: 20m
+    memory: 64Mi
+  limits:
+    memory: 256Mi
+
+schedule: "*/30 * * * *"
+
+cmdOptions:
+  v: 3
+  dry-run: false
+
+deschedulerPolicy:
+  maxNoOfPodsToEvictPerNamespace: 1
+  profiles:
+    - name: offload
+      pluginConfig:
+        - name: DefaultEvictor
+          args:
+            nodeFit: true
+            evictLocalStoragePods: true
+            evictSystemCriticalPods: false
+            ignorePvcPods: true
+            evictDaemonSetPods: false
+            labelSelector:
+              matchExpressions:
+                - key: component
+                  operator: NotIn
+                  values: [worker]
+                - key: app.kubernetes.io/name
+                  operator: NotIn
+                  values: [spark-master, spark-worker, spark-thriftserver, trino]
+        - name: RemovePodsViolatingNodeAffinity
+          args:
+            nodeAffinityType:
+              - preferredDuringSchedulingIgnoredDuringExecution
+            namespaces:
+              include:
+                - airflow
+                - auth
+                - data
+                - cert-manager
+                - external-secrets
+                - monitoring
+      plugins:
+        deschedule:
+          enabled:
+            - RemovePodsViolatingNodeAffinity

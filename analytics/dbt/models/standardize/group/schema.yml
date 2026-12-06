@@ -1,0 +1,29 @@
+version: 2
+
+models:
+  - name: std_gr_sector
+    description: >
+      Sector dimension (gr area) -- degenerate lookup, một dòng cho mỗi giá trị sector phân
+      biệt trong bản raw_sharadar_tickers hiện hành (bảng SEP). No SCD2: tên sector là giá trị
+      tham chiếu tĩnh. FK tới bảng này là TAUTOLOGICAL: std_ip_legal_entity lấy sector từ
+      chính cột đó của cùng bảng raw, nên test quan hệ KHÔNG THỂ FAIL.
+    columns:
+      - name: sector_key
+        description: sector đã chuẩn hoá (upper+trim). PK thật sự của bảng.
+        data_tests: [not_null, unique]
+      - name: sector
+        description: PK.
+        data_tests: [not_null, unique]
+  - name: std_gr_industry
+    description: >
+      Industry dimension (gr area) -- degenerate lookup, một dòng cho mỗi giá trị industry phân
+      biệt trong bản raw_sharadar_tickers hiện hành (bảng SEP). No SCD2: tên industry là giá trị
+      tham chiếu tĩnh. FK tới bảng này là TAUTOLOGICAL: std_ip_legal_entity lấy industry từ
+      chính cột đó của cùng bảng raw, nên test quan hệ KHÔNG THỂ FAIL.
+    columns:
+      - name: industry_key
+        description: industry đã chuẩn hoá (upper+trim). PK thật sự của bảng.
+        data_tests: [not_null, unique]
+      - name: industry
+        description: PK.
+        data_tests: [not_null, unique]

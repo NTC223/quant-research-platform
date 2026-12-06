@@ -1,0 +1,5 @@
+security_id,split_effective_date,numerator,denominator,source_run_date,known_from,known_from_basis
+FXH,2020-05-15,2.0,1.0,2026-11-06,2020-05-15,business_date
+FXB,2026-10-20,2.0,1.0,2026-11-06,2026-10-20,business_date
+FXA,2026-11-06,2.0,1.0,2026-11-09,2026-11-06,business_date
+FXB,2026-11-09,2.0,1.0,2026-11-09,2026-11-09,business_date

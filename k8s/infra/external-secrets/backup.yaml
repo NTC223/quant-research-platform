@@ -1,0 +1,91 @@
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: backup-aws-etcd
+  namespace: backup
+spec:
+  refreshInterval: 1h
+  secretStoreRef:
+    kind: ClusterSecretStore
+    name: vault
+  target:
+    name: backup-aws-etcd
+    creationPolicy: Owner
+  dataFrom:
+    - extract:
+        key: backup/aws-etcd
+---
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: backup-heartbeat
+  namespace: backup
+spec:
+  refreshInterval: 1h
+  secretStoreRef:
+    kind: ClusterSecretStore
+    name: vault
+  target:
+    name: backup-heartbeat
+    creationPolicy: Owner
+  dataFrom:
+    - extract:
+        key: backup/heartbeat
+---
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: velero-aws
+  namespace: velero
+spec:
+  refreshInterval: 1h
+  secretStoreRef:
+    kind: ClusterSecretStore
+    name: vault
+  target:
+    name: velero-aws
+    creationPolicy: Owner
+    template:
+      engineVersion: v2
+      data:
+        cloud: |
+          [default]
+          aws_access_key_id={{ .AWS_ACCESS_KEY_ID }}
+          aws_secret_access_key={{ .AWS_SECRET_ACCESS_KEY }}
+  dataFrom:
+    - extract:
+        key: backup/aws-velero
+---
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: backup-heartbeat
+  namespace: velero
+spec:
+  refreshInterval: 1h
+  secretStoreRef:
+    kind: ClusterSecretStore
+    name: vault
+  target:
+    name: backup-heartbeat
+    creationPolicy: Owner
+  dataFrom:
+    - extract:
+        key: backup/heartbeat
+---
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: vault-snapshot-token
+  namespace: vault
+spec:
+  refreshInterval: 1h
+  secretStoreRef:
+    kind: ClusterSecretStore
+    name: vault
+  target:
+    name: vault-snapshot-token
+    creationPolicy: Owner
+  dataFrom:
+    - extract:
+        key: backup/vault-snapshot-token

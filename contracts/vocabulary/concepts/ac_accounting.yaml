@@ -1,0 +1,43 @@
+area_code: ac
+concepts:
+- name: Fiscal Period
+  grain: dimension
+  description: Kỳ báo cáo của một pháp nhân — FY hoặc Q1..Q4, có thể lệch năm dương
+    lịch.
+  source_endpoints:
+    sharadar:
+    - fundamentals
+- name: Income Statement
+  grain: period_fact
+  description: Báo cáo kết quả kinh doanh một kỳ; gồm cả ebt và ebitda mà Sharadar
+    dán nhãn Metrics (R3).
+  source_endpoints:
+    sharadar:
+    - fundamentals
+- name: Balance Sheet Statement
+  grain: period_fact
+  description: Bảng cân đối kế toán tại thời điểm cuối kỳ.
+  source_endpoints:
+    sharadar:
+    - fundamentals
+- name: Cash Flow Statement
+  grain: period_fact
+  description: Báo cáo lưu chuyển tiền tệ một kỳ.
+  source_endpoints:
+    sharadar:
+    - fundamentals
+- name: Vendor Financial Metric
+  grain: period_fact
+  description: 'Số nhà cung cấp tính từ báo cáo: tỷ số, số bình quân, bản quy đổi
+    USD.'
+  source_endpoints:
+    sharadar:
+    - fundamentals
+- name: Valuation Metric
+  grain: daily_fact
+  description: EV và 5 tỷ số định giá nhà cung cấp tính; bảng DAILY theo ngày, SF1
+    tại ngày nộp.
+  source_endpoints:
+    sharadar:
+    - daily
+    - fundamentals

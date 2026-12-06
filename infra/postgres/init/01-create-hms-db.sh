@@ -4,7 +4,7 @@ set -euo pipefail
 
 : "${HMS_DB_NAME:=hive_metastore}"
 : "${HMS_DB_USER:=hive}"
-: "${HMS_DB_PASSWORD:=hive_password}"
+: "${HMS_DB_PASSWORD:?HMS_DB_PASSWORD is required}"
 
 psql -v ON_ERROR_STOP=1 --username "$POSTGRES_USER" --dbname "$POSTGRES_DB" <<-EOSQL
 DO

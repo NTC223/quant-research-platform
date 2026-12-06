@@ -1,0 +1,10 @@
+formula_version: "p3-v2"
+
+daily_cap: 2000
+
+universe_ref_size: 3000
+
+levels:
+  bronze: 1000
+  silver: 5000
+  gold: 10000

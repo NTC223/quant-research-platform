@@ -1,0 +1,84 @@
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: keycloak-smtp
+  namespace: auth
+spec:
+  refreshInterval: 1h
+  secretStoreRef:
+    kind: ClusterSecretStore
+    name: vault
+  target:
+    name: keycloak-smtp
+    creationPolicy: Owner
+  dataFrom:
+    - extract:
+        key: auth/keycloak-smtp
+---
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: keycloak-internal-clients
+  namespace: auth
+spec:
+  refreshInterval: 1h
+  secretStoreRef:
+    kind: ClusterSecretStore
+    name: vault
+  target:
+    name: keycloak-internal-clients
+    creationPolicy: Owner
+  dataFrom:
+    - extract:
+        key: auth/keycloak-internal-clients
+---
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: keycloak-airflow-clients
+  namespace: auth
+spec:
+  refreshInterval: 1h
+  secretStoreRef:
+    kind: ClusterSecretStore
+    name: vault
+  target:
+    name: keycloak-airflow-clients
+    creationPolicy: Owner
+  dataFrom:
+    - extract:
+        key: auth/keycloak-airflow-clients
+---
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: oauth2-proxy-internal
+  namespace: auth
+spec:
+  refreshInterval: 1h
+  secretStoreRef:
+    kind: ClusterSecretStore
+    name: vault
+  target:
+    name: oauth2-proxy-internal
+    creationPolicy: Owner
+  dataFrom:
+    - extract:
+        key: auth/oauth2-proxy-internal
+---
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: keycloak-service-clients
+  namespace: auth
+spec:
+  refreshInterval: 1h
+  secretStoreRef:
+    kind: ClusterSecretStore
+    name: vault
+  target:
+    name: keycloak-service-clients
+    creationPolicy: Owner
+  dataFrom:
+    - extract:
+        key: auth/keycloak-service-clients

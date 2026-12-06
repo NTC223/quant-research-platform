@@ -1,0 +1,84 @@
+dataset: raw_alpaca_daily_bars
+layer: raw
+source: alpaca
+source_endpoint: daily_bars
+target_table: lakehouse.raw.raw_alpaca_daily_bars
+grain: one row per (symbol, date) per version (valid_from_run, valid_to_run)
+payload:
+  format: csv
+  csv_multiline: false
+columns:
+- name: symbol
+  source: symbol
+  type: string
+  nullable: false
+- name: date
+  source: date
+  type: date
+  nullable: false
+- name: raw_open
+  source: open
+  type: double
+  nullable: true
+- name: raw_high
+  source: high
+  type: double
+  nullable: true
+- name: raw_low
+  source: low
+  type: double
+  nullable: true
+- name: raw_close
+  source: close
+  type: double
+  nullable: true
+- name: raw_volume
+  source: volume
+  type: double
+  nullable: true
+- name: raw_vwap
+  source: vwap
+  type: double
+  nullable: true
+- name: trade_count
+  source: trade_count
+  type: bigint
+  nullable: true
+metadata_columns:
+- name: source
+  type: string
+  nullable: false
+- name: source_endpoint
+  type: string
+  nullable: false
+- name: requested_at
+  type: timestamp
+  nullable: false
+- name: landing_key
+  type: string
+  nullable: false
+- name: origin_date
+  type: date
+  nullable: false
+- name: attr_hash
+  type: bigint
+  nullable: false
+- name: load_mode
+  type: string
+  nullable: false
+- name: valid_from_run
+  type: date
+  nullable: false
+- name: valid_to_run
+  type: date
+  nullable: true
+primary_key:
+- symbol
+- date
+scd2:
+  key:
+  - symbol
+  - date
+  origin_column: date
+  volatile_columns: []
+

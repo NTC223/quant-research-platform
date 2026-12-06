@@ -1,0 +1,159 @@
+dashboards:
+  - slug: thi-truong-dinh-gia
+    title: "Thị trường và định giá"
+    description: "Giá cổ phiếu lớn, vốn hoá và định giá theo ngành, đối chiếu giá Sharadar với Alpaca."
+    charts:
+      - name: "Giá đóng cửa điều chỉnh: 5 cổ phiếu lớn"
+        dataset: ds_daily_price
+        viz_type: echarts_timeseries_line
+        width: 12
+        height: 50
+        time_grain: P1D
+        metrics:
+          - {label: "Giá đóng cửa điều chỉnh", sql: "MAX(vendor_adjusted_close)"}
+        groupby: [current_symbol]
+        where:
+          - "current_symbol IN ('AAPL', 'MSFT', 'NVDA', 'AMZN', 'GOOGL')"
+      - name: "Vốn hoá theo ngành (1 năm gần nhất)"
+        dataset: ds_valuation_sector
+        viz_type: echarts_area
+        width: 6
+        time_grain: P1D
+        time_range: "Last year"
+        metrics: [total_market_cap]
+        groupby: [sector]
+        extra: {stack: "Stack"}
+      - name: "P/E theo ngành (có trọng số, trung bình tháng)"
+        dataset: ds_valuation_sector
+        viz_type: echarts_timeseries_line
+        width: 6
+        time_grain: P1M
+        time_range: "Last 5 years"
+        metrics: [sector_pe_weighted]
+        groupby: [sector]
+      - name: "EV/EBITDA theo ngành (trung bình tháng)"
+        dataset: ds_valuation_sector
+        viz_type: echarts_timeseries_line
+        width: 6
+        time_grain: P1M
+        time_range: "Last 5 years"
+        metrics: [sector_ev_ebitda]
+        groupby: [sector]
+      - name: "Giá đóng cửa AAPL: Sharadar so với Alpaca"
+        dataset: ds_price_vendor_compare
+        viz_type: echarts_timeseries_line
+        width: 6
+        time_grain: P1D
+        time_range: "Last year"
+        metrics:
+          - {label: "Sharadar", sql: "MAX(sharadar_close)"}
+          - {label: "Alpaca", sql: "MAX(alpaca_close)"}
+        where:
+          - "current_symbol = 'AAPL'"
+
+  - slug: bao-cao-tai-chinh
+    title: "Báo cáo tài chính"
+    description: "Doanh thu, lợi nhuận, dòng tiền, tài sản và nợ theo năm (kỳ FY, chỉ báo cáo bằng USD)."
+    charts:
+      - name: "Doanh thu và lợi nhuận ròng theo năm (USD)"
+        dataset: ds_income_statement_annual
+        viz_type: echarts_timeseries_bar
+        width: 12
+        height: 50
+        time_grain: P1Y
+        metrics:
+          - revenue_usd
+          - {label: "Lợi nhuận ròng (USD)", sql: "SUM(CASE WHEN reported_currency = 'USD' THEN net_income END)"}
+        where:
+          - "fiscal_year < year(current_date)"
+      - name: "Doanh thu theo ngành và năm (USD)"
+        dataset: ds_income_statement_annual
+        viz_type: echarts_timeseries_bar
+        width: 6
+        time_grain: P1Y
+        metrics: [revenue_usd]
+        groupby: [sector]
+        where:
+          - "fiscal_year < year(current_date)"
+        extra: {stack: "Stack"}
+      - name: "Dòng tiền hoạt động, đầu tư, tài chính theo năm (USD)"
+        dataset: ds_cash_flow_annual
+        viz_type: echarts_timeseries_bar
+        width: 6
+        time_grain: P1Y
+        metrics:
+          - {label: "Hoạt động", sql: "SUM(CASE WHEN reported_currency = 'USD' THEN operating_cash_flow END)"}
+          - {label: "Đầu tư", sql: "SUM(CASE WHEN reported_currency = 'USD' THEN investing_cash_flow END)"}
+          - {label: "Tài chính", sql: "SUM(CASE WHEN reported_currency = 'USD' THEN financing_cash_flow END)"}
+        where:
+          - "fiscal_year < year(current_date)"
+      - name: "Tổng tài sản và tổng nợ theo năm (USD)"
+        dataset: ds_balance_sheet_annual
+        viz_type: echarts_timeseries_line
+        width: 6
+        time_grain: P1Y
+        metrics:
+          - {label: "Tổng tài sản", sql: "SUM(CASE WHEN reported_currency = 'USD' THEN total_assets END)"}
+          - {label: "Tổng nợ phải trả", sql: "SUM(CASE WHEN reported_currency = 'USD' THEN total_liabilities END)"}
+        where:
+          - "fiscal_year < year(current_date)"
+      - name: "Top 10 doanh thu năm tài chính gần nhất (USD)"
+        dataset: ds_income_statement_annual
+        viz_type: table
+        width: 6
+        row_limit: 10
+        metrics: [revenue_usd]
+        groupby: [current_symbol, security_name]
+        where:
+          - "fiscal_year = year(current_date) - 1"
+        extra: {order_desc: true, percent_metric_calculation: false}
+
+  - slug: su-kien-va-vi-mo
+    title: "Sự kiện doanh nghiệp và vĩ mô"
+    description: "M&A, cổ tức, giao dịch nội bộ, lãi suất và biến động thị trường (FRED)."
+    charts:
+      - name: "Số vụ M&A theo năm"
+        dataset: ds_merger_acquisition
+        viz_type: echarts_timeseries_bar
+        width: 6
+        time_grain: P1Y
+        metrics: [ma_deal_count]
+      - name: "Số lần chia cổ tức theo năm"
+        dataset: ds_cash_dividend
+        viz_type: echarts_timeseries_bar
+        width: 6
+        time_grain: P1Y
+        metrics:
+          - {label: "Số lần chia cổ tức", sql: "COUNT(*)"}
+      - name: "Mua bán ròng nội bộ theo năm và nhóm (USD)"
+        dataset: ds_insider_transaction
+        viz_type: echarts_timeseries_bar
+        width: 12
+        height: 50
+        time_grain: P1Y
+        metrics: [net_insider_value]
+        groupby: [transaction_category]
+        where:
+          - "is_holding_report = false"
+        extra: {stack: "Stack"}
+      - name: "Lãi suất: Fed funds, kho bạc 2 năm và 10 năm"
+        dataset: ds_macro_observation
+        viz_type: echarts_timeseries_line
+        width: 6
+        time_grain: P1W
+        time_range: "Last 5 years"
+        metrics:
+          - {label: "Lãi suất (%)", sql: "AVG(observation_value)"}
+        groupby: [field_name]
+        where:
+          - "field_name IN ('fed_funds_rate', 'yield_2y', 'yield_10y')"
+      - name: "VIX theo tuần"
+        dataset: ds_macro_observation
+        viz_type: echarts_timeseries_line
+        width: 6
+        time_grain: P1W
+        time_range: "Last 5 years"
+        metrics:
+          - {label: "VIX", sql: "AVG(observation_value)"}
+        where:
+          - "field_name = 'vix'"

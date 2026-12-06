@@ -1,0 +1,100 @@
+version: 2
+
+models:
+  - name: std_pr_institutional_holding_summary
+    description: >
+      Institutional Holding Summary (pr area): tổng hợp 13F theo chứng khoán và quý. Nguồn
+      raw_sharadar_holdings_ticker. Khoá (security_id, quarter_end_date, known_from). Trạng thái
+      sở hữu, không phải hành vi chuyển giao. known_from = cuối quý + 45 ngày là GIẢ ĐỊNH về ngày
+      công bố; quý đang chạy bị loại. *_units là đơn vị, *_value là USD; nền của nhà cung cấp,
+      chưa kiểm việc chia split. Spec
+      docs/superpowers/specs/2026-10-05-sharadar-standardize-design.md §6.3. Điểm thời gian: filing (S9).
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns: [security_id, quarter_end_date, known_from]
+    columns:
+      - name: security_id
+        description: FK tới std_pd_security.security_id.
+        data_tests:
+          - not_null
+          - relationships:
+              to: ref('std_pd_security')
+              field: security_id
+      - name: quarter_end_date
+        description: Ngày cuối quý của kỳ báo cáo 13F.
+        data_tests: [not_null]
+      - name: share_holders
+        description: Số tổ chức nắm cổ phiếu.
+      - name: share_units
+        description: Số cổ phiếu các tổ chức nắm (đơn vị).
+      - name: share_value
+        description: Giá trị cổ phiếu các tổ chức nắm (USD).
+      - name: call_holders
+        description: Số tổ chức nắm quyền chọn mua.
+      - name: call_units
+        description: Số quyền chọn mua các tổ chức nắm (đơn vị).
+      - name: call_value
+        description: Giá trị quyền chọn mua các tổ chức nắm (USD).
+      - name: put_holders
+        description: Số tổ chức nắm quyền chọn bán.
+      - name: put_units
+        description: Số quyền chọn bán các tổ chức nắm (đơn vị).
+      - name: put_value
+        description: Giá trị quyền chọn bán các tổ chức nắm (USD).
+      - name: warrant_holders
+        description: Số tổ chức nắm chứng quyền.
+      - name: warrant_units
+        description: Số chứng quyền các tổ chức nắm (đơn vị).
+      - name: warrant_value
+        description: Giá trị chứng quyền các tổ chức nắm (USD).
+      - name: debt_holders
+        description: Số tổ chức nắm trái phiếu / công cụ nợ.
+      - name: debt_units
+        description: Số công cụ nợ các tổ chức nắm (đơn vị).
+      - name: debt_value
+        description: Giá trị công cụ nợ các tổ chức nắm (USD).
+      - name: preferred_holders
+        description: Số tổ chức nắm cổ phiếu ưu đãi.
+      - name: preferred_units
+        description: Số cổ phiếu ưu đãi các tổ chức nắm (đơn vị).
+      - name: preferred_value
+        description: Giá trị cổ phiếu ưu đãi các tổ chức nắm (USD).
+      - name: fund_holders
+        description: Số tổ chức nắm chứng chỉ quỹ.
+      - name: fund_units
+        description: Số chứng chỉ quỹ các tổ chức nắm (đơn vị).
+      - name: fund_value
+        description: Giá trị chứng chỉ quỹ các tổ chức nắm (USD).
+      - name: unidentified_holders
+        description: Số tổ chức nắm chứng khoán không phân loại.
+      - name: unidentified_units
+        description: Số chứng khoán không phân loại các tổ chức nắm (đơn vị).
+      - name: unidentified_value
+        description: Giá trị chứng khoán không phân loại các tổ chức nắm (USD).
+      - name: total_value
+        description: Tổng giá trị mọi loại chứng khoán của công ty mà các tổ chức nắm (USD).
+      - name: percent_of_total
+        description: Tỷ trọng total_value của dòng này trong tổng nắm giữ tổ chức của quý (%).
+      - name: source_run_date
+        description: Ngày chạy raw sinh ra phiên bản này.
+        data_tests: [not_null]
+      - name: known_from
+        description: >
+          Ngày sớm nhất một backtest được phép nhìn thấy dòng này; bản đầu là cuối quý + 45 ngày,
+          đẩy tới ngày giao dịch kế tiếp.
+          Transaction time: ta biết được giá trị này từ ngày nào.
+          Truy vấn as-of ngày d chỉ đọc dòng known_from <= d.
+        data_tests: [not_null]
+      - name: known_from_basis
+        description: >
+          Nguồn gốc của known_from Ở TỪNG DÒNG.
+          'assumed_filing_lag' = known_from là hạn nộp giả định, mang rủi ro look-ahead nếu một tổ
+          chức nộp trễ hạn. 'system_time' = lấy từ run_date, tức một lần nạp sau đó đổi số của
+          cùng một quý, nên nó MANG trọn độ trễ ingest. pit_basis là nhãn cấp bảng và không phân biệt được
+          hai ca này -- mọi bản đính chính (V2+) đều là 'system_time' kể cả ở bảng khai pit_basis='filing'.
+          'business_date' không xuất hiện; khai để khớp tập giá trị macro có thể sinh.
+        data_tests:
+          - not_null
+          - accepted_values:
+              values: ['business_date', 'system_time', 'assumed_filing_lag']
+

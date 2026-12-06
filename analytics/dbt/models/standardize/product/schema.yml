@@ -1,0 +1,148 @@
+version: 2
+
+models:
+  - name: std_pd_security
+    description: >
+      Chứng khoán (pd area) -- một dòng cho mỗi permaticker trong raw_sharadar_tickers
+      (Q6: mọi chứng khoán SEP, SFP, SF3B...). PK security_id do dự án tự đúc (spec
+      2026-10-05-sharadar-standardize §4.1); định danh của nhà cung cấp (permaticker, FIGI,
+      CUSIP, mã) nằm ở std_pd_security_identifier, không ở đây. Không SCD2: lịch sử mã và sàn
+      nằm ở std_ar_listing, thuộc tính công ty ở std_ip_legal_entity.
+    columns:
+      - name: security_id
+        description: >
+          PK. 'S' + 15 ký tự hex đầu của sha2('sharadar:permaticker:<permaticker>'). ID đã phát
+          hành không bao giờ đổi; test unique bắt va chạm của 60 bit.
+        data_tests: [not_null, unique]
+      - name: cik
+        description: >
+          Khoá công ty, tách từ secfilings (10 chữ số, giữ số 0 đầu). Thiếu thì
+          'NOCIK-' + security_id: mỗi chứng khoán thiếu CIK là một công ty riêng.
+        data_tests:
+          - not_null
+          - relationships:
+              to: ref('std_ip_legal_entity')
+              field: cik
+      - name: security_name
+        description: Tên chứng khoán theo Sharadar.
+      - name: issuer_category
+        description: Cột category của Sharadar (vd Domestic Common Stock Primary Class, ETF).
+      - name: is_primary_class
+        description: False khi category kết thúc bằng "Secondary Class".
+        data_tests: [not_null]
+      - name: is_delisted
+        description: >
+          isdelisted = 'Y'. null khi Sharadar không có dữ liệu giá cho chứng khoán (chủ yếu SF3B, đo 10/11 trên rpb: 13.080 / 13.057).
+      - name: price_currency
+        description: Đơn vị tiền của giá.
+      - name: first_price_date
+        description: >
+          Ngày có giá đầu tiên trong Sharadar. null khi Sharadar không có dữ liệu giá cho chứng khoán (chủ yếu SF3B, đo 10/11 trên rpb: 13.080 / 13.057).
+      - name: last_price_date
+        description: Ngày có giá cuối cùng; với mã đang niêm yết là ngày giao dịch gần nhất.
+      - name: first_quarter
+        description: "S11: Mô hình hoá tickers.firstquarter. Quý đầu tiên có báo cáo."
+  - name: std_pd_market_index
+    description: >
+      Market Index dimension (pd area) -- degenerate lookup, PK index_symbol. Danh mục là hằng
+      số khai trong model (hiện chỉ S&P 500): nguồn Sharadar chỉ có thành phần của một chỉ số.
+      entity_name_key là khoá chuẩn hoá của tên, giữ làm khoá thay thế. Spec
+      docs/superpowers/specs/2026-10-05-sharadar-standardize-design.md §6.1.
+      See docs/superpowers/specs/2026-08-14-intermediate-pd-slice-design.md §4.
+    columns:
+      - name: index_symbol
+        description: PK. Đích trỏ FK của std_ar_index_membership.index_symbol.
+        data_tests: [not_null, unique]
+      - name: entity_name_key
+        description: upper(trim(entity_name)).
+        data_tests: [not_null, unique]
+      - name: entity_name
+        data_tests: [not_null]
+  - name: std_pd_share_count_observation
+    description: >
+      Share Count Observation (pd area): số cổ phiếu đang lưu hành theo từng báo cáo quý, nền thô
+      (sharesbas của dimension ARQ nhân hệ số split tại ngày nộp). Khoá (reporting_security_id,
+      observation_date, known_from); observation_date là ngày kết kỳ. Mỗi lần nộp là một phiên
+      bản. Điểm thời gian: filing (S9). cik suy từ std_pd_security qua reporting_security_id (S15).
+      Không có float_shares: Sharadar không cung cấp. Spec
+      docs/superpowers/specs/2026-10-05-sharadar-standardize-design.md §5, §6.1.
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns: [reporting_security_id, observation_date, known_from]
+    columns:
+      - name: reporting_security_id
+        description: Chứng khoán mà Sharadar gắn báo cáo. FK tới std_pd_security.security_id.
+        data_tests:
+          - not_null
+          - relationships:
+              to: ref('std_pd_security')
+              field: security_id
+      - name: observation_date
+        description: Ngày kết kỳ của báo cáo quý (reportperiod).
+        data_tests: [not_null]
+      - name: filing_date
+        description: Ngày nộp hồ sơ, chưa làm tròn tới ngày giao dịch.
+        data_tests: [not_null]
+      - name: outstanding_shares
+        description: >
+          Số cổ phiếu đang lưu hành như được báo cáo tại thời điểm đó (nền thô). Null khi chứng
+          khoán không có dòng giá nào để lấy hệ số split.
+      - name: known_from
+        description: Ngày sớm nhất một backtest được phép nhìn thấy dòng này; bản đầu là ngày nộp đẩy tới ngày giao dịch kế tiếp.
+        data_tests: [not_null]
+      - name: known_from_basis
+        description: >
+          'business_date' = known_from lấy từ ngày nộp. 'system_time' = lấy từ run_date, tức một
+          lần nạp sau đó đổi nội dung của cùng một lần nộp.
+        data_tests:
+          - not_null
+          - accepted_values:
+              values: ['business_date', 'system_time']
+      - name: share_factor
+        description: >
+          Hệ số quy đổi của Sharadar (nullif(sharefactor, 0)). Với ADR và class phụ, Sharadar nhân
+          thêm hệ số này để tính vốn hoá; sharefactor = 0 là factor nhỏ bị vendor làm tròn về 0,
+          coi là không biết (NULL).
+  - name: std_pd_security_identifier
+    description: >
+      Bảng ánh xạ định danh (pd area): mọi định danh bên ngoài của một security_id. Đây là nơi
+      duy nhất chứa định danh của nhà cung cấp; thêm nhà cung cấp là thêm scheme ở đây, không
+      đổi khoá của bảng nào khác. Spec 2026-10-05-sharadar-standardize §4.2.
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns: [security_id, scheme, identifier_value, valid_from]
+    columns:
+      - name: security_id
+        description: FK tới std_pd_security.
+        data_tests:
+          - not_null
+          - relationships:
+              to: ref('std_pd_security')
+              field: security_id
+      - name: scheme
+        description: Loại định danh.
+        data_tests:
+          - not_null
+          - accepted_values:
+              values: ['sharadar_permaticker', 'composite_figi', 'cusip', 'ticker']
+      - name: identifier_value
+        description: Giá trị định danh.
+        data_tests: [not_null]
+      - name: valid_from
+        description: Ngày bắt đầu hiệu lực.
+        data_tests: [not_null]
+      - name: valid_to
+        description: Ngày kết thúc hiệu lực (mở); null nếu đang hiệu lực.
+      - name: valid_from_basis
+        description: >
+          assumed_since_ipo: Sharadar không cho ngày hiệu lực của permaticker / FIGI / CUSIP nên
+          valid_from là ngày giá đầu tiên (giả định). business_date: ngày sự kiện đổi mã thật
+          (chỉ scheme ticker). first_seen_in_tickers: dự phòng khi first_price_date null, lấy
+          ngày lần nạp đầu tiên thấy permaticker trong raw_sharadar_tickers.
+          current_ticker_after_listing: mã Sharadar hiện tại sau khi phiên bản listing cuối đã đóng
+          (Alpaca đổi tên lịch sử theo mã hiện tại; đo 11/11: 6 chứng khoán, 3.977 bar).
+        data_tests:
+          - not_null
+          - accepted_values:
+              values: ['assumed_since_ipo', 'business_date', 'current_ticker_after_listing', 'first_seen_in_tickers']
+

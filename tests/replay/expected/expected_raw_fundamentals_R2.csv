@@ -1,0 +1,3 @@
+permaticker,dimension,date,reportperiod,valid_from_run,valid_to_run,eps,sharesbas
+900005,ARQ,2026-11-10,2026-09-30,2026-11-12,,1.1,1000000
+900002,ARQ,2026-11-10,2026-09-30,2026-11-12,,1.5,2000000

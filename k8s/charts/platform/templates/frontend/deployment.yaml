@@ -1,0 +1,84 @@
+{{- if .Values.frontend.enabled }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "platform.frontend.deploymentName" . }}
+  namespace: {{ include "platform.namespace" . }}
+  labels:
+    {{- include "platform.frontend.labels" . | nindent 4 }}
+spec:
+  replicas: {{ .Values.frontend.replicaCount }}
+  revisionHistoryLimit: {{ .Values.frontend.revisionHistoryLimit }}
+  selector:
+    matchLabels:
+      {{- include "platform.frontend.selectorLabels" . | nindent 6 }}
+  strategy:
+    type: {{ .Values.frontend.strategy.type }}
+    {{- if eq .Values.frontend.strategy.type "RollingUpdate" }}
+    rollingUpdate:
+      maxSurge: {{ .Values.frontend.strategy.maxSurge }}
+      maxUnavailable: {{ .Values.frontend.strategy.maxUnavailable }}
+    {{- end }}
+  template:
+    metadata:
+      labels:
+        {{- include "platform.frontend.selectorLabels" . | nindent 8 }}
+    spec:
+      serviceAccountName: {{ include "platform.serviceAccountName" . }}
+      containers:
+        - image: "{{ .Values.frontend.image.repository }}:{{ .Values.frontend.image.tag | default .Chart.AppVersion }}"
+          imagePullPolicy: {{ .Values.frontend.image.pullPolicy }}
+          name: {{ .Values.frontend.name }}
+          ports:
+            - containerPort: {{ .Values.frontend.container.port }}
+              name: {{ .Values.frontend.container.portName }}
+              protocol: TCP
+          {{- $secretEnv := false }}
+          {{- if .Values.frontend.secret.enabled }}
+            {{- if or .Values.frontend.secret.existingSecret .Values.frontend.secret.stringData }}
+              {{- $secretEnv = true }}
+            {{- end }}
+          {{- end }}
+          {{- $configEnv := .Values.frontend.configmap.enabled }}
+          {{- if or $secretEnv $configEnv }}
+          envFrom:
+            {{- if $secretEnv }}
+            - secretRef:
+                name: {{ .Values.frontend.secret.existingSecret | default (include "platform.frontend.secretName" .) }}
+                optional: false
+            {{- end }}
+            {{- if $configEnv }}
+            - configMapRef:
+                name: {{ include "platform.frontend.configmapName" . }}
+                optional: false
+            {{- end }}
+          {{- end }}
+          resources:
+            {{- toYaml .Values.frontend.resources | nindent 12 }}
+          {{- if .Values.frontend.startupProbe.enabled }}
+          startupProbe:
+            httpGet:
+              path: {{ .Values.frontend.startupProbe.httpGet.path }}
+              port: {{ .Values.frontend.startupProbe.httpGet.port }}
+            periodSeconds: {{ .Values.frontend.startupProbe.periodSeconds }}
+            failureThreshold: {{ .Values.frontend.startupProbe.failureThreshold }}
+          {{- end }}
+          {{- if .Values.frontend.readinessProbe.enabled }}
+          readinessProbe:
+            httpGet:
+              path: {{ .Values.frontend.readinessProbe.httpGet.path }}
+              port: {{ .Values.frontend.readinessProbe.httpGet.port }}
+            initialDelaySeconds: {{ .Values.frontend.readinessProbe.initialDelaySeconds }}
+            periodSeconds: {{ .Values.frontend.readinessProbe.periodSeconds }}
+            failureThreshold: {{ .Values.frontend.readinessProbe.failureThreshold }}
+          {{- end }}
+          {{- if .Values.frontend.livenessProbe.enabled }}
+          livenessProbe:
+            httpGet:
+              path: {{ .Values.frontend.livenessProbe.httpGet.path }}
+              port: {{ .Values.frontend.livenessProbe.httpGet.port }}
+            initialDelaySeconds: {{ .Values.frontend.livenessProbe.initialDelaySeconds }}
+            periodSeconds: {{ .Values.frontend.livenessProbe.periodSeconds }}
+            failureThreshold: {{ .Values.frontend.livenessProbe.failureThreshold }}
+          {{- end }}
+{{- end }}

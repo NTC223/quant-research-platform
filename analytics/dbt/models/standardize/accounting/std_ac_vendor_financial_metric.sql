@@ -1,0 +1,57 @@
+{{
+    config(
+        materialized='table',
+        file_format='iceberg',
+        schema=var('env_standardize'),
+        alias='std_ac_vendor_financial_metric',
+        tags=['layer::standardize', 'domain::accounting']
+    )
+}}
+
+{{ std_fundamentals_model(
+    columns={
+        'vendor_assetsavg': 'assetsavg',
+        'vendor_assetturnover': 'assetturnover',
+        'vendor_bvps': 'bvps',
+        'vendor_cashnequsd': 'cashnequsd',
+        'vendor_currentratio': 'currentratio',
+        'vendor_de': 'de',
+        'vendor_debtusd': 'debtusd',
+        'vendor_divyield': 'divyield',
+        'vendor_ebitdamargin': 'ebitdamargin',
+        'vendor_ebitdausd': 'ebitdausd',
+        'vendor_ebitusd': 'ebitusd',
+        'vendor_epsusd': 'epsusd',
+        'vendor_equityavg': 'equityavg',
+        'vendor_equityusd': 'equityusd',
+        'vendor_ev': 'ev',
+        'vendor_evebit': 'evebit',
+        'vendor_evebitda': 'evebitda',
+        'vendor_fcf': 'fcf',
+        'vendor_fcfps': 'fcfps',
+        'vendor_fxusd': 'fxusd',
+        'vendor_grossmargin': 'grossmargin',
+        'vendor_invcap': 'invcap',
+        'vendor_invcapavg': 'invcapavg',
+        'vendor_marketcap': 'marketcap',
+        'vendor_netinccmnusd': 'netinccmnusd',
+        'vendor_netmargin': 'netmargin',
+        'vendor_payoutratio': 'payoutratio',
+        'vendor_pb': 'pb',
+        'vendor_pe': 'pe',
+        'vendor_pe1': 'pe1',
+        'vendor_price': 'price',
+        'vendor_ps': 'ps',
+        'vendor_ps1': 'ps1',
+        'vendor_revenueusd': 'revenueusd',
+        'vendor_roa': 'roa',
+        'vendor_roe': 'roe',
+        'vendor_roic': 'roic',
+        'vendor_ros': 'ros',
+        'vendor_sharefactor': 'sharefactor',
+        'vendor_sps': 'sps',
+        'vendor_tangibles': 'tangibles',
+        'vendor_tbvps': 'tbvps',
+        'vendor_workingcapital': 'workingcapital',
+    }
+) }}

@@ -1,0 +1,57 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: rancher-external
+  namespace: ingress-nginx
+spec:
+  ports:
+    - name: https
+      port: 443
+      targetPort: 443
+      protocol: TCP
+---
+apiVersion: discovery.k8s.io/v1
+kind: EndpointSlice
+metadata:
+  name: rancher-external-1
+  namespace: ingress-nginx
+  labels:
+    kubernetes.io/service-name: rancher-external
+    endpointslice.kubernetes.io/managed-by: alpha-lakehouse-platform
+addressType: IPv4
+ports:
+  - name: https
+    port: 443
+    protocol: TCP
+endpoints:
+  - addresses:
+      - 192.168.145.94
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: rancher-ingress
+  namespace: ingress-nginx
+  annotations:
+    nginx.ingress.kubernetes.io/auth-url: "http://iam.portal.svc.cluster.local:8000/authz?action=rancher:Access"
+    nginx.ingress.kubernetes.io/auth-signin: "https://portal.sunstack.org/gate?rd=$scheme://$host$escaped_request_uri"
+    nginx.ingress.kubernetes.io/auth-cache-key: "$http_cookie$host"
+    nginx.ingress.kubernetes.io/auth-cache-duration: "200 202 30s"
+    nginx.ingress.kubernetes.io/auth-response-headers: X-Auth-Request-User,X-Auth-Request-Email
+    nginx.ingress.kubernetes.io/backend-protocol: "HTTPS"
+    nginx.ingress.kubernetes.io/proxy-ssl-verify: "off"
+    nginx.ingress.kubernetes.io/proxy-read-timeout: "3600"
+    nginx.ingress.kubernetes.io/proxy-send-timeout: "3600"
+spec:
+  ingressClassName: nginx
+  rules:
+    - host: rancher.sunstack.org
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: rancher-external
+                port:
+                  number: 443

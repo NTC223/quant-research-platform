@@ -1,0 +1,30 @@
+unit_tests:
+  - name: test_daily_price_version_chain_and_listing_key
+    description: >
+      hai phiên bản cùng (security_id, trade_date) ra đúng một is_current = true (bản sau);
+      listing_key khớp phiên bản niêm yết tại ngày; company_key khớp phiên bản công ty tại ngày.
+      Sự kiện ngoài khoảng có listing_key và company_key null (kiểm null-safe của surrogate_key).
+    model: curated_fact_daily_price
+    overrides:
+      macros:
+        is_incremental: false
+    given:
+      - input: ref('std_tx_daily_price_bar')
+        rows:
+          - {security_id: 'S1', trade_date: 2023-01-15, raw_open: 100.0, raw_high: 105.0, raw_low: 99.0, raw_close: 102.0, raw_volume: 1000000, vendor_adjusted_close: 102.0, known_from: 2023-01-15}
+          - {security_id: 'S1', trade_date: 2023-01-15, raw_open: 100.0, raw_high: 105.0, raw_low: 99.0, raw_close: 103.0, raw_volume: 1000000, vendor_adjusted_close: 103.0, known_from: 2023-01-16}
+          - {security_id: 'S1', trade_date: 2019-05-01, raw_open: 50.0, raw_high: 51.0, raw_low: 49.0, raw_close: 50.5, raw_volume: 500000, vendor_adjusted_close: 50.5, known_from: 2019-05-01}
+      - input: ref('std_pd_security')
+        rows:
+          - {security_id: 'S1', cik: 'CIK001'}
+      - input: ref('std_ar_listing')
+        rows:
+          - {security_id: 'S1', symbol: 'AAPL', exchange_code: 'NASDAQ', valid_from: 2020-01-01, valid_to: null, known_from: 2020-01-01}
+      - input: ref('std_ip_legal_entity_version')
+        rows:
+          - {cik: 'CIK001', company_name: 'Apple Inc', sector_key: 'SEC1', industry_key: 'IND1', valid_from: 2020-01-01, valid_to: null, known_from: 2020-01-01}
+    expect:
+      rows:
+        - {security_id: 'S1', trade_date: 2019-05-01, known_from: 2019-05-01, known_to: null, is_current: true, raw_close: 50.5, company_key: null, listing_key: null}
+        - {security_id: 'S1', trade_date: 2023-01-15, known_from: 2023-01-15, known_to: 2023-01-16, is_current: false, raw_close: 102.0, company_key: 1018454345370435546, listing_key: -2179421490866334564}
+        - {security_id: 'S1', trade_date: 2023-01-15, known_from: 2023-01-16, known_to: null, is_current: true, raw_close: 103.0, company_key: 1018454345370435546, listing_key: -2179421490866334564}

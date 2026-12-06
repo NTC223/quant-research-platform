@@ -1,0 +1,20 @@
+version: 1
+table: lakehouse.raw.raw_sharadar_holdings_ticker
+layer: raw
+format: iceberg
+contract: contracts/raw/sharadar/raw_sharadar_holdings_ticker.schema.yaml
+ownership:
+  owner: data-platform
+data_profile:
+  primary_time_column: date
+  entity_keys:
+  - ticker
+write:
+  mode: scd2-merge
+partition_strategy:
+  mode: manual
+  spec:
+  - transform: month
+    column: origin_date
+table_properties:
+  format-version: '2'

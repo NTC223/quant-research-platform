@@ -1,0 +1,4 @@
+platform api-secret platform/api-secret yes deployment/api-deployment
+platform frontend-secret platform/frontend-secret yes deployment/frontend-deployment
+platform postgres-secret platform/postgres-secret yes deployment/api-deployment,deployment/alpha-worker,statefulset/postgres
+platform worker-secret platform/worker-secret yes deployment/alpha-worker

@@ -1,0 +1,14 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: cloudflared-config
+  namespace: cloudflared
+data:
+  config.yaml: |
+    credentials-file: /etc/cloudflared/creds/credentials.json
+    ingress:
+      - hostname: "*.sunstack.org"
+        service: https://ingress-nginx-controller.ingress-nginx.svc.cluster.local:443
+        originRequest:
+          matchSNItoHost: true
+      - service: http_status:404

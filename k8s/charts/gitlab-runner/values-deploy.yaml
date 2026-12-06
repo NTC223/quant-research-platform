@@ -1,0 +1,55 @@
+gitlabUrl: https://gitlab.sunstack.org
+
+image:
+  registry: 192.168.145.90:5000/registry.gitlab.com
+  repository: gitlab-org/gitlab-runner
+  tag: alpine-v19.5.2
+
+imagePullSecrets:
+  - name: regcred
+
+rbac:
+  create: false
+serviceAccount:
+  create: false
+  name: gitlab-runner-deploy
+
+runners:
+  secret: runner-deploy-token
+  config: |
+    [[runners]]
+      executor = "kubernetes"
+      [runners.kubernetes]
+        namespace = "ci-deploy"
+        service_account = "ci-deployer"
+        image = "192.168.145.90:5000/docker.io/alpine/k8s:1.30.14"
+        helper_image = "192.168.145.90:5000/registry.gitlab.com/gitlab-org/gitlab-runner/gitlab-runner-helper:x86_64-v19.5.2"
+        privileged = false
+        pod_termination_grace_period_seconds = 5
+        cleanup_grace_period_seconds = 5
+        automount_service_account_token = true
+        image_pull_secrets = ["regcred"]
+        priority_class_name = "ci-low"
+        cpu_limit = "500m"
+        memory_limit = "512Mi"
+        cpu_request = "100m"
+        memory_request = "256Mi"
+        helper_memory_limit = "128Mi"
+        helper_cpu_limit = "200m"
+        memory_limit_overwrite_max_allowed = "2Gi"
+        memory_request_overwrite_max_allowed = "1Gi"
+        [[runners.kubernetes.volumes.secret]]
+          name = "preprod-kubeconfig"
+          mount_path = "/preprod"
+          read_only = true
+        [[runners.kubernetes.volumes.secret]]
+          name = "preprod-test-creds"
+          mount_path = "/preprod-test"
+          read_only = true
+        [[runners.kubernetes.host_aliases]]
+          ip = "192.168.145.105"
+          hostnames = ["alpha.preprod.local", "portal.preprod.local"]
+
+concurrent: 1
+
+priorityClassName: ci-low

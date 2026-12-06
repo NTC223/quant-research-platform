@@ -1,0 +1,14 @@
+image:
+  keda:
+    registry: 192.168.145.90:5000/ghcr.io
+    repository: kedacore/keda
+    tag: "2.17.3"
+  metricsApiServer:
+    registry: 192.168.145.90:5000/ghcr.io
+    repository: kedacore/keda-metrics-apiserver
+    tag: "2.17.3"
+  webhooks:
+    registry: 192.168.145.90:5000/ghcr.io
+    repository: kedacore/keda-admission-webhooks
+    tag: "2.17.3"
+  pullPolicy: IfNotPresent

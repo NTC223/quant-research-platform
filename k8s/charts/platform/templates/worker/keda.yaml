@@ -1,0 +1,49 @@
+{{- if and .Values.worker.enabled .Values.worker.keda.enabled }}
+apiVersion: keda.sh/v1alpha1
+kind: TriggerAuthentication
+metadata:
+  name: {{ .Values.worker.keda.secretName }}
+  namespace: {{ include "platform.namespace" . }}
+  labels:
+    {{- include "platform.worker.labels" . | nindent 4 }}
+spec:
+  secretTargetRef:
+    - parameter: password
+      name: {{ .Values.worker.keda.secretName }}
+      key: password
+---
+apiVersion: keda.sh/v1alpha1
+kind: ScaledObject
+metadata:
+  name: {{ include "platform.worker.deploymentName" . }}
+  namespace: {{ include "platform.namespace" . }}
+  labels:
+    {{- include "platform.worker.labels" . | nindent 4 }}
+spec:
+  scaleTargetRef:
+    name: {{ include "platform.worker.deploymentName" . }}
+  minReplicaCount: {{ .Values.worker.keda.minReplicaCount }}
+  maxReplicaCount: {{ .Values.worker.keda.maxReplicaCount }}
+  pollingInterval: {{ .Values.worker.keda.pollingInterval }}
+  advanced:
+    horizontalPodAutoscalerConfig:
+      behavior:
+        scaleDown:
+          stabilizationWindowSeconds: {{ .Values.worker.keda.scaleDownStabilizationSeconds }}
+          policies:
+            - type: Pods
+              value: 1
+              periodSeconds: 60
+  triggers:
+    - type: postgresql
+      metadata:
+        host: {{ .Values.worker.keda.postgres.host | quote }}
+        port: {{ .Values.worker.keda.postgres.port | quote }}
+        dbName: {{ .Values.worker.keda.postgres.dbName | quote }}
+        userName: {{ .Values.worker.keda.postgres.userName | quote }}
+        sslmode: {{ .Values.worker.keda.postgres.sslmode | quote }}
+        targetQueryValue: {{ .Values.worker.keda.targetQueryValue | quote }}
+        query: {{ .Values.worker.keda.query | quote }}
+      authenticationRef:
+        name: {{ .Values.worker.keda.secretName }}
+{{- end }}
