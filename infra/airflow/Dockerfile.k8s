@@ -1,0 +1,37 @@
+# syntax=docker/dockerfile:1
+
+ARG BASE_IMAGE=192.168.145.90:5000/alpha-lakehouse/airflow:3.3.1-python3.11
+FROM ${BASE_IMAGE}
+
+USER root
+
+RUN curl -fsSLo /usr/local/bin/kubectl https://dl.k8s.io/release/v1.30.14/bin/linux/amd64/kubectl \
+    && curl -fsSLo kubectl.sha256 https://dl.k8s.io/release/v1.30.14/bin/linux/amd64/kubectl.sha256 \
+    && echo "$(cat kubectl.sha256)  /usr/local/bin/kubectl" | sha256sum -c - \
+    && chmod +x /usr/local/bin/kubectl \
+    && rm -f kubectl.sha256
+
+USER airflow
+RUN pip install --no-cache-dir "apache-airflow-providers-keycloak==0.11.0" \
+    && pip check
+USER root
+
+COPY pipelines           /workspace/pipelines
+COPY packages            /workspace/packages
+COPY configs             /workspace/configs
+COPY contracts           /workspace/contracts
+COPY analytics           /workspace/analytics
+COPY apps/worker         /workspace/apps/worker
+COPY tests               /workspace/tests
+COPY infra/airflow/dags  /opt/airflow/dags
+COPY infra/airflow/dags  /workspace/infra/airflow/dags
+
+RUN cd /workspace/analytics/dbt && DBT_PROFILES_DIR=. dbt deps
+
+RUN cd /workspace/analytics/dbt && cp profiles.yml.example profiles.yml
+
+RUN mkdir -p /workspace/artifacts/run-manifests \
+    && chown -R airflow:root /workspace /opt/airflow/dags \
+    && chmod -R a+rX /workspace /opt/airflow/dags
+
+USER airflow

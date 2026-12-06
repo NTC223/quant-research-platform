@@ -1,0 +1,1231 @@
+{
+  "realm": "internal",
+  "displayName": "Internal Staff",
+  "enabled": true,
+  "sslRequired": "external",
+  "registrationAllowed": false,
+  "loginWithEmailAllowed": true,
+  "resetPasswordAllowed": false,
+  "eventsEnabled": true,
+  "eventsExpiration": 2592000,
+  "eventsListeners": ["jboss-logging"],
+  "adminEventsEnabled": true,
+  "adminEventsDetailsEnabled": false,
+  "browserSecurityHeaders": {
+    "contentSecurityPolicy": "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:; connect-src 'self'; frame-src 'self'; frame-ancestors 'self'; object-src 'none'; base-uri 'self';"
+  },
+  "bruteForceProtected": true,
+  "permanentLockout": false,
+  "failureFactor": 5,
+  "maxFailureWaitSeconds": 900,
+  "minimumQuickLoginWaitSeconds": 60,
+  "waitIncrementSeconds": 60,
+  "passwordPolicy": "length(10)",
+  "attributes": {
+    "frontendUrl": "https://login.sunstack.org"
+  },
+  "clientScopes": [
+    {
+      "name": "kubernetes-mcp",
+      "description": "Audience cho kubernetes-mcp-server (mcp.sunstack.org)",
+      "protocol": "openid-connect",
+      "attributes": {
+        "include.in.token.scope": "true",
+        "display.on.consent.screen": "false"
+      },
+      "protocolMappers": [
+        {
+          "name": "audience-kubernetes-mcp",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "config": {
+            "included.custom.audience": "kubernetes-mcp",
+            "access.token.claim": "true",
+            "id.token.claim": "false"
+          }
+        },
+        {
+          "name": "groups-kubernetes-mcp",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-group-membership-mapper",
+          "config": {
+            "claim.name": "groups",
+            "full.path": "false",
+            "access.token.claim": "true",
+            "id.token.claim": "false",
+            "userinfo.token.claim": "false"
+          }
+        }
+      ]
+    }
+  ],
+  "clients": [
+    {
+      "clientId": "portal",
+      "name": "Portal",
+      "description": "Portal nội bộ (oauth2-proxy-internal)",
+      "enabled": true,
+      "clientAuthenticatorType": "client-secret",
+      "secret": "$(env:PORTAL_CLIENT_SECRET)",
+      "publicClient": false,
+      "standardFlowEnabled": true,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": false,
+      "protocol": "openid-connect",
+      "redirectUris": [
+        "https://portal.sunstack.org/oauth2/callback"
+      ],
+      "webOrigins": [
+        "https://portal.sunstack.org"
+      ],
+      "attributes": {
+        "post.logout.redirect.uris": "https://portal.sunstack.org/*"
+      },
+      "defaultClientScopes": [
+        "basic",
+        "profile",
+        "email"
+      ],
+      "protocolMappers": [
+        {
+          "name": "groups",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-group-membership-mapper",
+          "consentRequired": false,
+          "config": {
+            "claim.name": "groups",
+            "full.path": "false",
+            "id.token.claim": "true",
+            "access.token.claim": "true",
+            "userinfo.token.claim": "true"
+          }
+        },
+        {
+          "name": "audience",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "consentRequired": false,
+          "config": {
+            "included.client.audience": "portal",
+            "id.token.claim": "true",
+            "access.token.claim": "true"
+          }
+        }
+      ]
+    },
+    {
+      "clientId": "iam-admin",
+      "name": "IAM Admin",
+      "description": "Service account của dịch vụ iam — quản lý user/group trong realm internal",
+      "enabled": true,
+      "clientAuthenticatorType": "client-secret",
+      "secret": "$(env:IAM_ADMIN_CLIENT_SECRET)",
+      "publicClient": false,
+      "standardFlowEnabled": false,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": true,
+      "protocol": "openid-connect"
+    },
+    {
+      "clientId": "airflow",
+      "name": "Airflow",
+      "description": "Sửa 2026-10-12: Airflow 3 KeycloakAuthManager — đăng nhập người dùng + Authorization Services. Service account bắt buộc; chỉ được đọc DAG market_data_modeling (token client_credentials của DAG); xem README.",
+      "enabled": true,
+      "clientAuthenticatorType": "client-secret",
+      "secret": "$(env:AIRFLOW_CLIENT_SECRET)",
+      "publicClient": false,
+      "standardFlowEnabled": true,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": true,
+      "authorizationServicesEnabled": true,
+      "protocol": "openid-connect",
+      "redirectUris": [
+        "https://airflow.sunstack.org/auth/login_callback"
+      ],
+      "webOrigins": [
+        "https://airflow.sunstack.org"
+      ],
+      "attributes": {
+        "post.logout.redirect.uris": "https://airflow.sunstack.org/auth/logout_callback"
+      },
+      "defaultClientScopes": [
+        "basic",
+        "profile",
+        "email",
+        "roles"
+      ],
+      "authorizationSettings": {
+        "allowRemoteResourceManagement": false,
+        "policyEnforcementMode": "ENFORCING",
+        "decisionStrategy": "AFFIRMATIVE",
+        "resources": [
+          {
+            "name": "Asset",
+            "type": "airflow:standard",
+            "ownerManagedAccess": false,
+            "attributes": {},
+            "uris": [],
+            "scopes": [
+              {
+                "name": "GET"
+              },
+              {
+                "name": "POST"
+              },
+              {
+                "name": "PUT"
+              },
+              {
+                "name": "DELETE"
+              },
+              {
+                "name": "LIST"
+              }
+            ]
+          },
+          {
+            "name": "AssetAlias",
+            "type": "airflow:standard",
+            "ownerManagedAccess": false,
+            "attributes": {},
+            "uris": [],
+            "scopes": [
+              {
+                "name": "GET"
+              },
+              {
+                "name": "POST"
+              },
+              {
+                "name": "PUT"
+              },
+              {
+                "name": "DELETE"
+              },
+              {
+                "name": "LIST"
+              }
+            ]
+          },
+          {
+            "name": "Backfill",
+            "type": "airflow:standard",
+            "ownerManagedAccess": false,
+            "attributes": {},
+            "uris": [],
+            "scopes": [
+              {
+                "name": "GET"
+              },
+              {
+                "name": "POST"
+              },
+              {
+                "name": "PUT"
+              },
+              {
+                "name": "DELETE"
+              },
+              {
+                "name": "LIST"
+              }
+            ]
+          },
+          {
+            "name": "Configuration",
+            "type": "airflow:standard",
+            "ownerManagedAccess": false,
+            "attributes": {},
+            "uris": [],
+            "scopes": [
+              {
+                "name": "GET"
+              },
+              {
+                "name": "POST"
+              },
+              {
+                "name": "PUT"
+              },
+              {
+                "name": "DELETE"
+              },
+              {
+                "name": "LIST"
+              }
+            ]
+          },
+          {
+            "name": "Connection",
+            "type": "airflow:standard",
+            "ownerManagedAccess": false,
+            "attributes": {},
+            "uris": [],
+            "scopes": [
+              {
+                "name": "GET"
+              },
+              {
+                "name": "POST"
+              },
+              {
+                "name": "PUT"
+              },
+              {
+                "name": "DELETE"
+              },
+              {
+                "name": "LIST"
+              }
+            ]
+          },
+          {
+            "name": "Custom",
+            "type": "airflow:standard",
+            "ownerManagedAccess": false,
+            "attributes": {},
+            "uris": [],
+            "scopes": [
+              {
+                "name": "GET"
+              },
+              {
+                "name": "POST"
+              },
+              {
+                "name": "PUT"
+              },
+              {
+                "name": "DELETE"
+              },
+              {
+                "name": "LIST"
+              }
+            ]
+          },
+          {
+            "name": "Dag",
+            "type": "airflow:standard",
+            "ownerManagedAccess": false,
+            "attributes": {},
+            "uris": [],
+            "scopes": [
+              {
+                "name": "GET"
+              },
+              {
+                "name": "POST"
+              },
+              {
+                "name": "PUT"
+              },
+              {
+                "name": "DELETE"
+              },
+              {
+                "name": "LIST"
+              }
+            ]
+          },
+          {
+            "name": "Pool",
+            "type": "airflow:standard",
+            "ownerManagedAccess": false,
+            "attributes": {},
+            "uris": [],
+            "scopes": [
+              {
+                "name": "GET"
+              },
+              {
+                "name": "POST"
+              },
+              {
+                "name": "PUT"
+              },
+              {
+                "name": "DELETE"
+              },
+              {
+                "name": "LIST"
+              }
+            ]
+          },
+          {
+            "name": "Variable",
+            "type": "airflow:standard",
+            "ownerManagedAccess": false,
+            "attributes": {},
+            "uris": [],
+            "scopes": [
+              {
+                "name": "GET"
+              },
+              {
+                "name": "POST"
+              },
+              {
+                "name": "PUT"
+              },
+              {
+                "name": "DELETE"
+              },
+              {
+                "name": "LIST"
+              }
+            ]
+          },
+          {
+            "name": "View",
+            "type": "airflow:standard",
+            "ownerManagedAccess": false,
+            "attributes": {},
+            "uris": [],
+            "scopes": [
+              {
+                "name": "GET"
+              },
+              {
+                "name": "POST"
+              },
+              {
+                "name": "PUT"
+              },
+              {
+                "name": "DELETE"
+              },
+              {
+                "name": "LIST"
+              }
+            ]
+          },
+          {
+            "name": "Required Actions",
+            "type": "airflow:menu",
+            "ownerManagedAccess": false,
+            "attributes": {},
+            "uris": [],
+            "scopes": [
+              {
+                "name": "MENU"
+              }
+            ]
+          },
+          {
+            "name": "Assets",
+            "type": "airflow:menu",
+            "ownerManagedAccess": false,
+            "attributes": {},
+            "uris": [],
+            "scopes": [
+              {
+                "name": "MENU"
+              }
+            ]
+          },
+          {
+            "name": "Audit Log",
+            "type": "airflow:menu",
+            "ownerManagedAccess": false,
+            "attributes": {},
+            "uris": [],
+            "scopes": [
+              {
+                "name": "MENU"
+              }
+            ]
+          },
+          {
+            "name": "Config",
+            "type": "airflow:menu",
+            "ownerManagedAccess": false,
+            "attributes": {},
+            "uris": [],
+            "scopes": [
+              {
+                "name": "MENU"
+              }
+            ]
+          },
+          {
+            "name": "Connections",
+            "type": "airflow:menu",
+            "ownerManagedAccess": false,
+            "attributes": {},
+            "uris": [],
+            "scopes": [
+              {
+                "name": "MENU"
+              }
+            ]
+          },
+          {
+            "name": "Dags",
+            "type": "airflow:menu",
+            "ownerManagedAccess": false,
+            "attributes": {},
+            "uris": [],
+            "scopes": [
+              {
+                "name": "MENU"
+              }
+            ]
+          },
+          {
+            "name": "Deadlines",
+            "type": "airflow:menu",
+            "ownerManagedAccess": false,
+            "attributes": {},
+            "uris": [],
+            "scopes": [
+              {
+                "name": "MENU"
+              }
+            ]
+          },
+          {
+            "name": "Docs",
+            "type": "airflow:menu",
+            "ownerManagedAccess": false,
+            "attributes": {},
+            "uris": [],
+            "scopes": [
+              {
+                "name": "MENU"
+              }
+            ]
+          },
+          {
+            "name": "Jobs",
+            "type": "airflow:menu",
+            "ownerManagedAccess": false,
+            "attributes": {},
+            "uris": [],
+            "scopes": [
+              {
+                "name": "MENU"
+              }
+            ]
+          },
+          {
+            "name": "Plugins",
+            "type": "airflow:menu",
+            "ownerManagedAccess": false,
+            "attributes": {},
+            "uris": [],
+            "scopes": [
+              {
+                "name": "MENU"
+              }
+            ]
+          },
+          {
+            "name": "Pools",
+            "type": "airflow:menu",
+            "ownerManagedAccess": false,
+            "attributes": {},
+            "uris": [],
+            "scopes": [
+              {
+                "name": "MENU"
+              }
+            ]
+          },
+          {
+            "name": "Providers",
+            "type": "airflow:menu",
+            "ownerManagedAccess": false,
+            "attributes": {},
+            "uris": [],
+            "scopes": [
+              {
+                "name": "MENU"
+              }
+            ]
+          },
+          {
+            "name": "Variables",
+            "type": "airflow:menu",
+            "ownerManagedAccess": false,
+            "attributes": {},
+            "uris": [],
+            "scopes": [
+              {
+                "name": "MENU"
+              }
+            ]
+          },
+          {
+            "name": "XComs",
+            "type": "airflow:menu",
+            "ownerManagedAccess": false,
+            "attributes": {},
+            "uris": [],
+            "scopes": [
+              {
+                "name": "MENU"
+              }
+            ]
+          }
+        ],
+        "policies": [
+          {
+            "name": "entity-is-RUN",
+            "description": "Sửa 2026-10-12 (spec airflow-keycloak-authz): phần của DAG = chính DAG run (trigger). dag_entity do provider đẩy lên qua claim_token; mẫu neo ^...$ để không khớp chuỗi con.",
+            "type": "regex",
+            "logic": "POSITIVE",
+            "decisionStrategy": "UNANIMOUS",
+            "config": {
+              "targetClaim": "dag_entity",
+              "pattern": "^RUN$",
+              "targetContextAttributes": "true"
+            }
+          },
+          {
+            "name": "entity-not-RUN",
+            "description": "Sửa 2026-10-12 (spec airflow-keycloak-authz): mọi dag_entity khác RUN (XCOM...) — cặp với entity-is-RUN để EditDag không cho trigger. Lookahead phủ định, neo ^...$; chuỗi rỗng không khớp.",
+            "type": "regex",
+            "logic": "POSITIVE",
+            "decisionStrategy": "UNANIMOUS",
+            "config": {
+              "targetClaim": "dag_entity",
+              "pattern": "^(?!RUN$).+$",
+              "targetContextAttributes": "true"
+            }
+          },
+          {
+            "name": "group-airflow-users",
+            "description": "Sửa 2026-10-12 (spec airflow-keycloak-authz): được vào giao diện Airflow (quyền nền).",
+            "type": "group",
+            "logic": "POSITIVE",
+            "decisionStrategy": "UNANIMOUS",
+            "config": {
+              "groups": "[{\"path\":\"/airflow-users\",\"extendChildren\":false}]"
+            }
+          },
+          {
+            "name": "group-airflow-viewer",
+            "description": "Sửa 2026-10-12 (spec airflow-keycloak-authz): chỉ xem DAG và asset. extendChildren=false: không thừa kế nhóm con.",
+            "type": "group",
+            "logic": "POSITIVE",
+            "decisionStrategy": "UNANIMOUS",
+            "config": {
+              "groups": "[{\"path\":\"/airflow-viewer\",\"extendChildren\":false}]"
+            }
+          },
+          {
+            "name": "group-airflow-admin",
+            "description": "Sửa 2026-10-12 (spec airflow-keycloak-authz): quản trị toàn bộ Airflow. extendChildren=false.",
+            "type": "group",
+            "logic": "POSITIVE",
+            "decisionStrategy": "UNANIMOUS",
+            "config": {
+              "groups": "[{\"path\":\"/airflow-admin\",\"extendChildren\":false}]"
+            }
+          },
+          {
+            "name": "role-airflow-pipeline-reader",
+            "description": "Sửa 2026-10-12 (spec airflow-keycloak-authz): role pipeline-reader của client airflow (chỉ service-account-airflow giữ). Đo cluster: policy user không khớp token client_credentials; policy client khớp mọi người dùng nên không dùng.",
+            "type": "role",
+            "logic": "POSITIVE",
+            "decisionStrategy": "UNANIMOUS",
+            "config": {
+              "roles": "[{\"id\":\"airflow/pipeline-reader\",\"required\":true}]"
+            }
+          },
+          {
+            "name": "dag-market_data_modeling",
+            "description": "Sửa 2026-10-12 (spec airflow-keycloak-authz): chỉ DAG market_data_modeling (resource_id = dag_id). Neo ^...$.",
+            "type": "regex",
+            "logic": "POSITIVE",
+            "decisionStrategy": "UNANIMOUS",
+            "config": {
+              "targetClaim": "resource_id",
+              "pattern": "^market_data_modeling$",
+              "targetContextAttributes": "true"
+            }
+          },
+          {
+            "name": "Base · airflow-users · menu",
+            "description": "Sửa 2026-10-12 (spec airflow-keycloak-authz): mục Menu của giao diện. Tách khỏi view/list vì scope permission áp cùng một tập scope cho mọi resource chọn.",
+            "type": "scope",
+            "logic": "POSITIVE",
+            "decisionStrategy": "UNANIMOUS",
+            "config": {
+              "resources": "[\"Required Actions\",\"Assets\",\"Audit Log\",\"Config\",\"Connections\",\"Dags\",\"Deadlines\",\"Docs\",\"Jobs\",\"Plugins\",\"Pools\",\"Providers\",\"Variables\",\"XComs\"]",
+              "scopes": "[\"MENU\"]",
+              "applyPolicies": "[\"group-airflow-users\"]"
+            }
+          },
+          {
+            "name": "Base · airflow-users · view",
+            "description": "Sửa 2026-10-12 (spec airflow-keycloak-authz): trang View (GET) cho người trong airflow-users.",
+            "type": "scope",
+            "logic": "POSITIVE",
+            "decisionStrategy": "UNANIMOUS",
+            "config": {
+              "resources": "[\"View\"]",
+              "scopes": "[\"GET\"]",
+              "applyPolicies": "[\"group-airflow-users\"]"
+            }
+          },
+          {
+            "name": "Base · airflow-users · list",
+            "description": "Sửa 2026-10-12 (spec airflow-keycloak-authz): LIST trên mọi resource chuẩn; danh sách Variable/Connection/Pool tự lọc theo quyền từng key (spec §3.4, đo 2026-10-12).",
+            "type": "scope",
+            "logic": "POSITIVE",
+            "decisionStrategy": "UNANIMOUS",
+            "config": {
+              "resources": "[\"Asset\",\"AssetAlias\",\"Backfill\",\"Configuration\",\"Connection\",\"Custom\",\"Dag\",\"Pool\",\"Variable\",\"View\"]",
+              "scopes": "[\"LIST\"]",
+              "applyPolicies": "[\"group-airflow-users\"]"
+            }
+          },
+          {
+            "name": "ReadDag · airflow-viewer · *",
+            "description": "Sửa 2026-10-12 (spec airflow-keycloak-authz): xem mọi DAG (mẫu *, không cần regex resource_id).",
+            "type": "scope",
+            "logic": "POSITIVE",
+            "decisionStrategy": "UNANIMOUS",
+            "config": {
+              "resources": "[\"Dag\"]",
+              "scopes": "[\"GET\"]",
+              "applyPolicies": "[\"group-airflow-viewer\"]"
+            }
+          },
+          {
+            "name": "ReadAsset · airflow-viewer · *",
+            "description": "Sửa 2026-10-12 (spec airflow-keycloak-authz): xem mọi Asset/AssetAlias.",
+            "type": "scope",
+            "logic": "POSITIVE",
+            "decisionStrategy": "UNANIMOUS",
+            "config": {
+              "resources": "[\"Asset\",\"AssetAlias\"]",
+              "scopes": "[\"GET\"]",
+              "applyPolicies": "[\"group-airflow-viewer\"]"
+            }
+          },
+          {
+            "name": "Admin · airflow-admin · *",
+            "description": "Sửa 2026-10-12 (spec airflow-keycloak-authz): mọi resource, mọi scope.",
+            "type": "resource",
+            "logic": "POSITIVE",
+            "decisionStrategy": "UNANIMOUS",
+            "config": {
+              "resources": "[\"Asset\",\"AssetAlias\",\"Backfill\",\"Configuration\",\"Connection\",\"Custom\",\"Dag\",\"Pool\",\"Variable\",\"View\",\"Required Actions\",\"Assets\",\"Audit Log\",\"Config\",\"Connections\",\"Dags\",\"Deadlines\",\"Docs\",\"Jobs\",\"Plugins\",\"Pools\",\"Providers\",\"Variables\",\"XComs\"]",
+              "applyPolicies": "[\"group-airflow-admin\"]"
+            }
+          },
+          {
+            "name": "ReadDag · airflow-pipeline · market_data_modeling",
+            "description": "Sửa 2026-10-12 (spec airflow-keycloak-authz): quyền tối thiểu cho máy — chỉ GET trên Dag market_data_modeling.",
+            "type": "scope",
+            "logic": "POSITIVE",
+            "decisionStrategy": "UNANIMOUS",
+            "config": {
+              "resources": "[\"Dag\"]",
+              "scopes": "[\"GET\"]",
+              "applyPolicies": "[\"role-airflow-pipeline-reader\",\"dag-market_data_modeling\"]"
+            }
+          }
+        ],
+        "scopes": [
+          {
+            "name": "GET"
+          },
+          {
+            "name": "POST"
+          },
+          {
+            "name": "PUT"
+          },
+          {
+            "name": "DELETE"
+          },
+          {
+            "name": "LIST"
+          },
+          {
+            "name": "MENU"
+          }
+        ]
+      }
+    },
+    {
+      "clientId": "airflow-pipeline",
+      "name": "Airflow Pipeline",
+      "description": "Sửa 2026-10-12 (spec airflow-keycloak-authz): không dùng ở luồng hiện tại (provider chỉ nhận client_id=airflow); giữ cho luồng jwt-bearer sau này. Xem README.",
+      "enabled": true,
+      "clientAuthenticatorType": "client-secret",
+      "secret": "$(env:AIRFLOW_PIPELINE_CLIENT_SECRET)",
+      "publicClient": false,
+      "standardFlowEnabled": false,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": true,
+      "protocol": "openid-connect"
+    },
+    {
+      "clientId": "grafana",
+      "name": "Grafana",
+      "description": "Grafana (kube-prometheus-stack): đăng nhập realm internal, quyền theo group grafana-*",
+      "enabled": true,
+      "clientAuthenticatorType": "client-secret",
+      "secret": "$(env:GRAFANA_CLIENT_SECRET)",
+      "publicClient": false,
+      "standardFlowEnabled": true,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": false,
+      "protocol": "openid-connect",
+      "redirectUris": [
+        "https://grafana.sunstack.org/login/generic_oauth"
+      ],
+      "webOrigins": [
+        "https://grafana.sunstack.org"
+      ],
+      "attributes": {
+        "post.logout.redirect.uris": "https://grafana.sunstack.org/login",
+        "pkce.code.challenge.method": "S256"
+      },
+      "defaultClientScopes": [
+        "basic",
+        "profile",
+        "email"
+      ],
+      "protocolMappers": [
+        {
+          "name": "groups",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-group-membership-mapper",
+          "consentRequired": false,
+          "config": {
+            "claim.name": "groups",
+            "full.path": "false",
+            "id.token.claim": "true",
+            "access.token.claim": "true",
+            "userinfo.token.claim": "true"
+          }
+        }
+      ]
+    },
+    {
+      "clientId": "minio",
+      "name": "MinIO Console",
+      "description": "MinIO console: đăng nhập realm internal, policy theo claim minio_policy từ group minio-*",
+      "enabled": true,
+      "clientAuthenticatorType": "client-secret",
+      "secret": "$(env:MINIO_CLIENT_SECRET)",
+      "publicClient": false,
+      "standardFlowEnabled": true,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": false,
+      "protocol": "openid-connect",
+      "redirectUris": [
+        "https://minio.sunstack.org/oauth_callback"
+      ],
+      "webOrigins": [
+        "https://minio.sunstack.org"
+      ],
+      "attributes": {},
+      "defaultClientScopes": [
+        "basic",
+        "profile",
+        "email"
+      ],
+      "protocolMappers": [
+        {
+          "name": "minio_policy",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-attribute-mapper",
+          "consentRequired": false,
+          "config": {
+            "user.attribute": "minio_policy",
+            "claim.name": "minio_policy",
+            "jsonType.label": "String",
+            "multivalued": "true",
+            "aggregate.attrs": "true",
+            "id.token.claim": "true",
+            "access.token.claim": "true",
+            "userinfo.token.claim": "true"
+          }
+        }
+      ]
+    },
+    {
+      "clientId": "vault",
+      "name": "Vault",
+      "description": "Vault UI/CLI: đăng nhập OIDC realm internal, policy theo group vault-*",
+      "enabled": true,
+      "clientAuthenticatorType": "client-secret",
+      "secret": "$(env:VAULT_CLIENT_SECRET)",
+      "publicClient": false,
+      "standardFlowEnabled": true,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": false,
+      "protocol": "openid-connect",
+      "redirectUris": [
+        "https://vault.sunstack.org/ui/vault/auth/oidc/oidc/callback",
+        "http://localhost:8250/oidc/callback"
+      ],
+      "webOrigins": [
+        "https://vault.sunstack.org"
+      ],
+      "attributes": {},
+      "defaultClientScopes": [
+        "basic",
+        "profile",
+        "email"
+      ],
+      "protocolMappers": [
+        {
+          "name": "groups",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-group-membership-mapper",
+          "consentRequired": false,
+          "config": {
+            "claim.name": "groups",
+            "full.path": "false",
+            "id.token.claim": "true",
+            "access.token.claim": "true",
+            "userinfo.token.claim": "true"
+          }
+        }
+      ]
+    },
+    {
+      "clientId": "superset",
+      "name": "Superset",
+      "description": "Superset (BI): đăng nhập realm internal, quyền theo group superset-*",
+      "enabled": true,
+      "clientAuthenticatorType": "client-secret",
+      "secret": "$(env:SUPERSET_CLIENT_SECRET)",
+      "publicClient": false,
+      "standardFlowEnabled": true,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": false,
+      "protocol": "openid-connect",
+      "redirectUris": [
+        "https://superset.sunstack.org/oauth-authorized/keycloak"
+      ],
+      "webOrigins": [
+        "https://superset.sunstack.org"
+      ],
+      "attributes": {
+        "post.logout.redirect.uris": "https://superset.sunstack.org/login/",
+        "pkce.code.challenge.method": "S256"
+      },
+      "defaultClientScopes": [
+        "basic",
+        "profile",
+        "email"
+      ],
+      "protocolMappers": [
+        {
+          "name": "groups",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-group-membership-mapper",
+          "consentRequired": false,
+          "config": {
+            "claim.name": "groups",
+            "full.path": "false",
+            "id.token.claim": "true",
+            "access.token.claim": "true",
+            "userinfo.token.claim": "true"
+          }
+        }
+      ]
+    },
+    {
+      "clientId": "kubernetes-mcp-client",
+      "name": "Kubernetes MCP (Claude Code / VS Code)",
+      "description": "Public client cho AI client trên máy dev đăng nhập vào mcp.sunstack.org. Browser flow = browser-kubernetes-mcp (chỉ group k8s-mcp-users)",
+      "enabled": true,
+      "publicClient": true,
+      "protocol": "openid-connect",
+      "standardFlowEnabled": true,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": false,
+      "redirectUris": [
+        "http://localhost/*",
+        "http://127.0.0.1/*",
+        "http://localhost:33418/*",
+        "http://127.0.0.1:33418/*"
+      ],
+      "webOrigins": [],
+      "attributes": {
+        "pkce.code.challenge.method": "S256",
+        "post.logout.redirect.uris": "+"
+      },
+      "defaultClientScopes": [
+        "basic",
+        "profile",
+        "email",
+        "kubernetes-mcp"
+      ],
+      "optionalClientScopes": [
+        "offline_access"
+      ],
+      "authenticationFlowBindingOverrides": {
+        "browser": "browser-kubernetes-mcp"
+      }
+    }
+  ],
+  "users": [
+    {
+      "username": "service-account-iam-admin",
+      "enabled": true,
+      "serviceAccountClientId": "iam-admin",
+      "clientRoles": {
+        "realm-management": [
+          "manage-users",
+          "view-users",
+          "query-groups"
+        ]
+      }
+    },
+    {
+      "username": "service-account-airflow",
+      "enabled": true,
+      "serviceAccountClientId": "airflow",
+      "clientRoles": {
+        "airflow": [
+          "pipeline-reader"
+        ]
+      }
+    },
+    {
+      "username": "service-account-airflow-pipeline",
+      "enabled": true,
+      "serviceAccountClientId": "airflow-pipeline"
+    }
+  ],
+  "roles": {
+    "client": {
+      "airflow": [
+        {
+          "name": "pipeline-reader",
+          "description": "Sửa 2026-10-12: chỉ service-account-airflow giữ; đọc DAG market_data_modeling (policy role-airflow-pipeline-reader)."
+        }
+      ],
+      "kubernetes-mcp-client": [
+        {
+          "name": "access",
+          "description": "Được dùng kubernetes-mcp-server (chỉ đọc)"
+        }
+      ]
+    }
+  },
+  "groups": [
+    {
+      "name": "airflow-users",
+      "path": "/airflow-users"
+    },
+    {
+      "name": "airflow-viewer",
+      "path": "/airflow-viewer"
+    },
+    {
+      "name": "airflow-admin",
+      "path": "/airflow-admin"
+    },
+    {
+      "name": "grafana-viewer"
+    },
+    {
+      "name": "grafana-editor"
+    },
+    {
+      "name": "grafana-admin"
+    },
+    {
+      "name": "minio-readonly",
+      "attributes": {
+        "minio_policy": [
+          "minio-readonly"
+        ]
+      }
+    },
+    {
+      "name": "minio-readwrite",
+      "attributes": {
+        "minio_policy": [
+          "minio-readwrite"
+        ]
+      }
+    },
+    {
+      "name": "minio-admin",
+      "attributes": {
+        "minio_policy": [
+          "consoleAdmin"
+        ]
+      }
+    },
+    {
+      "name": "vault-reader"
+    },
+    {
+      "name": "vault-admin"
+    },
+    {
+      "name": "superset-viewer"
+    },
+    {
+      "name": "superset-editor"
+    },
+    {
+      "name": "superset-admin"
+    },
+    {
+      "name": "k8s-mcp-users",
+      "path": "/k8s-mcp-users",
+      "clientRoles": {
+        "kubernetes-mcp-client": [
+          "access"
+        ]
+      }
+    }
+  ],
+  "authenticationFlows": [
+    {
+      "alias": "browser-kubernetes-mcp",
+      "description": "Browser flow của kubernetes-mcp-client: đăng nhập như `browser`, rồi chặn người không có role kubernetes-mcp-client/access",
+      "providerId": "basic-flow",
+      "topLevel": true,
+      "builtIn": false,
+      "authenticationExecutions": [
+        {
+          "requirement": "REQUIRED",
+          "priority": 10,
+          "userSetupAllowed": false,
+          "authenticatorFlow": true,
+          "flowAlias": "kubernetes-mcp-login"
+        },
+        {
+          "requirement": "CONDITIONAL",
+          "priority": 20,
+          "userSetupAllowed": false,
+          "authenticatorFlow": true,
+          "flowAlias": "kubernetes-mcp-gate"
+        }
+      ]
+    },
+    {
+      "alias": "kubernetes-mcp-login",
+      "description": "Cookie | IdP | forms (như flow browser)",
+      "providerId": "basic-flow",
+      "topLevel": false,
+      "builtIn": false,
+      "authenticationExecutions": [
+        {
+          "requirement": "ALTERNATIVE",
+          "priority": 10,
+          "userSetupAllowed": false,
+          "authenticatorFlow": false,
+          "authenticator": "auth-cookie"
+        },
+        {
+          "requirement": "ALTERNATIVE",
+          "priority": 20,
+          "userSetupAllowed": false,
+          "authenticatorFlow": false,
+          "authenticator": "identity-provider-redirector"
+        },
+        {
+          "requirement": "ALTERNATIVE",
+          "priority": 30,
+          "userSetupAllowed": false,
+          "authenticatorFlow": true,
+          "flowAlias": "kubernetes-mcp-forms"
+        }
+      ]
+    },
+    {
+      "alias": "kubernetes-mcp-forms",
+      "description": "Username/password + OTP nếu đã cấu hình",
+      "providerId": "basic-flow",
+      "topLevel": false,
+      "builtIn": false,
+      "authenticationExecutions": [
+        {
+          "requirement": "REQUIRED",
+          "priority": 10,
+          "userSetupAllowed": false,
+          "authenticatorFlow": false,
+          "authenticator": "auth-username-password-form"
+        },
+        {
+          "requirement": "CONDITIONAL",
+          "priority": 20,
+          "userSetupAllowed": false,
+          "authenticatorFlow": true,
+          "flowAlias": "kubernetes-mcp-2fa"
+        }
+      ]
+    },
+    {
+      "alias": "kubernetes-mcp-2fa",
+      "description": "OTP nếu người dùng đã cấu hình",
+      "providerId": "basic-flow",
+      "topLevel": false,
+      "builtIn": false,
+      "authenticationExecutions": [
+        {
+          "requirement": "REQUIRED",
+          "priority": 10,
+          "userSetupAllowed": false,
+          "authenticatorFlow": false,
+          "authenticator": "conditional-user-configured"
+        },
+        {
+          "requirement": "REQUIRED",
+          "priority": 20,
+          "userSetupAllowed": false,
+          "authenticatorFlow": false,
+          "authenticator": "auth-otp-form"
+        }
+      ]
+    },
+    {
+      "alias": "kubernetes-mcp-gate",
+      "description": "Không có role kubernetes-mcp-client/access thì từ chối",
+      "providerId": "basic-flow",
+      "topLevel": false,
+      "builtIn": false,
+      "authenticationExecutions": [
+        {
+          "requirement": "REQUIRED",
+          "priority": 10,
+          "userSetupAllowed": false,
+          "authenticatorFlow": false,
+          "authenticator": "conditional-user-role",
+          "authenticatorConfig": "kubernetes-mcp-no-access"
+        },
+        {
+          "requirement": "REQUIRED",
+          "priority": 20,
+          "userSetupAllowed": false,
+          "authenticatorFlow": false,
+          "authenticator": "deny-access-authenticator"
+        }
+      ]
+    }
+  ],
+  "authenticatorConfig": [
+    {
+      "alias": "kubernetes-mcp-no-access",
+      "config": {
+        "condUserRole": "kubernetes-mcp-client.access",
+        "negate": "true"
+      }
+    }
+  ]
+}

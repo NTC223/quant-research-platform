@@ -10,6 +10,8 @@
   "accessTokenLifespan": 300,
   "accessCodeLifespan": 300,
   "actionTokenGeneratedByUserLifespan": 86400,
+  "loginTheme": "brain",
+  "attributes": { "userProfileEnabled": "true" },
   "eventsEnabled": true,
   "eventsExpiration": 2592000,
   "eventsListeners": ["jboss-logging"],
@@ -71,7 +73,7 @@
         "+"
       ],
       "attributes": {
-        "post.logout.redirect.uris": "https://alpha.sunstack.org/*,http://localhost:8080/*"
+        "post.logout.redirect.uris": "https://alpha.sunstack.org/*##http://localhost:8080/*"
       },
       "defaultClientScopes": [
         "basic",
