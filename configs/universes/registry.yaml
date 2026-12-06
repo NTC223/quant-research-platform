@@ -1,0 +1,111 @@
+pool:
+  lookback_m: 250
+  small_n_factor: 2
+  significance: 0.05
+  os_alive_confidence: 0.5
+  arl0_days: 4910
+  diversification_bound: 0.10
+  marginal_gate_min_n: 10
+  book_size: 20000000
+  batch_ram_gb: 4.0
+  batch_ram_overhead: 2.5
+
+universes:
+  TOP3000:
+    size: 3000
+    mask_column: in_top3000
+    sub_universe: TOP1000
+    min_instruments: 100
+    min_days_ratio: 0.80
+    sharpe_cutoff: 1.25
+    fitness_cutoff: 1.0
+    turnover_min: 0.01
+    turnover_max: 0.70
+    max_weight_cutoff: 0.10
+    corr_threshold: 0.70
+    corr_window_years: 4
+    corr_sharpe_margin: 1.1
+  TOP2000:
+    size: 2000
+    mask_column: in_top2000
+    sub_universe: TOP1000
+    min_instruments: 67
+    min_days_ratio: 0.80
+    sharpe_cutoff: 1.25
+    fitness_cutoff: 1.0
+    turnover_min: 0.01
+    turnover_max: 0.70
+    max_weight_cutoff: 0.10
+    corr_threshold: 0.70
+    corr_window_years: 4
+    corr_sharpe_margin: 1.1
+  TOP1000:
+    size: 1000
+    mask_column: in_top1000
+    sub_universe: TOP500
+    min_instruments: 40
+    min_days_ratio: 0.80
+    sharpe_cutoff: 1.25
+    fitness_cutoff: 1.0
+    turnover_min: 0.01
+    turnover_max: 0.70
+    max_weight_cutoff: 0.10
+    corr_threshold: 0.70
+    corr_window_years: 4
+    corr_sharpe_margin: 1.1
+  TOP500:
+    size: 500
+    mask_column: in_top500
+    sub_universe: TOP200
+    min_instruments: 17
+    min_days_ratio: 0.80
+    sharpe_cutoff: 1.25
+    fitness_cutoff: 1.0
+    turnover_min: 0.01
+    turnover_max: 0.70
+    max_weight_cutoff: 0.10
+    corr_threshold: 0.70
+    corr_window_years: 4
+    corr_sharpe_margin: 1.1
+  TOP200:
+    size: 200
+    mask_column: in_top200
+    sub_universe: null
+    min_instruments: 10
+    min_days_ratio: 0.80
+    sharpe_cutoff: 1.25
+    fitness_cutoff: 1.0
+    turnover_min: 0.01
+    turnover_max: 0.70
+    max_weight_cutoff: 0.10
+    corr_threshold: 0.70
+    corr_window_years: 4
+    corr_sharpe_margin: 1.1
+  TOPSP500:
+    size: 500
+    mask_column: in_topsp500
+    sub_universe: null
+    min_instruments: 17
+    min_days_ratio: 0.80
+    sharpe_cutoff: 1.25
+    fitness_cutoff: 1.0
+    turnover_min: 0.01
+    turnover_max: 0.70
+    max_weight_cutoff: 0.10
+    corr_threshold: 0.70
+    corr_window_years: 4
+    corr_sharpe_margin: 1.1
+  STUB5:
+    size: 5
+    mask_column: in_top3000
+    sub_universe: null
+    min_instruments: 3
+    min_days_ratio: 0.80
+    sharpe_cutoff: -1.0
+    fitness_cutoff: -1.0
+    turnover_min: 0.0
+    turnover_max: 1.0
+    max_weight_cutoff: 1.0
+    corr_threshold: 0.70
+    corr_window_years: 4
+    corr_sharpe_margin: 1.1

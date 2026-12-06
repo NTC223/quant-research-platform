@@ -38,6 +38,12 @@ data
 
 .vscode
 .idea
+.cursor
+.claude
+.superpowers
+.agents
+AGENTS.md
+CLAUDE.md
 
 .git
 .gitignore

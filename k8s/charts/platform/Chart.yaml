@@ -1,0 +1,27 @@
+apiVersion: v2
+name: platform
+description: |
+  Platform-tier Helm chart (namespace `platform`) — runtime workloads của
+  alpha-lakehouse-platform: API + Worker + Web + Postgres OLTP + Redis.
+
+  Các tier khác:
+    - namespace `data`      → minio + kafka + hive-metastore + trino + spark (chart data)
+    - namespace `airflow`   → Airflow (upstream Apache chart)
+    - namespace `auth`      → Keycloak + oauth2-proxy
+type: application
+
+version: 0.2.0
+appVersion: "1.0.0"
+
+keywords:
+  - kubernetes
+  - alpha-lakehouse
+  - platform
+  - api
+  - worker
+  - web
+  - postgres
+  - redis
+
+maintainers:
+  - name: Bui Thai Sy

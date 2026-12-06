@@ -1,0 +1,83 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    --radius: 0.25rem;
+
+    --background: 180 8% 97%;
+    --foreground: 0 0% 20%;
+    --card: 0 0% 100%;
+    --card-foreground: 0 0% 20%;
+    --popover: 0 0% 100%;
+    --popover-foreground: 0 0% 20%;
+    --primary: 207 71% 42%;
+    --primary-foreground: 0 0% 100%;
+    --secondary: 210 10% 92%;
+    --secondary-foreground: 0 0% 20%;
+    --muted: 210 10% 92%;
+    --muted-foreground: 209 9% 45%;
+    --accent: 210 10% 92%;
+    --accent-foreground: 0 0% 20%;
+    --destructive: 5 66% 49%;
+    --destructive-foreground: 0 0% 100%;
+    --border: 200 8% 86%;
+    --input: 200 8% 86%;
+    --ring: 199 100% 50%;
+    --warning: 42 77% 47%;
+    --success: 146 54% 40%;
+    --stratum-1: 210 10% 92%;
+    --stratum-2: 200 8% 86%;
+    --stratum-3: 204 9% 78%;
+    --stratum-4: 209 9% 45%;
+  }
+
+  .dark {
+    --background: 204 10% 10%;
+    --foreground: 204 10% 90%;
+    --card: 206 10% 14%;
+    --card-foreground: 204 10% 90%;
+    --popover: 206 10% 14%;
+    --popover-foreground: 204 10% 90%;
+    --primary: 206 68% 62%;
+    --primary-foreground: 206 21% 6%;
+    --secondary: 207 10% 18%;
+    --secondary-foreground: 204 10% 90%;
+    --muted: 207 10% 18%;
+    --muted-foreground: 205 10% 67%;
+    --accent: 207 10% 18%;
+    --accent-foreground: 204 10% 90%;
+    --destructive: 6 72% 63%;
+    --destructive-foreground: 206 21% 6%;
+    --border: 207 10% 23%;
+    --input: 207 10% 23%;
+    --ring: 199 100% 50%;
+    --warning: 41 72% 56%;
+    --success: 147 44% 51%;
+    --stratum-1: 206 10% 14%;
+    --stratum-2: 207 10% 18%;
+    --stratum-3: 207 10% 23%;
+    --stratum-4: 209 9% 45%;
+  }
+
+  * {
+    @apply border-border;
+  }
+  body {
+    @apply bg-background text-foreground;
+  }
+
+  :where(a, button, select, textarea, input, summary, [role='button'], [tabindex]):focus-visible {
+    @apply outline-none ring-2 ring-ring ring-offset-2 ring-offset-background;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}

@@ -31,7 +31,7 @@ RUN set -eux; \
 RUN set -eux; \
     { \
         echo '#!/usr/bin/env bash'; \
-        echo '# Chạy dbt trong venv riêng, tách khỏi thư viện của Airflow'; \
+        echo '# Isolated-venv dbt wrapper — see Dockerfile comment above.'; \
         echo 'exec env -u PYTHONPATH PYTHONNOUSERSITE=1 /opt/dbt-venv/bin/dbt "$@"'; \
     } > /usr/local/bin/dbt; \
     chmod +x /usr/local/bin/dbt

@@ -1,0 +1,9 @@
+{{- if and .Values.rbac.enabled .Values.rbac.role.enabled }}
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: {{ .Values.rbac.role.name }}
+  namespace: {{ include "platform.namespace" . }}
+rules:
+  {{- toYaml .Values.rbac.role.rules | nindent 2 }}
+{{- end }}

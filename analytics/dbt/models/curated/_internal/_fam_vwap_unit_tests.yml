@@ -1,0 +1,48 @@
+unit_tests:
+  - name: fam_vwap_calculates_raw_vwap_from_alpaca_bar_ratio
+    description: >
+      Task 6 Step 1: cùng input bar cho cùng raw_vwap như trước.
+      v.raw_vwap / v.raw_close = 151.5 / 152.0. p.raw_close = 152.0 -> raw_vwap = 151.5.
+      Có num_trades từ bar Alpaca.
+    model: __fam_vwap
+    overrides:
+      macros:
+        is_incremental: false
+    given:
+      - input: ref('__fam_price')
+        rows:
+          - {security_id: S100, date: 2026-10-06, raw_close: 152.0, raw_high: 155.0, raw_low: 149.0}
+      - input: ref('std_tx_alpaca_daily_bar')
+        format: sql
+        rows: |
+          select 'S100' as security_id, date '2026-10-06' as trade_date,
+                 cast(152.0 as double) as raw_close, cast(151.5 as double) as raw_vwap,
+                 cast(500 as bigint) as trade_count, date '2026-10-06' as known_from,
+                 date '2026-10-06' as source_run_date
+    expect:
+      rows:
+        - {security_id: S100, date: 2026-10-06, raw_vwap: 151.5, num_trades: 500}
+
+  - name: fam_vwap_fallbacks_to_typical_price_when_alpaca_bar_missing
+    description: >
+      Khi thiếu bar Alpaca, __fam_vwap dùng giá điển hình (raw_high + raw_low + raw_close) / 3, num_trades là null.
+      (150 + 140 + 145) / 3 = 145.0.
+    model: __fam_vwap
+    overrides:
+      macros:
+        is_incremental: false
+    given:
+      - input: ref('__fam_price')
+        rows:
+          - {security_id: S200, date: 2026-10-06, raw_close: 145.0, raw_high: 150.0, raw_low: 140.0}
+      - input: ref('std_tx_alpaca_daily_bar')
+        format: sql
+        rows: |
+          select cast(null as string) as security_id, cast(null as date) as trade_date,
+                 cast(null as double) as raw_close, cast(null as double) as raw_vwap,
+                 cast(null as bigint) as trade_count, cast(null as date) as known_from,
+                 cast(null as date) as source_run_date
+          where 1 = 0
+    expect:
+      rows:
+        - {security_id: S200, date: 2026-10-06, raw_vwap: 145.0, num_trades: null}

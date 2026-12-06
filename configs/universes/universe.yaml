@@ -1,0 +1,30 @@
+market: US
+benchmark: SPY
+rule:
+  source_table: lakehouse.raw.raw_sharadar_tickers
+  where:
+    source_table: SEP
+    category:
+      - Domestic Common Stock
+      - Domestic Common Stock Primary Class
+      - Domestic Common Stock Secondary Class
+      - ADR Common Stock
+      - ADR Common Stock Primary Class
+      - ADR Common Stock Secondary Class
+  where_not:
+    siccode: [6770]
+  last_price_date_not_before: window_start
+window_years: 10
+start_date: "2026-10-05"
+
+membership:
+  min_price: 1.0
+  min_market_cap_usd: 50000000
+  baskets:
+    TOP3000: {column: in_top3000, top_n: 3000, exit_rank: 3300, window_days: 63, rebalance: daily}
+    TOP2000: {column: in_top2000, top_n: 2000, exit_rank: 2200, window_days: 20, rebalance: quarterly}
+    TOP1000: {column: in_top1000, top_n: 1000, exit_rank: 1100, window_days: 63, rebalance: quarterly}
+    TOP500:  {column: in_top500,  top_n: 500,  exit_rank: 525,  window_days: 126, rebalance: daily}
+    TOP200:  {column: in_top200,  top_n: 200,  exit_rank: 210,  window_days: 63,  rebalance: daily}
+  sp500: {column: in_topsp500, apply_floors: false, candidates_only: true, drop_assumed_before_first_snapshot: true}
+

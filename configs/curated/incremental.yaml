@@ -1,0 +1,20 @@
+engine_tables:
+  - curated_fields_price_daily
+  - curated_fields_vwap_daily
+  - curated_fields_fundamental_daily
+  - curated_fields_group_daily
+  - curated_fields_ratios_daily
+  - curated_fields_rolling_daily
+  - curated_macro_daily
+  - curated_universe_membership
+  - curated_dim_date
+mart_endpoints:
+  - {source: sharadar, endpoint: stocks}
+  - {source: sharadar, endpoint: daily}
+  - {source: sharadar, endpoint: fundamentals}
+  - {source: sharadar, endpoint: actions}
+  - {source: sharadar, endpoint: tickers}
+  - {source: sharadar, endpoint: sp500}
+  - {source: sharadar, endpoint: funds}
+  - {source: alpaca, endpoint: daily_bars}
+  - {source: fred, endpoint: series_observations}

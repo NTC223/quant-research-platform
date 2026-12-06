@@ -1,0 +1,50 @@
+SELECT
+  f.security_id,
+  f.listing_key,
+  f.company_key,
+  f.quarter_end_date,
+  f.share_holders,
+  f.share_units,
+  f.share_value,
+  f.call_holders,
+  f.call_units,
+  f.call_value,
+  f.put_holders,
+  f.put_units,
+  f.put_value,
+  f.warrant_holders,
+  f.warrant_units,
+  f.warrant_value,
+  f.debt_holders,
+  f.debt_units,
+  f.debt_value,
+  f.preferred_holders,
+  f.preferred_units,
+  f.preferred_value,
+  f.fund_holders,
+  f.fund_units,
+  f.fund_value,
+  f.unidentified_holders,
+  f.unidentified_units,
+  f.unidentified_value,
+  f.total_value,
+  f.percent_of_total,
+  f.known_from,
+  s.current_symbol,
+  s.security_name,
+  s.issuer_category,
+  s.is_primary_class,
+  l.symbol,
+  l.exchange_code,
+  c.company_name,
+  sec.sector,
+  ind.industry,
+  c.sic_code,
+  c.country_code
+FROM curated.curated_fact_institutional_holding_summary f
+LEFT JOIN curated.curated_dim_security s ON s.security_id = f.security_id
+LEFT JOIN curated.curated_dim_listing l ON l.listing_key = f.listing_key
+LEFT JOIN curated.curated_dim_company c ON c.company_key = f.company_key
+LEFT JOIN curated.curated_dim_sector sec ON sec.sector_key = c.sector_key
+LEFT JOIN curated.curated_dim_industry ind ON ind.industry_key = c.industry_key
+WHERE f.is_current = true

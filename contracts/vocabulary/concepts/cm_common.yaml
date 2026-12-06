@@ -1,0 +1,43 @@
+area_code: cm
+concepts:
+- name: Currency
+  grain: dimension
+  description: Đơn vị tiền tệ của một giá trị được báo cáo.
+  source_endpoints:
+    sharadar:
+    - tickers
+- name: Industry Classification System
+  grain: dimension
+  description: HỆ phân loại ngành (SIC, hệ riêng của vendor) — khác với nhóm ngành cụ
+    thể ở gr.
+  source_endpoints:
+    sharadar:
+    - tickers
+- name: Macro Series
+  grain: dimension
+  description: Danh mục series macro. Nguồn là seed_macro_series suy ra downstream
+    (std_cm_macro_series).
+  source_endpoints: {}
+  no_source: true
+- name: Macro Observation
+  grain: series
+  description: Giá trị của một Macro Series tại một ngày. Grain (series, date) — không
+    ép về (date, symbol).
+  source_endpoints:
+    fred:
+    - series_observations
+- name: Treasury Rate
+  grain: daily_fact
+  description: Lãi suất trái phiếu kho bạc theo kỳ hạn.
+  source_endpoints: {}
+  subtype_of: Macro Observation
+- name: Trading Day
+  grain: dimension
+  description: 'Một ngày thị trường mở cửa. KHÔNG CÓ NGUỒN — vendor không có endpoint
+    lịch giao dịch riêng. Suy từ tập ngày phân biệt trong Daily Price Bar. Nợ N-1 của spec.
+    source_endpoints rỗng có chủ đích: ngày được SUY RA downstream, không phải
+    field nguồn của concept này.
+
+    '
+  source_endpoints: {}
+  no_source: true

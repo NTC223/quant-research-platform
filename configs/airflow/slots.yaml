@@ -1,0 +1,151 @@
+- slot_id: alpaca_0030
+  run_time_et: "00:30"
+  weekdays:
+  - 2
+  - 3
+  - 4
+  - 5
+  - 6
+  source: alpaca
+  endpoints:
+  - daily_bars
+  series: []
+- slot_id: sharadar_0215
+  run_time_et: "02:15"
+  weekdays:
+  - 2
+  - 3
+  - 4
+  - 5
+  - 6
+  source: sharadar
+  endpoints:
+  - insiders
+  series: []
+- slot_id: sharadar_0415
+  run_time_et: "04:15"
+  weekdays:
+  - 2
+  - 3
+  - 4
+  - 5
+  - 6
+  source: sharadar
+  endpoints:
+  - holdings_ticker
+  series: []
+- slot_id: fred_0815
+  run_time_et: "08:15"
+  weekdays:
+  - 1
+  - 2
+  - 3
+  - 4
+  - 5
+  source: fred
+  endpoints:
+  - series_observations
+  series:
+  - SOFR
+- slot_id: fred_0845
+  run_time_et: "08:45"
+  weekdays:
+  - 1
+  - 2
+  - 3
+  - 4
+  - 5
+  source: fred
+  endpoints:
+  - series_observations
+  series:
+  - A191RL1Q225SBEA
+  - CPIAUCSL
+  - CPILFESL
+  - GDP
+  - ICSA
+  - PAYEMS
+  - PCEPI
+  - PCEPILFE
+  - PPIACO
+  - RSAFS
+  - UNRATE
+- slot_id: fred_0952
+  run_time_et: "09:52"
+  weekdays:
+  - 1
+  - 2
+  - 3
+  - 4
+  - 5
+  source: fred
+  endpoints:
+  - series_observations
+  series:
+  - VIXCLS
+- slot_id: fred_1141
+  run_time_et: "11:41"
+  weekdays:
+  - 1
+  - 2
+  - 3
+  - 4
+  - 5
+  source: fred
+  endpoints:
+  - series_observations
+  series:
+  - BAMLC0A0CM
+  - BAMLH0A0HYM2
+- slot_id: fred_1630
+  run_time_et: "16:30"
+  weekdays:
+  - 1
+  - 2
+  - 3
+  - 4
+  - 5
+  source: fred
+  endpoints:
+  - series_observations
+  series:
+  - DFF
+  - DGS10
+  - DGS1MO
+  - DGS2
+  - DGS30
+  - DGS3MO
+  - DGS5
+  - DTWEXBGS
+- slot_id: fred_2018
+  run_time_et: "20:18"
+  weekdays:
+  - 1
+  - 2
+  - 3
+  - 4
+  - 5
+  source: fred
+  endpoints:
+  - series_observations
+  series:
+  - SP500
+- slot_id: sharadar_1745
+  run_time_et: "23:45"
+  weekdays:
+  - 1
+  - 2
+  - 3
+  - 4
+  - 5
+  source: sharadar
+  endpoints:
+  - actions
+  - daily
+  - events
+  - fundamentals
+  - funds
+  - sp500
+  - stocks
+  - tickers
+  series: []

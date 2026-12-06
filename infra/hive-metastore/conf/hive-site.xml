@@ -17,7 +17,7 @@
 
     <property>
         <name>javax.jdo.option.ConnectionPassword</name>
-        <value>hive_password</value>
+        <value>${env.HMS_DB_PASSWORD}</value>
     </property>
 
     <property>
@@ -52,12 +52,12 @@
 
     <property>
         <name>fs.s3a.access.key</name>
-        <value>alpha_minio</value>
+        <value>${env.AWS_ACCESS_KEY_ID}</value>
     </property>
 
     <property>
         <name>fs.s3a.secret.key</name>
-        <value>alpha_minio_password</value>
+        <value>${env.AWS_SECRET_ACCESS_KEY}</value>
     </property>
 
     <property>
@@ -67,6 +67,11 @@
 
     <property>
         <name>fs.s3a.connection.ssl.enabled</name>
+        <value>false</value>
+    </property>
+
+    <property>
+        <name>hive.metastore.disallow.incompatible.col.type.changes</name>
         <value>false</value>
     </property>
 </configuration>

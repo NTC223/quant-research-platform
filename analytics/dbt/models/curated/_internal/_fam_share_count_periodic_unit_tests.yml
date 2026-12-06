@@ -1,0 +1,28 @@
+unit_tests:
+  - name: share_count_basis_includes_a_split_older_than_the_price_lookback
+    description: >
+      Câu hỏi review lượt 2: split 2:1 ngày 2026-08-03 nằm trước recompute_from 2026-11-01 khoảng 64 phiên (xa hơn 19 dòng nhìn lùi),
+      split 2:1 thứ hai ngày 2026-11-03 (sau recompute_from). Hồ sơ nộp 2026-07-15 (trước cả hai split), 1.000 cổ phiếu.
+      __fam_price là TOÀN BẢNG (tháng 8 do build cũ ghi, tháng 11 do lượt này ghi), cột split = 2 ở hai ngày đó.
+      S(nộp) = tích 1/split của split có ex_date > 2026-07-15 = 0,5 x 0,5 = 0,25 -> shares_outstanding_adj = 1000 / 0,25 = 4000.
+      Ghép với C5: split_adj_factor[11-02] = 0,5 (còn split 11-03 phía sau) -> shares ngày 11-02 = 4000 x 0,5 = 2000 (nền sau split
+      tháng 8, trước split tháng 11); ngày 11-03 = 4000 x 1 = 4000. Full build cho đúng các số đó; nếu S thiếu split tháng 8 (đọc phần
+      nhìn lùi thay cho toàn bảng) thì ra 1000 và 2000: lệch đúng hệ số split.
+    model: __fam_share_count_periodic
+    given:
+      - input: ref('std_pd_share_count_observation')
+        rows:
+          - {reporting_security_id: S7, observation_date: 2026-06-30, filing_date: 2026-07-15, known_from: 2026-07-15, outstanding_shares: 1000, share_factor: 1.0}
+      - input: ref('std_pd_security')
+        rows:
+          - {security_id: S7, cik: '7'}
+          - {security_id: S8, cik: '8'}
+      - input: ref('__fam_price')
+        rows:
+          - {security_id: S7, date: 2026-07-31, split: null}
+          - {security_id: S7, date: 2026-08-03, split: 2.0}
+          - {security_id: S7, date: 2026-11-02, split: null}
+          - {security_id: S7, date: 2026-11-03, split: 2.0}
+    expect:
+      rows:
+        - {security_id: S7, observation_date: 2026-06-30, shares_outstanding_adj: 4000.0}

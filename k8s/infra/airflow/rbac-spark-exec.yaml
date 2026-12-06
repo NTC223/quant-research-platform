@@ -1,0 +1,28 @@
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: airflow-spark-exec
+  namespace: data
+rules:
+  - apiGroups: [""]
+    resources: ["pods"]
+    verbs: ["get"]
+    resourceNames: ["spark-master-0"]
+  - apiGroups: [""]
+    resources: ["pods/exec"]
+    verbs: ["create"]
+    resourceNames: ["spark-master-0"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: airflow-spark-exec
+  namespace: data
+subjects:
+  - kind: ServiceAccount
+    name: alpha-airflow-worker
+    namespace: airflow
+roleRef:
+  kind: Role
+  name: airflow-spark-exec
+  apiGroup: rbac.authorization.k8s.io

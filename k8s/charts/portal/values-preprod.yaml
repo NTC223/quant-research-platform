@@ -1,0 +1,17 @@
+iam:
+  replicaCount: 1
+  priorityClassName: ""
+  config:
+    IAM_KEYCLOAK_BASE_URL: https://auth.sunstack.org
+    IAM_OAUTH2_AUTH_URL: http://127.0.0.1:1/oauth2/auth
+
+portal:
+  replicaCount: 1
+
+ingress:
+  host: portal.preprod.local
+  authUrl: ""
+  authSignin: ""
+
+externalSecret:
+  enabled: false

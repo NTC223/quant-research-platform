@@ -1,0 +1,346 @@
+name: alpha_lakehouse_dbt
+version: "1.0.0"
+config-version: 2
+
+profile: alpha_lakehouse
+
+model-paths: ["models"]
+macro-paths: ["macros"]
+seed-paths: ["seeds"]
+test-paths: ["tests"]
+
+vars:
+  env_raw: "raw"
+  env_standardize: "standardize"
+  env_curated: "curated"
+  universe_top_n: 3000
+  universe_adv_window_days: 63
+  filing_lag_days: 34
+  benchmark: "SPY"
+
+seeds:
+  alpha_lakehouse_dbt:
+    seed_macro_series:
+      +column_types:
+        series_id: string
+        field_name: string
+        frequency: string
+        unit: string
+        tenor: string
+        revisable: boolean
+        publication_lag_days: int
+        first_vintage_date: date
+    curated_pit:
+      +schema: curated_pit_test
+      pit_seed_ar_listing:
+        +column_types:
+          security_id: string
+          exchange_code: string
+          valid_from: date
+          valid_to: date
+          known_from: date
+      pit_seed_cash_dividend:
+        +column_types:
+          security_id: string
+          ex_dividend_date: date
+          dividend: double
+      pit_seed_earnings_statement:
+        +column_types:
+          security_id: string
+          period_end_date: date
+          known_from: date
+          eps_diluted_adj: double
+      pit_seed_fundamental_price:
+        +column_types:
+          date: date
+          security_id: string
+          split_adj_factor: double
+      pit_seed_fundamental_spine:
+        +column_types:
+          date: date
+          security_id: string
+      pit_seed_group_spine:
+        +column_types:
+          date: date
+          security_id: string
+      pit_seed_ip_legal_entity:
+        +column_types:
+          cik: string
+          sector_key: string
+          industry_key: string
+          country_code: string
+          valid_from: date
+          valid_to: date
+          known_from: date
+          fama_industry: string
+      pit_seed_gr_sector:
+        +column_types:
+          sector_key: string
+          sector: string
+      pit_seed_gr_industry:
+        +column_types:
+          industry_key: string
+          industry: string
+      pit_seed_period_select_metric:
+        +column_types:
+          security_id: string
+          period_end_date: date
+          known_from: date
+          metric_value: double
+      pit_seed_period_select_spine:
+        +column_types:
+          date: date
+          security_id: string
+      pit_seed_price_bar:
+        +column_types:
+          security_id: string
+          trade_date: date
+          raw_open: double
+          raw_high: double
+          raw_low: double
+          raw_close: double
+          raw_volume: bigint
+          known_from: date
+          source_run_date: date
+      pit_seed_quarterly_metric:
+        +column_types:
+          security_id: string
+          period_end_date: date
+          known_from: date
+          metric_value: double
+      pit_seed_ratios_earnings:
+        +column_types:
+          date: date
+          security_id: string
+          standardized_unexpected_earnings: double
+      pit_seed_ratios_fundamental:
+        +column_types:
+          date: date
+          security_id: string
+          short_term_debt: double
+          long_term_debt: double
+          cash_equivalents: double
+          common_equity: double
+          shares_basic: double
+          shares_outstanding: double
+          revenue: double
+          gross_profit: double
+          operating_income: double
+          ebitda: double
+          net_income: double
+          net_income_common: double
+          cfo: double
+          capex: double
+          rd_expense: double
+          sga_expense: double
+          income_tax: double
+          pretax_income: double
+          total_equity: double
+          total_assets: double
+          current_assets: double
+          current_liabilities: double
+          inventories: double
+          retained_earnings: double
+          total_liabilities: double
+          free_cash_flow: double
+          depreciation_cf: double
+          stock_based_comp: double
+          share_factor: double
+      pit_seed_ratios_group:
+        +column_types:
+          date: date
+          security_id: string
+          vendor_sector: string
+      pit_seed_ratios_price:
+        +column_types:
+          date: date
+          security_id: string
+          raw_close: double
+          split_adj_factor: double
+      pit_seed_ratios_ttm:
+        +column_types:
+          date: date
+          security_id: string
+          eps_diluted_ttm_adj: double
+          revenue_ttm: double
+          ebitda_ttm: double
+          ebit_ttm: double
+          free_cash_flow_ttm: double
+          cfo_ttm: double
+          net_income_ttm: double
+          gross_profit_ttm: double
+          avg_common_equity: double
+          avg_total_assets: double
+          avg_invested_capital: double
+          avg_capital_employed: double
+          interest_expense_ttm: double
+          cash_only: double
+          cogs_ttm: double
+          avg_inventories: double
+          avg_receivables: double
+          avg_accounts_payable: double
+          avg_pp_and_e: double
+          revenue_p0: double
+          revenue_p1: double
+          revenue_p4: double
+          gross_profit_p0: double
+          gross_profit_p4: double
+          net_income_p0: double
+          net_income_p4: double
+          eps_diluted_p0: double
+          eps_diluted_p4: double
+          ebitda_p0: double
+          ebitda_p4: double
+          free_cash_flow_p0: double
+          free_cash_flow_p4: double
+          total_assets_p0: double
+          total_assets_p4: double
+          shares_diluted_p0: double
+          shares_diluted_p4: double
+      pit_seed_security:
+        +column_types:
+          security_id: string
+          symbol: string
+          cik: string
+      pit_seed_universe_candidate_interval:
+        +column_types:
+          security_id: string
+          candidate_from: date
+          candidate_to: date
+      pit_seed_share_count:
+        +column_types:
+          reporting_security_id: string
+          cik: string
+          observation_date: date
+          filing_date: date
+          known_from: date
+          outstanding_shares: double
+          share_factor: double
+      pit_seed_spine:
+        +column_types:
+          date: date
+          security_id: string
+      pit_seed_spinoff:
+        +column_types:
+          security_id: string
+          spinoff_date: date
+          spinoff_value_per_share: double
+      pit_seed_staleness_metric:
+        +column_types:
+          security_id: string
+          period_end_date: date
+          known_from: date
+          metric_value: double
+      pit_seed_staleness_spine:
+        +column_types:
+          date: date
+          security_id: string
+      pit_seed_stmt_balance:
+        +column_types:
+          reporting_security_id: string
+          fiscal_year: int
+          period: string
+          period_end_date: date
+          known_from: date
+          total_assets: double
+          current_assets: double
+          non_current_assets: double
+          cash_and_equivalents: double
+          investments_current: double
+          receivables: double
+          inventory: double
+          property_plant_equipment_net: double
+          goodwill_and_intangibles: double
+          total_liabilities: double
+          current_liabilities: double
+          payables: double
+          debt_current: double
+          debt_non_current: double
+          equity_parent: double
+          retained_earnings: double
+          non_current_liabilities: double
+      pit_seed_stmt_cashflow:
+        +column_types:
+          reporting_security_id: string
+          fiscal_year: int
+          period: string
+          period_end_date: date
+          known_from: date
+          operating_cash_flow: double
+          investing_cash_flow: double
+          financing_cash_flow: double
+          capital_expenditure: double
+          dividends_paid: double
+          net_change_in_cash: double
+          stock_based_compensation: double
+          depreciation_and_amortization: double
+      pit_seed_stmt_income:
+        +column_types:
+          reporting_security_id: string
+          cik: string
+          fiscal_year: int
+          period: string
+          period_end_date: date
+          filing_date: date
+          known_from: date
+          revenue: double
+          cost_of_revenue: double
+          gross_profit: double
+          research_and_development_expenses: double
+          selling_general_and_administrative_expenses: double
+          operating_income: double
+          interest_expense: double
+          ebitda: double
+          income_before_tax: double
+          income_tax_expense: double
+          net_income_consolidated: double
+          net_income_common: double
+          eps_basic: double
+          eps_diluted: double
+          weighted_average_shs_out: double
+          weighted_average_shs_out_dil: double
+          operating_expenses: double
+          ebit: double
+          net_income: double
+          net_income_from_discontinued_operations: double
+      pit_seed_stmt_split:
+        +column_types:
+          security_id: string
+          date: date
+          split: double
+      pit_seed_stmt_document:
+        +column_types:
+          reporting_security_id: string
+          fiscal_year: int
+          period: string
+          filing_date: date
+          period_end_date: date
+          known_from: date
+      pit_seed_stock_split:
+        +column_types:
+          security_id: string
+          split_effective_date: date
+          numerator: bigint
+          denominator: bigint
+      pit_seed_universe_bars:
+        +column_types:
+          security_id: string
+          date: date
+          dollar_volume: double
+      pit_seed_next_trading_day:
+        +column_types:
+          calendar_date: date
+          next_trading_day: date
+      pit_seed_universe_trading_days:
+        +column_types:
+          date: date
+          is_trading_day: boolean
+
+models:
+  alpha_lakehouse_dbt:
+    +materialized: table
+    +file_format: iceberg
+    curated:
+      +enabled: true
+    curated_pit_test:
+      +schema: curated_pit_test

@@ -1,0 +1,173 @@
+help	Hiển thị tất cả targets
+setup-infra	Tạo 9 namespaces + StorageClass + registry secret
+setup-registry-secret	Tạo image pull secret (interactive)
+teardown-infra	Xóa StorageClass + ClusterRoleBinding + namespaces
+lint-platform	helm lint platform chart
+deploy-platform	Cài platform chart → namespace platform (timeout 30m — Postgres cold start + init-job + API rolling restart dễ vượt 10m khi NFS chậm)
+upgrade-platform	Upgrade platform chart (timeout 30m — xem note ở deploy-platform)
+uninstall-platform	Uninstall platform chart (giữ namespace + PVCs)
+teardown-platform	Uninstall platform + xóa namespace platform
+status-platform	Status platform (pods, services)
+logs-platform	Tail logs tất cả platform pods
+pf-platform-api	Port-forward api → 8080
+pf-platform-web	Port-forward web → 3000
+pf-platform-pg	Port-forward postgres → 5432
+pf-platform-redis	Port-forward redis → 6379
+manual-init-research	Chạy infra DDL trực tiếp vào postgres-0 (fallback khi init-Job fail)
+db-shell	psql vào postgres-0
+lint-data	helm lint data chart (không cần .tgz — Helm 3.7+ resolve file:// trực tiếp)
+deploy-data	Cài data chart → namespace data
+upgrade-data	Upgrade data chart
+uninstall-data	Uninstall data chart (giữ namespace + PVCs)
+teardown-data	Uninstall data + xóa namespace + Kafka CRDs (cluster-scoped)
+status-data	Status data (minio, kafka, hive-metastore, trino)
+topics	Liệt kê KafkaTopic CRs trong namespace data
+pf-data-minio	Port-forward minio console → 9001
+pf-data-trino	Port-forward trino UI → 8080
+status-spark	Status spark standalone (master, worker, thriftserver)
+pf-spark-master	Port-forward spark-master UI → 8082
+lint-airflow	helm lint airflow chart với override
+airflow-db-init	Tạo database alpha_airflow trong postgres-0 (idempotent qua \gexec)
+airflow-secret	Ghi secret Airflow từ ENV_FILE vào Vault — XOAY VÒNG secret, ESO đẩy xuống ≤ 1h
+backup-secrets	Ghi khoá AWS + URL ping sao lưu từ ENV_FILE vào Vault backup/*
+apply-external-secrets-backup	Apply ExternalSecret sao lưu (backup, velero, vault), chờ Ready
+grafana-smtp-secret	Ghi SMTP + ALERT_EMAIL_TO từ ENV_FILE vào Vault monitoring/grafana-smtp
+vault-backup-token	Tạo policy + token chỉ đọc raft snapshot, ghi vào Vault backup/vault-snapshot-token
+backup-regcred	Chép Secret regcred từ ns platform sang ns backup + velero
+mirror-backup-images	Mirror image sao lưu (etcd, aws-cli, velero, plugin aws, kubectl, alpine/k8s) vào local registry
+lint-backup	helm lint chart backup
+lint-velero	helm lint chart velero với override
+deploy-velero	Cài Velero + node-agent (kopia) -> ns velero
+backup-drill	Diễn tập khôi phục etcd/postgres/vault/minio vào ns backup-drill (PART=...)
+deploy-backup	Cài chart backup (CronJob etcd-snapshot + PrometheusRule) -> ns backup
+deploy-airflow	Cài airflow chart → namespace airflow
+upgrade-airflow	Upgrade airflow chart
+uninstall-airflow	Uninstall airflow chart
+teardown-airflow	Uninstall airflow + xóa namespace airflow
+status-airflow	Status airflow (pods, jobs, services)
+pf-airflow-web	Port-forward api-server → 8080
+pf-airflow-flower	Port-forward flower → 5555
+dbt	Chạy dbt ad-hoc dạng K8s Job (vd make dbt CMD="build -s tag:layer::curated")
+lakehouse-ops	Chạy bash vận hành lakehouse dạng K8s Job, có $$VARS + dbt() (IMAGE=... CMD="...")
+dbt-clean	Xoá các Job dbt runner đã hoàn thành (app.kubernetes.io/name=dbt-runner)
+wake-spark	Đánh thức cụm Spark standalone (master, worker, thriftserver)
+wake-trino	Đánh thức Trino coordinator
+sleep-spark	Ru ngủ cụm Spark standalone ngay lập tức (--force)
+sleep-trino	Ru ngủ Trino coordinator ngay lập tức (--force)
+power-status	Xem trạng thái thức/ngủ/bận của toàn bộ thành phần (Spark + Trino)
+keycloak-smtp-secret	Ghi SMTP Keycloak từ ENV_FILE vào Vault (auth/keycloak-smtp) — XOAY VÒNG secret, ESO đẩy xuống ≤ 1h
+keycloak-internal-secrets	Sinh secret client portal/iam-admin (realm internal) vào Vault auth/keycloak-internal-clients nếu chưa có
+keycloak-airflow-secrets	Sinh secret client airflow/airflow-pipeline (realm internal) vào Vault auth/keycloak-airflow-clients nếu chưa có
+keycloak-service-secrets	Sinh secret client grafana/minio/vault (realm internal) vào Vault auth/keycloak-service-clients nếu chưa có
+superset-client-secret	Thêm SUPERSET_CLIENT_SECRET vào Vault auth/keycloak-service-clients nếu thiếu (kv patch, giữ 3 khoá cũ)
+superset-secrets	Sinh Vault superset/app (SECRET_KEY, DB_PASSWORD) nếu chưa có -- không xoay vòng
+superset-db	Tạo role + database superset trong postgres-0 (idempotent; không đổi mật khẩu role có sẵn) -- cần superset-secrets trước
+mirror-keda-images	Mirror image KEDA 2.17.3 (operator, metrics-apiserver, admission-webhooks) vào local registry
+keda-install	Cài/nâng KEDA -> ns keda (cần mirror-keda-images trước)
+keda-pg-secret	Sinh Vault platform/worker-keda-pg (password hex 48) nếu chưa có -- không xoay vòng
+keda-pg-role	Tạo role keda_reader chỉ đọc research.alpha_runs trong postgres-0 (idempotent; không đổi mật khẩu role có sẵn) -- cần keda-pg-secret trước
+oauth2-proxy-internal-secret	Sinh secret oauth2-proxy-internal (client-id/client-secret/cookie-secret) vào Vault auth/oauth2-proxy-internal nếu chưa có
+keycloak-config	Dựng ConfigMap realm + theme brain (+ overlay SMTP nếu Secret có đủ) cho Keycloak
+lint-auth	helm lint auth chart (không cần .tgz)
+deploy-auth	Cài auth chart → namespace auth
+upgrade-auth	Upgrade auth chart
+keycloak-admin-frontend	Đặt Frontend URL realm master = KEYCLOAK_ADMIN_URL (trang quản trị Keycloak chạy trọn trên tên admin)
+uninstall-auth	Uninstall auth chart
+teardown-auth	Uninstall auth + xóa namespace auth
+pf-auth-keycloak	Port-forward keycloak admin → 8080
+lint-portal	helm lint portal chart
+docker-build-portal	Build iam + portal images (TAG mặc định dev-<short-sha>)
+docker-push-portal	Push iam + portal images
+deploy-portal	Cài portal chart → namespace portal
+upgrade-portal	Upgrade portal chart (đặt tag cả hai image)
+uninstall-portal	Uninstall portal chart (giữ namespace)
+iam-secret	Ghi Vault portal/iam-secret (IAM_DATABASE_URL từ postgres-secret + IAM_KEYCLOAK_CLIENT_SECRET) nếu chưa có
+iam-bootstrap	Tạo admin đầu tiên của portal (ADMIN_USERNAME=... ADMIN_EMAIL=...) qua kubectl exec vào pod iam
+apply-netpol	Apply NetworkPolicy cho data/vault/auth/airflow/monitoring
+deploy-all	Deploy toàn bộ stack (data → platform → airflow → auth)
+clean-all	Uninstall tất cả charts + xóa namespaces + cluster-wide infra
+docker-build-airflow	Build airflow image từ repo root
+docker-push-airflow	Push airflow image
+docker-build-airflow-k8s	Build airflow-k8s image (context = repo root)
+docker-push-airflow-k8s	Push airflow-k8s image
+docker-build-spark	Build spark image (context = infra/spark)
+docker-push-spark	Push spark image
+docker-build-spark-k8s	Build spark-k8s image (context = repo root)
+docker-push-spark-k8s	Push spark-k8s image
+docker-build-hive-metastore	Build hive-metastore image (context = infra/hive-metastore)
+docker-push-hive-metastore	Push hive-metastore image
+docker-build-dbt	Build dbt image (FROM spark:local, nên build spark trước)
+docker-push-dbt	Push dbt image
+superset-image	Build + push image Superset (upstream 6.1.0 + trino + authlib) qua REGISTRY_PUSH :5001
+docker-build-platform	Build api+web+worker images (TAG mặc định dev-<short-sha>)
+docker-push-platform	Push api+web+worker images
+push-images	Build & push api+web+worker images
+docker-build-all	Build tất cả 6 images (không push) — push spark trước khi build dbt
+docker-push-all	Build + push tất cả 6 images
+pull-and-push-upstream	Pull + retag + push tất cả upstream images (keycloak/oauth2-proxy/minio/trino/strimzi)
+template-platform	Render platform chart to stdout (for inspection)
+template-platform-prod	Render with prod registry + prod ingress hosts
+ingress-auth-secret	Ghi Secret basic auth alpha-ui-basic-auth vào Vault (shared) — XOAY VÒNG secret, ESO đẩy xuống ≤ 1h (cần UI_BASIC_AUTH_PASSWORD)
+deploy-ingress	Deploy 13 Ingress rules (airflow, flower, minio, spark, trino, keycloak, auth, grafana, superset, vault, rancher, gitlab x2)
+iam-preflight	Kiểm iam sẵn sàng (rollout + /authz và /authn không cookie = 401) trước khi áp Ingress có auth-url
+mirror-secrets-images	Mirror Vault + ESO images vào local registry
+lint-vault	helm lint vault chart với override
+deploy-vault	Cài đặt Vault (PV tĩnh + chart + ingress; không --wait vì pod chưa Ready trước khi init)
+status-vault	Trạng thái Vault pods + vault status
+uninstall-vault	Gỡ bỏ Vault helm release (giữ PVC + data)
+vault-oidc-setup	Bật auth OIDC + policy reader/admin + nhóm vault-reader/vault-admin trong Vault (idempotent)
+vault-init	Khởi tạo Vault lần đầu (ghi file init, tạo unseal secret, chờ unseal)
+mirror-monitoring-images	Mirror image kube-prometheus-stack vào local registry (spec 2026-10-08-monitoring §5)
+lint-monitoring	helm lint chart kube-prometheus-stack với override
+apply-external-secrets-monitoring	Apply ExternalSecret grafana-admin + grafana-smtp (ns monitoring), chờ Ready
+deploy-monitoring	Cài kube-prometheus-stack (PV tĩnh + ExternalSecret + chart, --wait)
+upgrade-monitoring	Nâng cấp kube-prometheus-stack (không apply lại PV)
+upgrade-metrics-server	Sửa lỗi x509 metrics-server (--kubelet-insecure-tls) qua helm upgrade (spec 2026-10-08-monitoring §6)
+coredns-spread	Patch CoreDNS: hai replica ở hai node LAN, master-5 dự phòng (chạy lại sau kubeadm upgrade)
+mirror-logging-images	Mirror image Loki + Alloy vào local registry (spec 2026-10-30-central-logging-loki)
+lint-logging	helm lint chart Loki + Alloy với override
+deploy-logging	Cài Loki + Alloy -> ns monitoring (apply PV trước)
+upgrade-logging	Nâng cấp Loki + Alloy (không apply lại PV)
+mirror-descheduler-image	Mirror image descheduler 0.30.2 vào local registry (spec 2026-10-19 §3 D4)
+deploy-descheduler	Cài đặt CronJob descheduler 0.30.2 (ns kube-system, chu kỳ 30m, kéo pod lạc về master-5) — ĐÃ GỠ 2026-10-28
+lint-eso	helm lint external-secrets chart với override
+deploy-eso	Cài đặt External Secrets Operator (chờ deployment Ready)
+status-eso	Trạng thái External Secrets Operator pods
+uninstall-eso	Gỡ bỏ External Secrets Operator helm release
+vault-configure	Cấu hình KV-v2, auth kubernetes, policy eso-read, role eso và ClusterSecretStore
+vault-seed-from-cluster	Seed secret từ K8s cluster vào Vault (NS= NAME= [VAULT_PATH=])
+apply-external-secrets	Apply ExternalSecrets cho airflow và data, chờ Ready
+apply-external-secrets-auth	Apply ExternalSecret keycloak-smtp (ns auth), chờ Ready
+apply-external-secrets-superset	Apply ExternalSecret superset-env (ns superset), chờ Ready -- cần superset-secrets + superset-client-secret trước
+lint-superset	helm lint chart superset
+deploy-superset	Cài Superset (ns + regcred + ExternalSecret + NetworkPolicy + chart, --wait 25m); cần superset-secrets, superset-client-secret, superset-db, superset-image trước
+apply-external-secrets-airflow-keycloak	Apply ExternalSecret airflow-keycloak (ns airflow), chờ Ready -- cần keycloak-airflow-secrets trước
+apply-external-secrets-service-oidc	Apply ExternalSecret grafana-oidc (ns monitoring) + minio-oidc (ns data), chờ Ready -- cần keycloak-service-secrets trước
+vault-cutover-batch1	Chạy cut-over đợt 1 (6 Secret Makefile) qua cutover.sh
+vault-cutover-batch2	Chạy cut-over đợt 2 cho chart (CHART=platform|auth|data) qua cutover.sh --keep
+mirror-tunnel-images	Mirror image cert-manager (+ cloudflared) vào local registry (spec cloudflare-tunnel §3)
+cloudflare-token-secret	Ghi API token Cloudflare vào Vault cert-manager/cloudflare-api-token — XOAY VÒNG secret, ESO đẩy xuống ≤ 1h (cần CLOUDFLARE_API_TOKEN)
+lint-cert-manager	helm lint chart cert-manager với override
+ca-bundle	Đẩy ConfigMap ca-bundle-patched (k8s/infra/ca-patch/ca-bundle.crt) vào CA_BUNDLE_NAMESPACES
+ca-scan	Quét kho CA trong image registry (CA_SCAN_IMAGES); đỏ nếu còn root eMudhra/AAA
+deploy-cert-manager	Cài cert-manager + token + ClusterIssuer + Certificate *.sunstack.org, chờ Ready
+tunnel-credentials-secret	Ghi credentials tunnel vào Vault cloudflared/tunnel-credentials — XOAY VÒNG secret (cần TUNNEL_CREDENTIALS_FILE)
+deploy-tunnel	Deploy cloudflared (ns + regcred + ExternalSecret + NetworkPolicy + ConfigMap + Deployment), chờ rollout
+status-tunnel	Trạng thái tunnel (pod Ready, kết nối Cloudflare) + chứng chỉ *.sunstack.org (issuer, hạn, gia hạn); exit 1 nếu còn < 21 ngày
+verify-access	Đo lại chặn/mở của mọi tên *.sunstack.org qua Cloudflare (M1–M3 + biến thể né danh sách trắng)
+upgrade-ingress-nginx	Cài/upgrade ingress-nginx (values.yaml + values-override.yaml: chứng chỉ mặc định, IP thật, buffer 16k)
+mirror-kubernetes-mcp-image	Mirror image kubernetes-mcp-server vào local registry
+deploy-kubernetes-mcp	Deploy kubernetes-mcp-server (ns + regcred + RBAC + NetworkPolicy + ConfigMap + Deployment + Ingress mcp.sunstack.org), chờ rollout
+coredns-gitlab-rewrite	Chèn rewrite gitlab.sunstack.org -> ingress-nginx nội bộ vào Corefile (chạy lại sau kubeadm upgrade)
+runner-tokens	Nạp token runner từ ENV_FILE vào Vault gitlab-runner/*-token, force-sync ESO, restart runner — XOAY VÒNG
+registry-push-secret	Nạp user/mật khẩu push registry từ ENV_FILE vào Vault gitlab-runner/registry-push, force-sync ESO
+runner-cache-secret	Sinh khoá MinIO cache runner vào Vault gitlab-runner/runner-cache nếu chưa có, apply ExternalSecret, chờ Ready
+registry-ca-configmap	Tạo ConfigMap registry-ca (ca.crt từ REGISTRY_CA_FILE) trong ns ci-jobs
+preprod-k3s	Cài k3s v1.30.14+k3s1 trên VM pre-prod (scp CA + script, ssh chạy install-k3s.sh)
+preprod-bootstrap	Pre-prod: apply rbac.yaml + cài ingress-nginx (vendor 4.15.1, ingress-values.yaml)
+preprod-kubeconfig-secret	Nạp kubeconfig SA ci-deployer (pre-prod) vào Vault gitlab-runner/preprod-kubeconfig, force-sync ESO
+mirror-ci-images	Mirror image GitLab Runner 19.5.2, helper, kaniko v1.24.0-debug (ghim digest) vào local registry
+lint-gitlab-runner	helm lint chart gitlab-runner với values build và deploy
+deploy-gitlab-runner	Cài GitLab Runner build + deploy (ns, RBAC, quota, netpol, ESO, regcred, CA, 2 release), chờ Ready
+status-gitlab-runner	Trạng thái runner (pod manager, ExternalSecret) và pod job
+uninstall-gitlab-runner	Gỡ hai helm release GitLab Runner (giữ namespace + token)

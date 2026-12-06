@@ -1,0 +1,50 @@
+@font-face {
+    font-family: 'DIN';
+    font-display: swap;
+    src: local('DIN'), url('/brain/fonts/8a3ff076-5846-4401-9d7e-10993afac709.woff2') format('woff2'),
+    url('/brain/fonts/f69bc269-16e5-4f8a-80eb-b049139324fd.woff') format('woff');
+}
+
+@font-face {
+    font-family: 'Open Sans';
+    font-style: normal;
+    font-weight: 300;
+    src: local(''), url('/brain/fonts/open-sans-v23-latin-300.woff2') format('woff2'),
+         url('/brain/fonts/open-sans-v23-latin-300.woff') format('woff');
+}
+@font-face {
+    font-family: 'Open Sans';
+    font-style: normal;
+    font-weight: 400;
+    src: local(''), url('/brain/fonts/open-sans-v23-latin-regular.woff2') format('woff2'),
+         url('/brain/fonts/open-sans-v23-latin-regular.woff') format('woff');
+}
+@font-face {
+    font-family: 'Open Sans';
+    font-style: normal;
+    font-weight: 600;
+    src: local(''), url('/brain/fonts/open-sans-v23-latin-600.woff2') format('woff2'),
+         url('/brain/fonts/open-sans-v23-latin-600.woff') format('woff');
+}
+@font-face {
+    font-family: 'Open Sans';
+    font-style: normal;
+    font-weight: 700;
+    src: local(''), url('/brain/fonts/open-sans-v23-latin-700.woff2') format('woff2'),
+         url('/brain/fonts/open-sans-v23-latin-700.woff') format('woff');
+}
+@font-face {
+    font-family: 'Open Sans';
+    font-style: normal;
+    font-weight: 800;
+    src: local(''), url('/brain/fonts/open-sans-v23-latin-800.woff2') format('woff2'),
+         url('/brain/fonts/open-sans-v23-latin-800.woff') format('woff');
+}
+
+@font-face {
+    font-family: 'Varela';
+    font-style: normal;
+    font-weight: 400;
+    src: local(''), url('/brain/fonts/varela-v11-latin-ext_latin-regular.woff2') format('woff2'),
+         url('/brain/fonts/varela-v11-latin-ext_latin-regular.woff') format('woff');
+}

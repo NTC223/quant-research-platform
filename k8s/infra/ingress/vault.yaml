@@ -1,0 +1,24 @@
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: vault-ingress
+  namespace: vault
+  annotations:
+    nginx.ingress.kubernetes.io/auth-url: "http://iam.portal.svc.cluster.local:8000/authz?action=vault:Access"
+    nginx.ingress.kubernetes.io/auth-signin: "https://portal.sunstack.org/gate?rd=$scheme://$host$escaped_request_uri"
+    nginx.ingress.kubernetes.io/auth-cache-key: "$http_cookie$host"
+    nginx.ingress.kubernetes.io/auth-cache-duration: "200 202 30s"
+    nginx.ingress.kubernetes.io/auth-response-headers: X-Auth-Request-User,X-Auth-Request-Email
+spec:
+  ingressClassName: nginx
+  rules:
+    - host: vault.sunstack.org
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: vault
+                port:
+                  number: 8200

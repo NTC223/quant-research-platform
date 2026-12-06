@@ -1,0 +1,8 @@
+area_code: pr
+concepts:
+- name: Institutional Holding Summary
+  grain: period_fact
+  description: Tổng hợp 13F theo mã, cuối quý.
+  source_endpoints:
+    sharadar:
+    - holdings_ticker

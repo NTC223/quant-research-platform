@@ -1,14 +1,14 @@
-name: quant-research-platform
+name: alpha-lakehouse-platform
 
 x-dbt-common: &dbt-common
   build:
     context: ./dbt
     dockerfile: Dockerfile
-  image: quant-research/dbt:local
+  image: alpha-lakehouse/dbt:local
   working_dir: /workspace/analytics/dbt
   environment: &dbt-common-env
     AWS_ACCESS_KEY_ID: ${AWS_ACCESS_KEY_ID}
-    AWS_SECRET_ACCESS_KEY: ${AWS_SECRET_ACCESS_KEY}
+    AWS_SECRET_ACCESS_KEY: ${AWS_SECRET_ACCESS_KEY:?AWS_SECRET_ACCESS_KEY is required}
     AWS_REGION: ${AWS_REGION}
     DBT_PROFILES_DIR: /workspace/analytics/dbt
     DBT_TARGET_PATH: /tmp/dbt-target
@@ -33,7 +33,7 @@ x-dbt-common: &dbt-common
   volumes:
     - ../analytics/dbt:/workspace/analytics/dbt:ro
   networks:
-    - quant-research-net
+    - alpha-lakehouse-net
   entrypoint: ["dbt"]
 x-dbt-common-depends: &dbt-common-depends
   hive-metastore:
@@ -47,27 +47,27 @@ x-airflow-common: &airflow-common
   build:
     context: ./airflow
     dockerfile: Dockerfile
-  image: quant-research/airflow:local
+  image: alpha-lakehouse/airflow:local
   user: "${AIRFLOW_UID:-50000}:0"
   environment: &airflow-common-env
     AIRFLOW__CORE__EXECUTOR: CeleryExecutor
     AIRFLOW__CORE__AUTH_MANAGER: airflow.providers.fab.auth_manager.fab_auth_manager.FabAuthManager
-    AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: postgresql+psycopg2://${AIRFLOW_DB_USER}:${AIRFLOW_DB_PASSWORD}@airflow-db/${AIRFLOW_DB_NAME}
+    AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: postgresql+psycopg2://${AIRFLOW_DB_USER}:${AIRFLOW_DB_PASSWORD:?AIRFLOW_DB_PASSWORD is required}@airflow-db/${AIRFLOW_DB_NAME}
     AIRFLOW__CELERY__BROKER_URL: redis://redis:6379/1
-    AIRFLOW__CELERY__RESULT_BACKEND: db+postgresql://${AIRFLOW_DB_USER}:${AIRFLOW_DB_PASSWORD}@airflow-db/${AIRFLOW_DB_NAME}
-    AIRFLOW__CORE__FERNET_KEY: ${AIRFLOW_FERNET_KEY}
-    AIRFLOW__WEBSERVER__SECRET_KEY: ${AIRFLOW_SECRET_KEY}
+    AIRFLOW__CELERY__RESULT_BACKEND: db+postgresql://${AIRFLOW_DB_USER}:${AIRFLOW_DB_PASSWORD:?AIRFLOW_DB_PASSWORD is required}@airflow-db/${AIRFLOW_DB_NAME}
+    AIRFLOW__CORE__FERNET_KEY: ${AIRFLOW_FERNET_KEY:?AIRFLOW_FERNET_KEY is required}
+    AIRFLOW__WEBSERVER__SECRET_KEY: ${AIRFLOW_SECRET_KEY:?AIRFLOW_SECRET_KEY is required}
     AIRFLOW__CELERY__HOSTNAME_CALLABLE: ${CELERY_HOSTNAME_CALLABLE}
-    AIRFLOW__API_AUTH__JWT_SECRET: ${AIRFLOW_SECRET_KEY}
+    AIRFLOW__API_AUTH__JWT_SECRET: ${AIRFLOW_SECRET_KEY:?AIRFLOW_SECRET_KEY is required}
     AIRFLOW__CORE__EXECUTION_API_SERVER_URL: http://airflow-apiserver:8080/execution/
     AIRFLOW__WORKERS__EXECUTION_API_TIMEOUT: "60"
-    AIRFLOW_API_ADMIN_PASSWORD: ${AIRFLOW_ADMIN_PASSWORD}
+    AIRFLOW_API_ADMIN_PASSWORD: ${AIRFLOW_ADMIN_PASSWORD:?AIRFLOW_ADMIN_PASSWORD is required}
     AIRFLOW__CORE__LOAD_EXAMPLES: "False"
     AIRFLOW__CORE__DAGS_FOLDER: /opt/airflow/dags
     AIRFLOW__CORE__DAGS_ARE_PAUSED_AT_CREATION: "true"
-    DATABASE_URL: postgresql+psycopg2://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}?options=-csearch_path%3Dresearch,public
+    DATABASE_URL: postgresql+psycopg2://${POSTGRES_USER}:${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}@postgres:5432/${POSTGRES_DB}?options=-csearch_path%3Dresearch,pool,auth,community,public
     AWS_ACCESS_KEY_ID: ${AWS_ACCESS_KEY_ID}
-    AWS_SECRET_ACCESS_KEY: ${AWS_SECRET_ACCESS_KEY}
+    AWS_SECRET_ACCESS_KEY: ${AWS_SECRET_ACCESS_KEY:?AWS_SECRET_ACCESS_KEY is required}
     AWS_REGION: ${AWS_REGION}
     AWS_ENDPOINT_URL: http://minio:9000
     SHARADAR_API_KEY: ${SHARADAR_API_KEY}
@@ -96,8 +96,7 @@ x-airflow-common: &airflow-common
     PYICEBERG_CATALOG__DEFAULT__URI: thrift://hive-metastore:9083
     PYICEBERG_CATALOG__DEFAULT__S3__ENDPOINT: http://minio:9000
     PYICEBERG_CATALOG__DEFAULT__S3__ACCESS_KEY_ID: ${AWS_ACCESS_KEY_ID}
-    PYICEBERG_CATALOG__DEFAULT__S3__SECRET_ACCESS_KEY: ${AWS_SECRET_ACCESS_KEY}
-    # dbt build toàn bộ làm heartbeat chậm, nới ngưỡng để worker không bị coi là đã chết
+    PYICEBERG_CATALOG__DEFAULT__S3__SECRET_ACCESS_KEY: ${AWS_SECRET_ACCESS_KEY:?AWS_SECRET_ACCESS_KEY is required}
     AIRFLOW__WORKERS__MAX_FAILED_HEARTBEATS: "60"
     AIRFLOW__WORKERS__MIN_HEARTBEAT_INTERVAL: "5"
   depends_on: &airflow-common-depends
@@ -106,14 +105,14 @@ x-airflow-common: &airflow-common
     redis:
       condition: service_healthy
   networks:
-    - quant-research-net
+    - alpha-lakehouse-net
 
-# Các container Airflow chỉ parse DAG nên mount tối thiểu; airflow-worker mới cần toàn bộ mã nguồn
 x-airflow-light-volumes: &airflow-light-volumes
   - ./airflow/dags:/opt/airflow/dags
   - ./airflow/dags:/workspace/infra/airflow/dags:ro
   - ../configs:/workspace/configs:ro
   - ../contracts:/workspace/contracts:ro
+  - ../packages/lakehouse_power:/workspace/packages/lakehouse_power:ro
 
 services:
 
@@ -127,7 +126,7 @@ services:
       - redis_data:/data
       - ./redis/redis.conf:/usr/local/etc/redis/redis.conf:ro
     networks:
-      - quant-research-net
+      - alpha-lakehouse-net
     healthcheck:
       test: ["CMD", "redis-cli", "ping"]
       interval: 10s
@@ -144,7 +143,7 @@ services:
     command: server /data --console-address ":9001"
     environment:
       MINIO_ROOT_USER: ${MINIO_ROOT_USER}
-      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:?MINIO_ROOT_PASSWORD is required}
       MINIO_REGION_NAME: ${MINIO_REGION}
     ports:
       - "${MINIO_API_PORT:-9000}:9000"
@@ -152,7 +151,7 @@ services:
     volumes:
       - minio_data:/data
     networks:
-      - quant-research-net
+      - alpha-lakehouse-net
     healthcheck:
       test: ["CMD", "mc", "ready", "local"]
       interval: 10s
@@ -178,25 +177,26 @@ services:
       "
     environment:
       MINIO_ROOT_USER: ${MINIO_ROOT_USER}
-      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:?MINIO_ROOT_PASSWORD is required}
       MINIO_BUCKET: ${MINIO_BUCKET}
     networks:
-      - quant-research-net
+      - alpha-lakehouse-net
 
   postgres:
     image: postgres:16
     container_name: postgres
     environment:
       POSTGRES_USER: ${POSTGRES_USER}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}
       POSTGRES_DB: ${POSTGRES_DB}
+      HMS_DB_PASSWORD: ${HMS_DB_PASSWORD:?HMS_DB_PASSWORD is required}
     ports:
       - "${POSTGRES_PORT:-5432}:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
       - ./postgres/init:/docker-entrypoint-initdb.d:ro
     networks:
-      - quant-research-net
+      - alpha-lakehouse-net
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
       interval: 10s
@@ -229,7 +229,7 @@ services:
     volumes:
       - kafka_data:/var/lib/kafka/data
     networks:
-      - quant-research-net
+      - alpha-lakehouse-net
     healthcheck:
       test: ["CMD-SHELL", "/opt/kafka/bin/kafka-topics.sh --bootstrap-server localhost:9092 --list || exit 1"]
       interval: 30s
@@ -269,12 +269,11 @@ services:
         echo 'All Kafka topics initialized' &&
         tail -f /dev/null
     networks:
-      - quant-research-net
+      - alpha-lakehouse-net
     profiles: ["web", "all"]
 
   api:
     build:
-      # Build từ gốc repo vì image cần cả packages/; chạy với COMPOSE_PROJECT_DIR="$PWD/infra"
       context: ${COMPOSE_PROJECT_DIR}/..
       dockerfile: apps/api/Dockerfile
     image: alphaplatform/api:latest
@@ -285,12 +284,11 @@ services:
       redis:
         condition: service_healthy
     environment:
-      API_DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}
-      API_DATABASE_SCHEMA: "research,public"
+      API_DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER}:${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}@postgres:5432/${POSTGRES_DB}
       API_REDIS_URL: redis://redis:6379/0
       API_S3_ENDPOINT: minio:9000
       API_S3_ACCESS_KEY: ${AWS_ACCESS_KEY_ID}
-      API_S3_SECRET_KEY: ${AWS_SECRET_ACCESS_KEY}
+      API_S3_SECRET_KEY: ${AWS_SECRET_ACCESS_KEY:?AWS_SECRET_ACCESS_KEY is required}
       API_SMTP_HOST: ${SMTP_HOST}
       API_SMTP_PORT: ${SMTP_PORT}
       API_SMTP_USER: ${SMTP_USER}
@@ -306,7 +304,7 @@ services:
       API_KEYCLOAK_REALM: ${KEYCLOAK_REALM:-data-platform}
       API_KEYCLOAK_ISSUER: ${KEYCLOAK_PUBLIC_URL:-http://localhost:8080/auth}/realms/${KEYCLOAK_REALM:-data-platform}
       API_KEYCLOAK_JWKS_URL: ${KEYCLOAK_URL:-http://keycloak:8080}/auth/realms/${KEYCLOAK_REALM:-data-platform}/protocol/openid-connect/certs
-      API_JWT_SECRET_KEY: ${JWT_SECRET_KEY:-change-this-in-production}
+      API_JWT_SECRET_KEY: ${JWT_SECRET_KEY:?JWT_SECRET_KEY is required}
       API_LOG_LEVEL: ${LOG_LEVEL:-INFO}
       API_DEBUG: "true"
       API_CORS_ORIGINS: '["http://localhost:3000","http://localhost:3001"]'
@@ -319,7 +317,7 @@ services:
       - ../configs:/configs:ro
     working_dir: /app
     networks:
-      - quant-research-net
+      - alpha-lakehouse-net
     command: uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
     profiles: ["web", "all"]
 
@@ -327,9 +325,8 @@ services:
     build:
       context: ../apps/worker
       dockerfile: Dockerfile
-    image: quant-research/worker:latest
+    image: alpha-platform/worker:latest
     container_name: alpha-worker
-    # Giới hạn RAM để một simulate lớn không làm OOM cả máy
     mem_limit: 16g
     memswap_limit: 16g
     depends_on:
@@ -344,7 +341,7 @@ services:
       minio:
         condition: service_healthy
     environment:
-      DATABASE_URL: postgresql+psycopg2://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}?options=-csearch_path%3Dresearch,public
+      DATABASE_URL: postgresql+psycopg2://${POSTGRES_USER}:${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}@postgres:5432/${POSTGRES_DB}?options=-csearch_path%3Dresearch,pool,auth,community,public
       REDIS_URL: redis://redis:6379/0
       KAFKA_BOOTSTRAP_SERVERS: ${KAFKA_BOOTSTRAP_SERVERS:-kafka:9092}
       KAFKA_CONSUMER_GROUP: simulation-workers
@@ -353,21 +350,19 @@ services:
       KAFKA_TOPIC_JOBS_COMPLETED: simulation.jobs.completed
       KAFKA_TOPIC_JOBS_FAILED: simulation.jobs.failed
       SIMULATION_TIMEOUT_SECONDS: ${SIMULATION_TIMEOUT_SECONDS:-1800}
-      # Phải lớn hơn thời gian một simulate, nếu không Kafka coi consumer đã chết và rebalance
       KAFKA_MAX_POLL_INTERVAL_MS: ${KAFKA_MAX_POLL_INTERVAL_MS:-3600000}
       ALPHA_ENGINE_WINDOW_THREADS: ${ALPHA_ENGINE_WINDOW_THREADS:-4}
       AWS_ACCESS_KEY_ID: ${AWS_ACCESS_KEY_ID}
-      AWS_SECRET_ACCESS_KEY: ${AWS_SECRET_ACCESS_KEY}
+      AWS_SECRET_ACCESS_KEY: ${AWS_SECRET_ACCESS_KEY:?AWS_SECRET_ACCESS_KEY is required}
       AWS_REGION: ${AWS_REGION}
       AWS_ENDPOINT_URL: ${AWS_ENDPOINT_URL}
       PYICEBERG_CATALOG__DEFAULT__TYPE: hive
       PYICEBERG_CATALOG__DEFAULT__URI: thrift://hive-metastore:9083
       PYICEBERG_CATALOG__DEFAULT__S3__ENDPOINT: http://minio:9000
       PYICEBERG_CATALOG__DEFAULT__S3__ACCESS_KEY_ID: ${AWS_ACCESS_KEY_ID}
-      PYICEBERG_CATALOG__DEFAULT__S3__SECRET_ACCESS_KEY: ${AWS_SECRET_ACCESS_KEY}
+      PYICEBERG_CATALOG__DEFAULT__S3__SECRET_ACCESS_KEY: ${AWS_SECRET_ACCESS_KEY:?AWS_SECRET_ACCESS_KEY is required}
       FIELDS_CONFIG_DIR: /configs/fields
       UNIVERSES_CONFIG_DIR: /configs/universes
-      # /workspace chứa pipelines/, thiếu thì không đọc được dữ liệu lakehouse
       PYTHONPATH: /app:/packages:/workspace
     volumes:
       - ../apps/worker:/app
@@ -376,22 +371,31 @@ services:
       - ../pipelines:/workspace/pipelines:ro
     working_dir: /app
     networks:
-      - quant-research-net
+      - alpha-lakehouse-net
     command: python -m app.main
     profiles: ["web", "all"]
+
+  worker-2:
+    <<: *worker-svc
+    container_name: alpha-worker-2
+    profiles: ["worker-scale"]
+
+  worker-3:
+    <<: *worker-svc
+    container_name: alpha-worker-3
+    profiles: ["worker-scale"]
 
   pool-runner:
     build:
       context: ../apps/worker
       dockerfile: Dockerfile
-    image: quant-research/worker:latest
+    image: alpha-platform/worker:latest
     container_name: pool-runner
-    # Giới hạn RAM để một simulate lớn không làm OOM cả máy
     mem_limit: 16g
     memswap_limit: 16g
     restart: unless-stopped
     environment:
-      DATABASE_URL: postgresql+psycopg2://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}?options=-csearch_path%3Dresearch,public
+      DATABASE_URL: postgresql+psycopg2://${POSTGRES_USER}:${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}@postgres:5432/${POSTGRES_DB}?options=-csearch_path%3Dresearch,pool,auth,community,public
       REDIS_URL: redis://redis:6379/0
       KAFKA_BOOTSTRAP_SERVERS: ${KAFKA_BOOTSTRAP_SERVERS:-kafka:9092}
       KAFKA_CONSUMER_GROUP: simulation-workers
@@ -400,17 +404,16 @@ services:
       KAFKA_TOPIC_JOBS_COMPLETED: simulation.jobs.completed
       KAFKA_TOPIC_JOBS_FAILED: simulation.jobs.failed
       AWS_ACCESS_KEY_ID: ${AWS_ACCESS_KEY_ID}
-      AWS_SECRET_ACCESS_KEY: ${AWS_SECRET_ACCESS_KEY}
+      AWS_SECRET_ACCESS_KEY: ${AWS_SECRET_ACCESS_KEY:?AWS_SECRET_ACCESS_KEY is required}
       AWS_REGION: ${AWS_REGION}
       AWS_ENDPOINT_URL: ${AWS_ENDPOINT_URL}
       PYICEBERG_CATALOG__DEFAULT__TYPE: hive
       PYICEBERG_CATALOG__DEFAULT__URI: thrift://hive-metastore:9083
       PYICEBERG_CATALOG__DEFAULT__S3__ENDPOINT: http://minio:9000
       PYICEBERG_CATALOG__DEFAULT__S3__ACCESS_KEY_ID: ${AWS_ACCESS_KEY_ID}
-      PYICEBERG_CATALOG__DEFAULT__S3__SECRET_ACCESS_KEY: ${AWS_SECRET_ACCESS_KEY}
+      PYICEBERG_CATALOG__DEFAULT__S3__SECRET_ACCESS_KEY: ${AWS_SECRET_ACCESS_KEY:?AWS_SECRET_ACCESS_KEY is required}
       FIELDS_CONFIG_DIR: /configs/fields
       UNIVERSES_CONFIG_DIR: /configs/universes
-      # /workspace chứa pipelines/, thiếu thì không đọc được dữ liệu lakehouse
       PYTHONPATH: /app:/packages:/workspace
     volumes:
       - ../apps/worker:/app
@@ -420,7 +423,7 @@ services:
       - ../analytics/dbt/seeds:/workspace/analytics/dbt/seeds:ro
     working_dir: /app
     networks:
-      - quant-research-net
+      - alpha-lakehouse-net
     command: ["sleep", "infinity"]
     profiles: ["lakehouse", "all"]
 
@@ -428,7 +431,7 @@ services:
     build:
       context: ../apps/web
       dockerfile: Dockerfile
-    image: quant-research/web:latest
+    image: alpha-platform/web:latest
     container_name: alpha-web
     depends_on:
       - api
@@ -436,7 +439,7 @@ services:
       - NODE_ENV=production
       - NEXT_TELEMETRY_DISABLED=1
     networks:
-      - quant-research-net
+      - alpha-lakehouse-net
     profiles: ["web", "all"]
 
   keycloak:
@@ -445,24 +448,29 @@ services:
     command: start-dev --import-realm
     environment:
       KEYCLOAK_ADMIN: ${KEYCLOAK_ADMIN:-admin}
-      KEYCLOAK_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:-admin}
+      KEYCLOAK_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:?KEYCLOAK_ADMIN_PASSWORD is required}
       KC_DB: postgres
       KC_DB_URL: jdbc:postgresql://postgres:5432/${KEYCLOAK_DB:-keycloak}
       KC_DB_USERNAME: ${POSTGRES_USER}
-      KC_DB_PASSWORD: ${POSTGRES_PASSWORD}
+      KC_DB_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}
       KC_HOSTNAME_STRICT: "false"
       KC_HTTP_ENABLED: "true"
       KC_HEALTH_ENABLED: "true"
       KC_HOSTNAME_URL: ${KEYCLOAK_PUBLIC_URL:-http://localhost:8080/auth}
       KC_HTTP_RELATIVE_PATH: /auth
-      ALPHA_WEB_CLIENT_SECRET: ${KEYCLOAK_CLIENT_SECRET:-alpha-web-secret}
+      KC_SPI_THEME_CACHE_THEMES: "false"
+      KC_SPI_THEME_CACHE_TEMPLATES: "false"
+      KC_SPI_THEME_STATIC_MAX_AGE: "-1"
+      ALPHA_WEB_CLIENT_SECRET: ${KEYCLOAK_CLIENT_SECRET:?KEYCLOAK_CLIENT_SECRET is required}
+      KC_FEATURES: declarative-user-profile
     volumes:
       - ./keycloak/realm-data-platform.json:/opt/keycloak/data/import/realm-data-platform.json:ro
+      - ./keycloak/themes/brain:/opt/keycloak/themes/brain:ro
     depends_on:
       postgres:
         condition: service_healthy
     networks:
-      - quant-research-net
+      - alpha-lakehouse-net
     healthcheck:
       test:
         - "CMD-SHELL"
@@ -481,7 +489,7 @@ services:
         condition: service_healthy
     environment:
       KEYCLOAK_ADMIN: ${KEYCLOAK_ADMIN:-admin}
-      KEYCLOAK_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:-admin}
+      KEYCLOAK_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:?KEYCLOAK_ADMIN_PASSWORD is required}
       KEYCLOAK_REALM: ${KEYCLOAK_REALM:-data-platform}
       SMTP_HOST: ${SMTP_HOST:-smtp.gmail.com}
       SMTP_PORT: ${SMTP_PORT:-587}
@@ -501,7 +509,7 @@ services:
                 --server http://keycloak:8080/auth \
                 --realm master \
                 --user "$${KEYCLOAK_ADMIN}" \
-                --password "$${KEYCLOAK_ADMIN_PASSWORD}" 2>/dev/null; then
+                --password "$${KEYCLOAK_ADMIN_PASSWORD:?KEYCLOAK_ADMIN_PASSWORD is required}" 2>/dev/null; then
               echo "Keycloak sẵn sàng sau $${i} lần thử.";
               break;
             fi;
@@ -540,7 +548,65 @@ services:
         echo 'Lỗi: không áp được smtpServer sau 5 lần thử.';
         exit 1;
     networks:
-      - quant-research-net
+      - alpha-lakehouse-net
+    profiles: ["web", "all"]
+
+  keycloak-theme-init:
+    image: quay.io/keycloak/keycloak:23.0.7
+    container_name: keycloak-theme-init
+    depends_on:
+      keycloak:
+        condition: service_healthy
+    environment:
+      KEYCLOAK_ADMIN: ${KEYCLOAK_ADMIN:-admin}
+      KEYCLOAK_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:?KEYCLOAK_ADMIN_PASSWORD is required}
+      KEYCLOAK_REALM: ${KEYCLOAK_REALM:-data-platform}
+    volumes:
+      - ./keycloak/user-profile.json:/profile/user-profile.json:ro
+    entrypoint:
+      - /bin/sh
+      - -c
+      - |
+        set -e;
+        echo 'Đợi Keycloak sẵn sàng...';
+        i=1;
+        while [ $$i -le 30 ]; do
+          if (echo > /dev/tcp/keycloak/8080) 2>/dev/null; then
+            if /opt/keycloak/bin/kcadm.sh config credentials \
+                --server http://keycloak:8080/auth \
+                --realm master \
+                --user "$${KEYCLOAK_ADMIN}" \
+                --password "$${KEYCLOAK_ADMIN_PASSWORD:?KEYCLOAK_ADMIN_PASSWORD is required}" 2>/dev/null; then
+              echo "Keycloak sẵn sàng sau $${i} lần thử.";
+              break;
+            fi;
+          fi;
+          echo "Lần $${i}: Keycloak chưa ready, đợi 5s...";
+          sleep 5;
+          i=$$((i+1));
+        done;
+        if [ $$i -gt 30 ]; then
+          echo 'Timeout: Keycloak không sẵn sàng sau 150s, vẫn thử tiếp.';
+        fi;
+
+        echo 'Đang áp loginTheme=brain (retry 5 lần nếu OptimisticLock)...';
+        attempt=1;
+        while [ $$attempt -le 5 ]; do
+          if /opt/keycloak/bin/kcadm.sh update realms/$${KEYCLOAK_REALM} -s loginTheme=brain; then
+            echo "Đã áp loginTheme=brain vào realm $${KEYCLOAK_REALM}";
+            /opt/keycloak/bin/kcadm.sh update realms/$${KEYCLOAK_REALM} -s attributes.userProfileEnabled=true;
+            /opt/keycloak/bin/kcadm.sh update users/profile -r $${KEYCLOAK_REALM} -f /profile/user-profile.json;
+            echo "Đã áp user profile vào realm $${KEYCLOAK_REALM}";
+            exit 0;
+          fi;
+          echo "Lần $${attempt} thất bại, đợi 10s...";
+          sleep 10;
+          attempt=$$((attempt+1));
+        done;
+        echo 'Lỗi: không áp được loginTheme sau 5 lần thử.';
+        exit 1;
+    networks:
+      - alpha-lakehouse-net
     profiles: ["web", "all"]
 
   keycloak-security-init:
@@ -551,7 +617,7 @@ services:
         condition: service_healthy
     environment:
       KEYCLOAK_ADMIN: ${KEYCLOAK_ADMIN:-admin}
-      KEYCLOAK_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:-admin}
+      KEYCLOAK_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:?KEYCLOAK_ADMIN_PASSWORD is required}
       KEYCLOAK_REALM: ${KEYCLOAK_REALM:-data-platform}
     entrypoint:
       - /bin/sh
@@ -566,7 +632,7 @@ services:
                 --server http://keycloak:8080/auth \
                 --realm master \
                 --user "$${KEYCLOAK_ADMIN}" \
-                --password "$${KEYCLOAK_ADMIN_PASSWORD}" 2>/dev/null; then
+                --password "$${KEYCLOAK_ADMIN_PASSWORD:?KEYCLOAK_ADMIN_PASSWORD is required}" 2>/dev/null; then
               echo "Keycloak sẵn sàng sau $${i} lần thử.";
               break;
             fi;
@@ -600,7 +666,7 @@ services:
         echo 'Lỗi: không áp được chính sách bảo mật sau 5 lần thử.';
         exit 1;
     networks:
-      - quant-research-net
+      - alpha-lakehouse-net
     profiles: ["web", "all"]
 
   oauth2-proxy:
@@ -609,14 +675,14 @@ services:
     command: --config=/etc/oauth2-proxy.cfg
     environment:
       OAUTH2_PROXY_CLIENT_ID: alpha-web
-      OAUTH2_PROXY_CLIENT_SECRET: ${KEYCLOAK_CLIENT_SECRET:-alpha-web-secret}
-      OAUTH2_PROXY_COOKIE_SECRET: ${OAUTH2_PROXY_COOKIE_SECRET:-0123456789abcdef0123456789abcdef}
+      OAUTH2_PROXY_CLIENT_SECRET: ${KEYCLOAK_CLIENT_SECRET:?KEYCLOAK_CLIENT_SECRET is required}
+      OAUTH2_PROXY_COOKIE_SECRET: ${OAUTH2_PROXY_COOKIE_SECRET:?OAUTH2_PROXY_COOKIE_SECRET is required}
     volumes:
       - ./oauth2-proxy/oauth2-proxy.cfg:/etc/oauth2-proxy.cfg:ro
     depends_on:
       - keycloak
     networks:
-      - quant-research-net
+      - alpha-lakehouse-net
     profiles: ["web", "all"]
 
   nginx:
@@ -632,42 +698,49 @@ services:
       - oauth2-proxy
       - keycloak
     networks:
-      - quant-research-net
+      - alpha-lakehouse-net
     profiles: ["web", "all"]
 
-  # Tạo schema của metastore trong Postgres một lần, trước khi hive-metastore khởi động
   hive-metastore-init:
     build:
       context: ./hive-metastore
       dockerfile: Dockerfile
-    image: quant-research/hive-metastore:local
+    image: alpha-lakehouse/hive-metastore:local
     container_name: hive-metastore-init
     depends_on:
       postgres:
         condition: service_healthy
       minio-init:
         condition: service_completed_successfully
+    environment:
+      AWS_ACCESS_KEY_ID: ${AWS_ACCESS_KEY_ID}
+      AWS_SECRET_ACCESS_KEY: ${AWS_SECRET_ACCESS_KEY:?AWS_SECRET_ACCESS_KEY is required}
+      HMS_DB_PASSWORD: ${HMS_DB_PASSWORD:?HMS_DB_PASSWORD is required}
     entrypoint: ["/bin/sh", "-c"]
     command:
       - >
         /opt/hive/bin/schematool -dbType postgres -info ||
         /opt/hive/bin/schematool -dbType postgres -initSchema
     networks:
-      - quant-research-net
+      - alpha-lakehouse-net
 
   hive-metastore:
     build:
       context: ./hive-metastore
       dockerfile: Dockerfile
-    image: quant-research/hive-metastore:local
+    image: alpha-lakehouse/hive-metastore:local
     container_name: hive-metastore
     depends_on:
       hive-metastore-init:
         condition: service_completed_successfully
+    environment:
+      AWS_ACCESS_KEY_ID: ${AWS_ACCESS_KEY_ID}
+      AWS_SECRET_ACCESS_KEY: ${AWS_SECRET_ACCESS_KEY:?AWS_SECRET_ACCESS_KEY is required}
+      HMS_DB_PASSWORD: ${HMS_DB_PASSWORD:?HMS_DB_PASSWORD is required}
     ports:
       - "9083:9083"
     networks:
-      - quant-research-net
+      - alpha-lakehouse-net
 
   trino:
     image: trinodb/trino:481
@@ -679,10 +752,13 @@ services:
         condition: service_completed_successfully
     ports:
       - "${TRINO_PORT:-8085}:8080"
+    environment:
+      AWS_ACCESS_KEY_ID: ${AWS_ACCESS_KEY_ID}
+      AWS_SECRET_ACCESS_KEY: ${AWS_SECRET_ACCESS_KEY:?AWS_SECRET_ACCESS_KEY is required}
     volumes:
       - ./trino/etc:/etc/trino:ro
     networks:
-      - quant-research-net
+      - alpha-lakehouse-net
     profiles: ["lakehouse", "all"]
 
   airflow-db:
@@ -690,7 +766,7 @@ services:
     container_name: airflow-db
     environment:
       POSTGRES_USER: ${AIRFLOW_DB_USER}
-      POSTGRES_PASSWORD: ${AIRFLOW_DB_PASSWORD}
+      POSTGRES_PASSWORD: ${AIRFLOW_DB_PASSWORD:?AIRFLOW_DB_PASSWORD is required}
       POSTGRES_DB: ${AIRFLOW_DB_NAME}
     volumes:
       - airflow-db-data:/var/lib/postgresql/data
@@ -700,7 +776,7 @@ services:
       timeout: 5s
       retries: 5
     networks:
-      - quant-research-net
+      - alpha-lakehouse-net
     profiles: ["lakehouse", "all"]
 
   airflow-init:
@@ -713,7 +789,7 @@ services:
     command: >
       bash -c "
       airflow db migrate &&
-      airflow users create --username admin --password \"${AIRFLOW_ADMIN_PASSWORD}\" --firstname Admin --lastname User --role Admin --email admin@example.local || true &&
+      airflow users create --username admin --password \"${AIRFLOW_ADMIN_PASSWORD:?AIRFLOW_ADMIN_PASSWORD is required}\" --firstname Admin --lastname User --role Admin --email admin@example.local || true &&
       airflow connections delete spark_default 2>/dev/null;
       airflow connections add spark_default --conn-type spark --conn-host spark://spark-master --conn-port 7077 --conn-extra '{\"queue\": \"default\"}';
       airflow pools set spark_heavy 1 'Pool giới hạn số job Spark heavy (raw, dbt) chạy song song vào Spark standalone' &&
@@ -817,7 +893,6 @@ services:
       - ../artifacts/run-manifests:/workspace/artifacts/run-manifests
       - ../tests:/workspace/tests:ro
       - ./airflow/dags:/workspace/infra/airflow/dags:ro
-      # airflow-worker dùng docker exec để chạy pool trong pool-runner
       - /var/run/docker.sock:/var/run/docker.sock
     deploy:
       resources:
@@ -839,6 +914,7 @@ services:
         limits:
           memory: 512m
     profiles: ["lakehouse", "all"]
+
 
   dbt:
     <<: *dbt-common
@@ -873,7 +949,7 @@ services:
     build:
       context: ./spark
       dockerfile: Dockerfile
-    image: quant-research/spark:local
+    image: alpha-lakehouse/spark:local
     container_name: spark-master
     depends_on:
       hive-metastore:
@@ -882,9 +958,11 @@ services:
         condition: service_completed_successfully
     environment:
       SPARK_NO_DAEMONIZE: "true"
+      AWS_ACCESS_KEY_ID: ${AWS_ACCESS_KEY_ID}
+      AWS_SECRET_ACCESS_KEY: ${AWS_SECRET_ACCESS_KEY:?AWS_SECRET_ACCESS_KEY is required}
       PYTHONPATH: /workspace
       RUN_MANIFEST_ROOT: /workspace/artifacts/run-manifests
-      RAW_LOCK_DSN: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}
+      RAW_LOCK_DSN: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}@postgres:5432/${POSTGRES_DB}
     ports:
       - "${SPARK_MASTER_UI_PORT:-8082}:8080"
       - "7077:7077"
@@ -896,7 +974,7 @@ services:
       - ../artifacts/run-manifests:/workspace/artifacts/run-manifests
     command: ["/opt/spark/sbin/start-master.sh"]
     networks:
-      - quant-research-net
+      - alpha-lakehouse-net
     healthcheck:
       test: ["CMD", "curl", "-f", "http://localhost:8080"]
       interval: 10s
@@ -909,18 +987,20 @@ services:
     profiles: ["lakehouse", "all"]
 
   spark-worker-1:
-    image: quant-research/spark:local
+    image: alpha-lakehouse/spark:local
     container_name: spark-worker-1
     depends_on:
       spark-master:
         condition: service_healthy
     environment:
       SPARK_NO_DAEMONIZE: "true"
+      AWS_ACCESS_KEY_ID: ${AWS_ACCESS_KEY_ID}
+      AWS_SECRET_ACCESS_KEY: ${AWS_SECRET_ACCESS_KEY:?AWS_SECRET_ACCESS_KEY is required}
       SPARK_WORKER_CORES: "8"
       SPARK_WORKER_MEMORY: "10g"
     command: ["/opt/spark/sbin/start-worker.sh", "spark://spark-master:7077"]
     networks:
-      - quant-research-net
+      - alpha-lakehouse-net
     deploy:
       resources:
         limits:
@@ -928,18 +1008,20 @@ services:
     profiles: ["lakehouse", "all"]
 
   spark-worker-2:
-    image: quant-research/spark:local
+    image: alpha-lakehouse/spark:local
     container_name: spark-worker-2
     depends_on:
       spark-master:
         condition: service_healthy
     environment:
       SPARK_NO_DAEMONIZE: "true"
+      AWS_ACCESS_KEY_ID: ${AWS_ACCESS_KEY_ID}
+      AWS_SECRET_ACCESS_KEY: ${AWS_SECRET_ACCESS_KEY:?AWS_SECRET_ACCESS_KEY is required}
       SPARK_WORKER_CORES: "8"
       SPARK_WORKER_MEMORY: "10g"
     command: ["/opt/spark/sbin/start-worker.sh", "spark://spark-master:7077"]
     networks:
-      - quant-research-net
+      - alpha-lakehouse-net
     deploy:
       resources:
         limits:
@@ -947,18 +1029,20 @@ services:
     profiles: ["lakehouse", "all"]
 
   spark-worker-3:
-    image: quant-research/spark:local
+    image: alpha-lakehouse/spark:local
     container_name: spark-worker-3
     depends_on:
       spark-master:
         condition: service_healthy
     environment:
       SPARK_NO_DAEMONIZE: "true"
+      AWS_ACCESS_KEY_ID: ${AWS_ACCESS_KEY_ID}
+      AWS_SECRET_ACCESS_KEY: ${AWS_SECRET_ACCESS_KEY:?AWS_SECRET_ACCESS_KEY is required}
       SPARK_WORKER_CORES: "8"
       SPARK_WORKER_MEMORY: "10g"
     command: ["/opt/spark/sbin/start-worker.sh", "spark://spark-master:7077"]
     networks:
-      - quant-research-net
+      - alpha-lakehouse-net
     deploy:
       resources:
         limits:
@@ -966,18 +1050,20 @@ services:
     profiles: ["lakehouse", "all"]
 
   spark-worker-4:
-    image: quant-research/spark:local
+    image: alpha-lakehouse/spark:local
     container_name: spark-worker-4
     depends_on:
       spark-master:
         condition: service_healthy
     environment:
       SPARK_NO_DAEMONIZE: "true"
+      AWS_ACCESS_KEY_ID: ${AWS_ACCESS_KEY_ID}
+      AWS_SECRET_ACCESS_KEY: ${AWS_SECRET_ACCESS_KEY:?AWS_SECRET_ACCESS_KEY is required}
       SPARK_WORKER_CORES: "8"
       SPARK_WORKER_MEMORY: "10g"
     command: ["/opt/spark/sbin/start-worker.sh", "spark://spark-master:7077"]
     networks:
-      - quant-research-net
+      - alpha-lakehouse-net
     deploy:
       resources:
         limits:
@@ -985,7 +1071,7 @@ services:
     profiles: ["lakehouse", "all"]
 
   spark-thriftserver:
-    image: quant-research/spark:local
+    image: alpha-lakehouse/spark:local
     container_name: spark-thriftserver
     depends_on:
       spark-master:
@@ -1004,12 +1090,13 @@ services:
         condition: service_completed_successfully
     environment:
       SPARK_NO_DAEMONIZE: "true"
+      AWS_ACCESS_KEY_ID: ${AWS_ACCESS_KEY_ID}
+      AWS_SECRET_ACCESS_KEY: ${AWS_SECRET_ACCESS_KEY:?AWS_SECRET_ACCESS_KEY is required}
     ports:
       - "10000:10000"
-    # Tắt wholeStage codegen vì JVM bị SIGSEGV khi build toàn bộ model; dynamicAllocation nhả executor sau 60 s rảnh
     command: ["/opt/spark/sbin/start-thriftserver.sh", "--master", "spark://spark-master:7077", "--conf", "spark.sql.codegen.wholeStage=false", "--conf", "spark.cores.max=16", "--conf", "spark.executor.cores=4", "--conf", "spark.executor.memory=5g", "--conf", "spark.driver.memory=5g", "--conf", "spark.sql.shuffle.partitions=64", "--conf", "spark.dynamicAllocation.enabled=true", "--conf", "spark.dynamicAllocation.shuffleTracking.enabled=true", "--conf", "spark.dynamicAllocation.minExecutors=0", "--conf", "spark.dynamicAllocation.maxExecutors=4", "--conf", "spark.dynamicAllocation.executorIdleTimeout=60s", "--conf", "spark.dynamicAllocation.shuffleTracking.timeout=600s", "--hiveconf", "hive.server2.enable.doAs=false"]
     networks:
-      - quant-research-net
+      - alpha-lakehouse-net
     healthcheck:
       test: ["CMD-SHELL", "bash -c 'echo > /dev/tcp/localhost/10000'"]
       interval: 10s
@@ -1023,7 +1110,7 @@ services:
     profiles: ["lakehouse", "all"]
 
 networks:
-  quant-research-net:
+  alpha-lakehouse-net:
     driver: bridge
 
 volumes:

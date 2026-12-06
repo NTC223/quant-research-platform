@@ -1,0 +1,84 @@
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: airflow-runtime-env
+  namespace: airflow
+spec:
+  refreshInterval: 1h
+  secretStoreRef:
+    kind: ClusterSecretStore
+    name: vault
+  target:
+    name: airflow-runtime-env
+    creationPolicy: Owner
+  dataFrom:
+    - extract:
+        key: airflow/airflow-runtime-env
+---
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: airflow-fernet-key
+  namespace: airflow
+spec:
+  refreshInterval: 1h
+  secretStoreRef:
+    kind: ClusterSecretStore
+    name: vault
+  target:
+    name: airflow-fernet-key
+    creationPolicy: Owner
+  dataFrom:
+    - extract:
+        key: airflow/airflow-fernet-key
+---
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: airflow-api-secret
+  namespace: airflow
+spec:
+  refreshInterval: 1h
+  secretStoreRef:
+    kind: ClusterSecretStore
+    name: vault
+  target:
+    name: airflow-api-secret
+    creationPolicy: Owner
+  dataFrom:
+    - extract:
+        key: airflow/airflow-api-secret
+---
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: airflow-jwt-secret
+  namespace: airflow
+spec:
+  refreshInterval: 1h
+  secretStoreRef:
+    kind: ClusterSecretStore
+    name: vault
+  target:
+    name: airflow-jwt-secret
+    creationPolicy: Owner
+  dataFrom:
+    - extract:
+        key: airflow/airflow-jwt-secret
+---
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: alpha-ui-basic-auth
+  namespace: airflow
+spec:
+  refreshInterval: 1h
+  secretStoreRef:
+    kind: ClusterSecretStore
+    name: vault
+  target:
+    name: alpha-ui-basic-auth
+    creationPolicy: Owner
+  dataFrom:
+    - extract:
+        key: shared/alpha-ui-basic-auth

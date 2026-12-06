@@ -1,0 +1,13 @@
+{{- if and .Values.redis.enabled .Values.redis.configmap.enabled }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "platform.redis.configmapName" . }}
+  namespace: {{ include "platform.namespace" . }}
+  labels:
+    {{- include "platform.redis.labels" . | nindent 4 }}
+data:
+{{- range $key, $value := .Values.redis.configmap.data }}
+  {{ $key }}: {{ $value | quote }}
+{{- end }}
+{{- end }}

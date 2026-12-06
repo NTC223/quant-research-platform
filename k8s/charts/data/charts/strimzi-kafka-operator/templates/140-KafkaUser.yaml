@@ -1,0 +1,30 @@
+{{- /*
+KafkaUser CRs rendered from .Values.kafka.users.list.
+Three service-account users: api, worker, metrics.
+*/}}
+{{- if and .Values.kafka.enabled .Values.kafka.users.enabled }}
+{{- $kafka := .Values.kafka -}}
+{{- range .Values.kafka.users.list }}
+---
+# v1 (Strimzi chart 1.2.0 — v1beta2 not served)
+apiVersion: kafka.strimzi.io/v1
+kind: KafkaUser
+metadata:
+  name: {{ .name }}
+  namespace: {{ $kafka.namespace }}
+  labels:
+    app.kubernetes.io/name: kafka
+    app.kubernetes.io/instance: {{ $kafka.clusterName }}
+    app.kubernetes.io/managed-by: strimzi
+    strimzi.io/cluster: {{ $kafka.clusterName }}
+spec:
+{{- with .authentication }}
+  authentication:
+{{ toYaml . | indent 4 }}
+{{- end }}
+{{- with .authorization }}
+  authorization:
+{{ toYaml . | indent 4 }}
+{{- end }}
+{{- end }}
+{{- end }}

@@ -1,0 +1,8 @@
+[Unit]
+Description=Ghi sức khoẻ Gluster/Ganesha cho node-exporter (textfile)
+After=glusterd.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/gluster-textfile-exporter.py
+TimeoutStartSec=170

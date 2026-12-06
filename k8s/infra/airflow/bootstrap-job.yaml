@@ -1,0 +1,70 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: airflow-bootstrap
+  namespace: airflow
+spec:
+  backoffLimit: 1
+  template:
+    metadata:
+      name: airflow-bootstrap
+    spec:
+      restartPolicy: Never
+      imagePullSecrets:
+        - name: regcred
+      containers:
+        - name: bootstrap
+          image: 192.168.145.90:5000/alpha-lakehouse/airflow-k8s:3.3.1-python3.11
+          imagePullPolicy: Always
+          envFrom:
+            - secretRef:
+                name: airflow-runtime-env
+          env:
+            - name: AIRFLOW__CORE__AUTH_MANAGER
+              value: airflow.providers.fab.auth_manager.fab_auth_manager.FabAuthManager
+            - name: AIRFLOW__DATABASE__SQL_ALCHEMY_CONN
+              valueFrom:
+                secretKeyRef:
+                  name: alpha-airflow-metadata
+                  key: connection
+            - name: DBT_PROFILES_DIR
+              value: /workspace/analytics/dbt
+            - name: DBT_TARGET_PATH
+              value: /tmp/dbt-target
+            - name: DBT_LOG_PATH
+              value: /tmp/dbt-logs
+          command:
+            - bash
+            - -c
+            - |
+              set -e
+              echo "==> 1. Checking Airflow DB connectivity..."
+              airflow db check
+              echo "==> 2. Creating admin user..."
+              airflow users create \
+                --username admin \
+                --password "$AIRFLOW_API_ADMIN_PASSWORD" \
+                --firstname Admin \
+                --lastname User \
+                --role Admin \
+                --email admin@example.local || true
+              if ! airflow users list -o plain | grep -qw admin; then
+                echo "ERROR: Admin user 'admin' not found after creation" >&2
+                exit 1
+              fi
+              echo "==> 3. Configuring spark_default connection..."
+              airflow connections delete spark_default 2>/dev/null || true
+              airflow connections add spark_default \
+                --conn-type spark \
+                --conn-host spark://spark-master \
+                --conn-port 7077 \
+                --conn-extra '{"queue": "default"}'
+              echo "==> 4. Setting spark_heavy and spark_raw pools..."
+              airflow pools set spark_heavy 1 "Pool giới hạn số job Spark heavy (raw, dbt) chạy song song vào Spark standalone" || true
+              airflow pools set spark_raw 1 "Pool giới hạn số job raw chạy song song vào Spark standalone" || true
+              airflow pools set dbt_thrift 1 "Pool giới hạn các task dbt chạy qua Thriftserver" || true
+              airflow pools set pool_night 1 "Pool tuần tự cho điều phối phiên đêm và gom kết quả" || true
+              airflow pools set pool_batch "${POOL_BATCH_PARALLELISM:-1}" "Pool song song cho các lô tính toán pha B" || true
+              echo "==> 5. Seeding dbt dimension tables..."
+              cd /workspace/analytics/dbt && dbt seed
+              echo "==> Bootstrap completed successfully."

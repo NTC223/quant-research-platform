@@ -1,0 +1,17 @@
+controller:
+  priorityClassName: alpha-critical
+  extraArgs:
+    default-ssl-certificate: ingress-nginx/sunstack-wildcard-tls
+  config:
+    enable-real-ip: "true"
+    forwarded-for-header: CF-Connecting-IP
+    proxy-real-ip-cidr: 172.17.0.0/16
+    proxy-buffer-size: 16k
+  affinity:
+    nodeAffinity:
+      requiredDuringSchedulingIgnoredDuringExecution:
+        nodeSelectorTerms:
+          - matchExpressions:
+              - key: alpha.sunstack.org/site
+                operator: NotIn
+                values: [remote]

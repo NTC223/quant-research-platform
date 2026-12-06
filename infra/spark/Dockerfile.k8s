@@ -1,0 +1,9 @@
+ARG BASE_IMAGE=192.168.145.90:5000/alpha-lakehouse/spark:local
+FROM ${BASE_IMAGE}
+
+COPY pipelines /workspace/pipelines
+COPY packages  /workspace/packages
+COPY configs   /workspace/configs
+COPY contracts /workspace/contracts
+
+RUN chmod -R a+rX /workspace && mkdir -p /workspace/artifacts/run-manifests

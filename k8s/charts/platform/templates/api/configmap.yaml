@@ -1,0 +1,24 @@
+{{- if .Values.api.enabled }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "platform.api.configmapName" . }}
+  namespace: {{ include "platform.namespace" . }}
+  labels:
+    {{- include "platform.api.labels" . | nindent 4 }}
+{{- if .Values.api.configmap.enabled }}
+data:
+{{- range $key, $value := .Values.api.configmap.data }}
+{{- if ne (toString $value) "~placeholder_rendered_in_template~" }}
+  {{ $key }}: {{ $value | quote }}
+{{- end }}
+{{- end }}
+{{- if eq (toString (index .Values.api.configmap.data "CORS_ORIGINS")) "~placeholder_rendered_in_template~" }}
+{{- if .Values.ingress.frontendHost }}
+  CORS_ORIGINS: "https://{{ .Values.ingress.frontendHost }},http://frontend.platform.svc.cluster.local"
+{{- else }}
+  CORS_ORIGINS: "http://frontend.platform.svc.cluster.local"
+{{- end }}
+{{- end }}
+{{- end }}
+{{- end }}

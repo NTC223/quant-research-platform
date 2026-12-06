@@ -1,0 +1,139 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: nfs-server-node-exporter
+  namespace: monitoring
+  labels:
+    app.kubernetes.io/name: nfs-server-node-exporter
+spec:
+  clusterIP: None
+  ports:
+    - name: metrics
+      port: 9100
+      targetPort: 9100
+      protocol: TCP
+---
+apiVersion: v1
+kind: Endpoints
+metadata:
+  name: nfs-server-node-exporter
+  namespace: monitoring
+  labels:
+    app.kubernetes.io/name: nfs-server-node-exporter
+subsets:
+  - addresses:
+      - ip: 192.168.145.100
+        hostname: data-master-1
+      - ip: 192.168.145.101
+        hostname: data-master-2
+      - ip: 192.168.145.102
+        hostname: data-master-3
+    ports:
+      - name: metrics
+        port: 9100
+        protocol: TCP
+---
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: nfs-server-node-exporter
+  namespace: monitoring
+  labels:
+    release: alpha-monitoring
+spec:
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: nfs-server-node-exporter
+  endpoints:
+    - port: metrics
+      interval: 60s
+      relabelings:
+        - sourceLabels: [__meta_kubernetes_endpoint_hostname]
+          targetLabel: instance
+---
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: nfs-server-alerts
+  namespace: monitoring
+  labels:
+    release: alpha-monitoring
+spec:
+  groups:
+    - name: nfs-server
+      rules:
+        - alert: NfsServerDiskUsageHigh
+          expr: |
+            1 - node_filesystem_avail_bytes{job="nfs-server-node-exporter",mountpoint=~"/bricks/.+"}
+              / node_filesystem_size_bytes{job="nfs-server-node-exporter",mountpoint=~"/bricks/.+"} > 0.8
+          for: 10m
+          labels:
+            severity: warning
+          annotations:
+            summary: "Brick {{ $labels.mountpoint }} trên {{ $labels.instance }} (cụm Gluster) đã dùng trên 80%"
+        - alert: NfsServerDiskUsageCritical
+          expr: |
+            1 - node_filesystem_avail_bytes{job="nfs-server-node-exporter",mountpoint=~"/bricks/.+"}
+              / node_filesystem_size_bytes{job="nfs-server-node-exporter",mountpoint=~"/bricks/.+"} > 0.9
+          for: 5m
+          labels:
+            severity: critical
+          annotations:
+            summary: "Brick {{ $labels.mountpoint }} trên {{ $labels.instance }} trên 90% — đầy là service của volume đó dừng ghi"
+        - alert: NfsServerExporterDown
+          expr: |
+            up{job="nfs-server-node-exporter"} == 0 or absent(up{job="nfs-server-node-exporter"})
+          for: 10m
+          labels:
+            severity: warning
+          annotations:
+            summary: "Không scrape được node-exporter trên {{ $labels.instance }} (cụm Gluster) — cảnh báo ổ đang mù"
+        - alert: GlusterBrickOffline
+          expr: |
+            min by (volume, brick) (gluster_brick_online{job="nfs-server-node-exporter"}) == 0
+          for: 3m
+          labels:
+            severity: warning
+          annotations:
+            summary: "Brick {{ $labels.brick }} của {{ $labels.volume }} offline — volume đang chạy thiếu dự phòng"
+        - alert: GlusterSplitBrain
+          expr: |
+            max by (volume) (gluster_split_brain_entries{job="nfs-server-node-exporter"}) > 0
+          for: 5m
+          labels:
+            severity: critical
+          annotations:
+            summary: "{{ $labels.volume }} có {{ $value }} mục split-brain — cần xử lý tay (gluster volume heal ... split-brain)"
+        - alert: GlusterHealPending
+          expr: |
+            max by (volume) (gluster_heal_pending_entries{job="nfs-server-node-exporter"}) > 0
+          for: 30m
+          labels:
+            severity: warning
+          annotations:
+            summary: "{{ $labels.volume }} còn {{ $value }} mục chờ heal suốt 30 phút — heal có thể bị kẹt"
+        - alert: GaneshaDown
+          expr: |
+            ganesha_up{job="nfs-server-node-exporter"} == 0
+          for: 3m
+          labels:
+            severity: warning
+          annotations:
+            summary: "NFS-Ganesha trên {{ $labels.instance }} không chạy — node này không nhận được VIP khi cần"
+        - alert: NfsVipNotSingle
+          expr: |
+            sum(nfs_vip_holder{job="nfs-server-node-exporter"}) != 1
+          for: 2m
+          labels:
+            severity: critical
+          annotations:
+            summary: "VIP NFS 192.168.145.103 đang nằm trên {{ $value }} node (phải đúng 1)"
+        - alert: GlusterMetricsStale
+          expr: |
+            time() - max by (instance) (gluster_collector_last_success_timestamp_seconds{job="nfs-server-node-exporter"}) > 300
+              or absent(gluster_collector_last_success_timestamp_seconds{job="nfs-server-node-exporter"})
+          for: 5m
+          labels:
+            severity: warning
+          annotations:
+            summary: "Không có số liệu sức khoẻ Gluster mới từ {{ $labels.instance }} — cảnh báo Gluster đang mù"

@@ -1,0 +1,15 @@
+area_code: lo
+concepts:
+- name: Country
+  grain: dimension
+  description: Quốc gia chuẩn ISO 3166. Nguồn là seed_iso_3166_country suy ra downstream
+    (std_lo_country).
+  source_endpoints: {}
+  no_source: true
+- name: Exchange Venue
+  grain: dimension
+  description: Sàn giao dịch như một nơi chốn (quyết định Q4 — không phải vai trò
+    pháp nhân).
+  source_endpoints:
+    sharadar:
+    - tickers

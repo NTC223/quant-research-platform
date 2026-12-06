@@ -1,0 +1,127 @@
+unit_tests:
+  - name: security_identifier_fund_from_sfp_has_identifier_rows
+    description: Quỹ SFP có bản ghi định danh sharadar_permaticker, composite_figi, cusip và ticker.
+    model: std_pd_security_identifier
+    given:
+      - input: source('raw', 'raw_sharadar_tickers')
+        rows:
+          - {source_table: SFP, permaticker: 200, ticker: SPY, figi: 'BBG000BDTBL9', cusips: '78462F103', valid_from_run: 2026-10-21, valid_to_run: null}
+      - input: ref('std_pd_security')
+        rows:
+          - {security_id: 'S2FA7A56A040EEF2', first_price_date: 2010-01-01}
+      - input: ref('std_ar_listing')
+        rows:
+          - {security_id: 'S2FA7A56A040EEF2', symbol: 'SPY', valid_from: 2010-01-01, valid_to: null, known_from_basis: 'business_date'}
+    expect:
+      rows:
+        - {security_id: 'S2FA7A56A040EEF2', scheme: 'sharadar_permaticker', identifier_value: '200', valid_from: 2010-01-01, valid_to: null, valid_from_basis: 'assumed_since_ipo'}
+        - {security_id: 'S2FA7A56A040EEF2', scheme: 'composite_figi', identifier_value: 'BBG000BDTBL9', valid_from: 2010-01-01, valid_to: null, valid_from_basis: 'assumed_since_ipo'}
+        - {security_id: 'S2FA7A56A040EEF2', scheme: 'cusip', identifier_value: '78462F103', valid_from: 2010-01-01, valid_to: null, valid_from_basis: 'assumed_since_ipo'}
+        - {security_id: 'S2FA7A56A040EEF2', scheme: 'ticker', identifier_value: 'SPY', valid_from: 2010-01-01, valid_to: null, valid_from_basis: 'business_date'}
+
+  - name: security_identifier_prioritizes_sep_over_sf1_without_duplicate
+    description: >
+      Permaticker 200 xuất hiện ở cả SEP và SF1 với figi khác nhau -> lấy thuộc tính của dòng SEP
+      (BBG000SEP100), không lấy của SF1 (BBG000SF1000) và không sinh dòng trùng.
+    model: std_pd_security_identifier
+    given:
+      - input: source('raw', 'raw_sharadar_tickers')
+        rows:
+          - {source_table: SF1, permaticker: 200, ticker: TSF1, figi: 'BBG000SF1000', cusips: '111111100', valid_from_run: 2026-10-21, valid_to_run: null}
+          - {source_table: SEP, permaticker: 200, ticker: TSEP, figi: 'BBG000SEP100', cusips: '222222100', valid_from_run: 2026-10-21, valid_to_run: null}
+      - input: ref('std_pd_security')
+        rows:
+          - {security_id: 'S2FA7A56A040EEF2', first_price_date: 2015-01-01}
+      - input: ref('std_ar_listing')
+        rows:
+          - {security_id: 'S2FA7A56A040EEF2', symbol: 'TSEP', valid_from: 2015-01-01, valid_to: null, known_from_basis: 'business_date'}
+    expect:
+      rows:
+        - {security_id: 'S2FA7A56A040EEF2', scheme: 'sharadar_permaticker', identifier_value: '200', valid_from: 2015-01-01, valid_to: null, valid_from_basis: 'assumed_since_ipo'}
+        - {security_id: 'S2FA7A56A040EEF2', scheme: 'composite_figi', identifier_value: 'BBG000SEP100', valid_from: 2015-01-01, valid_to: null, valid_from_basis: 'assumed_since_ipo'}
+        - {security_id: 'S2FA7A56A040EEF2', scheme: 'cusip', identifier_value: '222222100', valid_from: 2015-01-01, valid_to: null, valid_from_basis: 'assumed_since_ipo'}
+        - {security_id: 'S2FA7A56A040EEF2', scheme: 'ticker', identifier_value: 'TSEP', valid_from: 2015-01-01, valid_to: null, valid_from_basis: 'business_date'}
+
+  - name: security_identifier_fallback_to_first_seen_when_first_price_date_null
+    description: >
+      Q6 (fix15a): Chứng khoán không có first_price_date (như SF3B) -> valid_from lấy từ ngày
+      lần nạp đầu tiên (first_seen), valid_from_basis ghi 'first_seen_in_tickers'.
+    model: std_pd_security_identifier
+    given:
+      - input: source('raw', 'raw_sharadar_tickers')
+        rows:
+          - {source_table: SF3B, permaticker: 500, ticker: TSF3B, figi: 'BBG000SF3B00', cusips: '333333100', valid_from_run: 2026-10-25, valid_to_run: null}
+      - input: ref('std_pd_security')
+        rows:
+          - {security_id: 'S8718562B65F7EE3', first_price_date: null}
+      - input: ref('std_ar_listing')
+        rows:
+          - {security_id: 'S8718562B65F7EE3', symbol: 'TSF3B', valid_from: 2026-10-25, valid_to: null, known_from_basis: 'first_seen_in_tickers'}
+    expect:
+      rows:
+        - {security_id: 'S8718562B65F7EE3', scheme: 'sharadar_permaticker', identifier_value: '500', valid_from: 2026-10-25, valid_to: null, valid_from_basis: 'first_seen_in_tickers'}
+        - {security_id: 'S8718562B65F7EE3', scheme: 'composite_figi', identifier_value: 'BBG000SF3B00', valid_from: 2026-10-25, valid_to: null, valid_from_basis: 'first_seen_in_tickers'}
+        - {security_id: 'S8718562B65F7EE3', scheme: 'cusip', identifier_value: '333333100', valid_from: 2026-10-25, valid_to: null, valid_from_basis: 'first_seen_in_tickers'}
+        - {security_id: 'S8718562B65F7EE3', scheme: 'ticker', identifier_value: 'TSF3B', valid_from: 2026-10-25, valid_to: null, valid_from_basis: 'first_seen_in_tickers'}
+
+  - name: security_identifier_adds_ticker_when_current_ticker_differs_from_closed_listing
+    description: >
+      fix15e: Khi chứng khoán rời sàn, Sharadar đổi mã hiện tại sang mã OTC/phá sản (PEAR -> PEARQ).
+      Phiên bản listing cuối đóng 2023-04-19, mã hiện tại PEARQ -> thêm dòng ticker PEARQ valid_from 2023-04-19,
+      valid_to null, basis 'current_ticker_after_listing'.
+      Trường hợp mã hiện tại = mã listing cuối thì không thêm dòng mới.
+    model: std_pd_security_identifier
+    given:
+      - input: source('raw', 'raw_sharadar_tickers')
+        rows:
+          - {source_table: SEP, permaticker: 633207, ticker: PEARQ, figi: 'BBG00Z88W9R7', cusips: '70479L107', valid_from_run: 2026-10-30, valid_to_run: null}
+          - {source_table: SEP, permaticker: 200, ticker: SPY, figi: 'BBG000BDTBL9', cusips: '78462F103', valid_from_run: 2026-10-21, valid_to_run: null}
+      - input: ref('std_pd_security')
+        rows:
+          - {security_id: 'S44B81E340C62EFA', first_price_date: 2021-12-06}
+          - {security_id: 'S2FA7A56A040EEF2', first_price_date: 2010-01-01}
+      - input: ref('std_ar_listing')
+        rows:
+          - {security_id: 'S44B81E340C62EFA', symbol: 'PEAR', valid_from: 2021-12-06, valid_to: 2023-04-19, known_from_basis: 'business_date'}
+          - {security_id: 'S2FA7A56A040EEF2', symbol: 'SPY', valid_from: 2010-01-01, valid_to: 2023-01-01, known_from_basis: 'business_date'}
+    expect:
+      rows:
+        - {security_id: 'S44B81E340C62EFA', scheme: 'sharadar_permaticker', identifier_value: '633207', valid_from: 2021-12-06, valid_to: null, valid_from_basis: 'assumed_since_ipo'}
+        - {security_id: 'S44B81E340C62EFA', scheme: 'composite_figi', identifier_value: 'BBG00Z88W9R7', valid_from: 2021-12-06, valid_to: null, valid_from_basis: 'assumed_since_ipo'}
+        - {security_id: 'S44B81E340C62EFA', scheme: 'cusip', identifier_value: '70479L107', valid_from: 2021-12-06, valid_to: null, valid_from_basis: 'assumed_since_ipo'}
+        - {security_id: 'S44B81E340C62EFA', scheme: 'ticker', identifier_value: 'PEAR', valid_from: 2021-12-06, valid_to: 2023-04-19, valid_from_basis: 'business_date'}
+        - {security_id: 'S44B81E340C62EFA', scheme: 'ticker', identifier_value: 'PEARQ', valid_from: 2023-04-19, valid_to: null, valid_from_basis: 'current_ticker_after_listing'}
+        - {security_id: 'S2FA7A56A040EEF2', scheme: 'sharadar_permaticker', identifier_value: '200', valid_from: 2010-01-01, valid_to: null, valid_from_basis: 'assumed_since_ipo'}
+        - {security_id: 'S2FA7A56A040EEF2', scheme: 'composite_figi', identifier_value: 'BBG000BDTBL9', valid_from: 2010-01-01, valid_to: null, valid_from_basis: 'assumed_since_ipo'}
+        - {security_id: 'S2FA7A56A040EEF2', scheme: 'cusip', identifier_value: '78462F103', valid_from: 2010-01-01, valid_to: null, valid_from_basis: 'assumed_since_ipo'}
+        - {security_id: 'S2FA7A56A040EEF2', scheme: 'ticker', identifier_value: 'SPY', valid_from: 2010-01-01, valid_to: 2023-01-01, valid_from_basis: 'business_date'}
+
+  - name: security_identifier_current_ticker_is_trimmed
+    description: >
+      Nợ nhỏ plan B ERD: mã hiện tại của Sharadar có khoảng trắng thừa thì dòng current_ticker_after_listing ghi mã
+      đã trim, và so với mã listing cuối sau khi trim (' SPY ' trùng 'SPY' nên không thêm dòng).
+    model: std_pd_security_identifier
+    given:
+      - input: source('raw', 'raw_sharadar_tickers')
+        rows:
+          - {source_table: SEP, permaticker: 633207, ticker: ' PEARQ ', figi: 'BBG00Z88W9R7', cusips: '70479L107', valid_from_run: 2026-10-30, valid_to_run: null}
+          - {source_table: SEP, permaticker: 200, ticker: ' SPY ', figi: 'BBG000BDTBL9', cusips: '78462F103', valid_from_run: 2026-10-21, valid_to_run: null}
+      - input: ref('std_pd_security')
+        rows:
+          - {security_id: 'S44B81E340C62EFA', first_price_date: 2021-12-06}
+          - {security_id: 'S2FA7A56A040EEF2', first_price_date: 2010-01-01}
+      - input: ref('std_ar_listing')
+        rows:
+          - {security_id: 'S44B81E340C62EFA', symbol: 'PEAR', valid_from: 2021-12-06, valid_to: 2023-04-19, known_from_basis: 'business_date'}
+          - {security_id: 'S2FA7A56A040EEF2', symbol: 'SPY', valid_from: 2010-01-01, valid_to: 2023-01-01, known_from_basis: 'business_date'}
+    expect:
+      rows:
+        - {security_id: 'S44B81E340C62EFA', scheme: 'sharadar_permaticker', identifier_value: '633207', valid_from: 2021-12-06, valid_to: null, valid_from_basis: 'assumed_since_ipo'}
+        - {security_id: 'S44B81E340C62EFA', scheme: 'composite_figi', identifier_value: 'BBG00Z88W9R7', valid_from: 2021-12-06, valid_to: null, valid_from_basis: 'assumed_since_ipo'}
+        - {security_id: 'S44B81E340C62EFA', scheme: 'cusip', identifier_value: '70479L107', valid_from: 2021-12-06, valid_to: null, valid_from_basis: 'assumed_since_ipo'}
+        - {security_id: 'S44B81E340C62EFA', scheme: 'ticker', identifier_value: 'PEAR', valid_from: 2021-12-06, valid_to: 2023-04-19, valid_from_basis: 'business_date'}
+        - {security_id: 'S44B81E340C62EFA', scheme: 'ticker', identifier_value: 'PEARQ', valid_from: 2023-04-19, valid_to: null, valid_from_basis: 'current_ticker_after_listing'}
+        - {security_id: 'S2FA7A56A040EEF2', scheme: 'sharadar_permaticker', identifier_value: '200', valid_from: 2010-01-01, valid_to: null, valid_from_basis: 'assumed_since_ipo'}
+        - {security_id: 'S2FA7A56A040EEF2', scheme: 'composite_figi', identifier_value: 'BBG000BDTBL9', valid_from: 2010-01-01, valid_to: null, valid_from_basis: 'assumed_since_ipo'}
+        - {security_id: 'S2FA7A56A040EEF2', scheme: 'cusip', identifier_value: '78462F103', valid_from: 2010-01-01, valid_to: null, valid_from_basis: 'assumed_since_ipo'}
+        - {security_id: 'S2FA7A56A040EEF2', scheme: 'ticker', identifier_value: 'SPY', valid_from: 2010-01-01, valid_to: 2023-01-01, valid_from_basis: 'business_date'}

@@ -1,0 +1,16 @@
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: alpha-ui-basic-auth
+  namespace: data
+spec:
+  refreshInterval: 1h
+  secretStoreRef:
+    kind: ClusterSecretStore
+    name: vault
+  target:
+    name: alpha-ui-basic-auth
+    creationPolicy: Owner
+  dataFrom:
+    - extract:
+        key: shared/alpha-ui-basic-auth

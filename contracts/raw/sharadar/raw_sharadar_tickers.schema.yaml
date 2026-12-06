@@ -1,0 +1,161 @@
+dataset: raw_sharadar_tickers
+layer: raw
+source: sharadar
+source_endpoint: tickers
+target_table: lakehouse.raw.raw_sharadar_tickers
+grain: one row per (source_table, permaticker) per version (valid_from_run, valid_to_run)
+payload:
+  format: csv
+columns:
+- name: source_table
+  source: table
+  type: string
+  nullable: false
+- name: permaticker
+  source: permaticker
+  type: bigint
+  nullable: false
+- name: ticker
+  source: ticker
+  type: string
+  nullable: false
+- name: name
+  source: name
+  type: string
+  nullable: true
+- name: exchange
+  source: exchange
+  type: string
+  nullable: true
+- name: isdelisted
+  source: isdelisted
+  type: string
+  nullable: true
+- name: category
+  source: category
+  type: string
+  nullable: true
+- name: cusips
+  source: cusips
+  type: string
+  nullable: true
+- name: siccode
+  source: siccode
+  type: bigint
+  nullable: true
+- name: sicsector
+  source: sicsector
+  type: string
+  nullable: true
+- name: sicindustry
+  source: sicindustry
+  type: string
+  nullable: true
+- name: figi
+  source: figi
+  type: string
+  nullable: true
+- name: famaindustry
+  source: famaindustry
+  type: string
+  nullable: true
+- name: sector
+  source: sector
+  type: string
+  nullable: true
+- name: industry
+  source: industry
+  type: string
+  nullable: true
+- name: scalemarketcap
+  source: scalemarketcap
+  type: string
+  nullable: true
+- name: scalerevenue
+  source: scalerevenue
+  type: string
+  nullable: true
+- name: relatedtickers
+  source: relatedtickers
+  type: string
+  nullable: true
+- name: currency
+  source: currency
+  type: string
+  nullable: true
+- name: location
+  source: location
+  type: string
+  nullable: true
+- name: lastupdated
+  source: lastupdated
+  type: date
+  nullable: true
+- name: firstadded
+  source: firstadded
+  type: date
+  nullable: true
+- name: firstpricedate
+  source: firstpricedate
+  type: date
+  nullable: true
+- name: lastpricedate
+  source: lastpricedate
+  type: date
+  nullable: true
+- name: firstquarter
+  source: firstquarter
+  type: string
+  nullable: true
+- name: lastquarter
+  source: lastquarter
+  type: string
+  nullable: true
+- name: secfilings
+  source: secfilings
+  type: string
+  nullable: true
+- name: companysite
+  source: companysite
+  type: string
+  nullable: true
+metadata_columns:
+- name: source
+  type: string
+  nullable: false
+- name: source_endpoint
+  type: string
+  nullable: false
+- name: requested_at
+  type: timestamp
+  nullable: false
+- name: landing_key
+  type: string
+  nullable: false
+- name: origin_date
+  type: date
+  nullable: false
+- name: attr_hash
+  type: bigint
+  nullable: false
+- name: load_mode
+  type: string
+  nullable: false
+- name: valid_from_run
+  type: date
+  nullable: false
+- name: valid_to_run
+  type: date
+  nullable: true
+primary_key:
+- source_table
+- permaticker
+- ticker
+scd2:
+  key:
+  - source_table
+  - permaticker
+  origin_column: null
+  volatile_columns:
+  - lastupdated
+  reference: true

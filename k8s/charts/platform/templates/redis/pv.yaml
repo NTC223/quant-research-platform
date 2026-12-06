@@ -1,0 +1,30 @@
+{{- if and .Values.redis.enabled .Values.redis.pv.enabled }}
+apiVersion: v1
+kind: PersistentVolume
+metadata:
+  name: {{ include "platform.redis.pvcName" . }}-pv
+  labels:
+    {{- include "platform.redis.labels" . | nindent 4 }}
+spec:
+  capacity:
+    storage: {{ .Values.redis.pv.capacity }}
+  accessModes:
+    {{- range .Values.redis.pv.accessModes }}
+    - {{ . }}
+    {{- end }}
+  persistentVolumeReclaimPolicy: {{ .Values.redis.pv.reclaimPolicy }}
+  storageClassName: {{ .Values.redis.pv.storageClassName }}
+  {{- if .Values.redis.pv.nfs.enabled }}
+  {{- with .Values.redis.pv.nfs.mountOptions }}
+  mountOptions:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+  nfs:
+    path: {{ .Values.redis.pv.nfs.path }}
+    server: {{ .Values.redis.pv.nfs.server }}
+  {{- else }}
+  hostPath:
+    path: {{ .Values.redis.pv.hostPath.path }}
+    type: {{ .Values.redis.pv.hostPath.type }}
+  {{- end }}
+{{- end }}

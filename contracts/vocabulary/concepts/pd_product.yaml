@@ -1,0 +1,32 @@
+area_code: pd
+concepts:
+- name: Security
+  grain: dimension
+  description: 'Công cụ tài chính được chào bán, định danh bằng isin/cusip. Cổ phiếu
+    phổ thông, ADR và chứng chỉ quỹ dùng CHUNG bảng này, phân biệt bằng cột securityType/isEtf/isAdr/isFund.
+
+    '
+  source_endpoints:
+    sharadar:
+    - tickers
+- name: Security Identifier
+  grain: dimension
+  description: CUSIP, FIGI của chứng khoán.
+  source_endpoints:
+    sharadar:
+    - tickers
+- name: Market Index
+  grain: dimension
+  description: Rổ chỉ số thị trường. Danh mục hằng số khai báo trong CTE declared
+    của std_pd_market_index.
+  source_endpoints: {}
+  no_source: true
+- name: Share Count Observation
+  grain: daily_fact
+  description: 'Số cổ phiếu lưu hành và số cổ phiếu tự do chuyển nhượng tại một ngày.
+    Là đầu vào bắt buộc để tính vốn hoá (quyết định Q5).
+
+    '
+  source_endpoints:
+    sharadar:
+    - fundamentals

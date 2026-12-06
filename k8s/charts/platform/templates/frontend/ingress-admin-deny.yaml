@@ -1,0 +1,26 @@
+{{- if and .Values.frontend.enabled .Values.frontend.ingress.enabled .Values.frontend.adminDenyIngress.enabled }}
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: {{ .Values.frontend.adminDenyIngress.name }}
+  namespace: {{ include "platform.namespace" . }}
+  labels:
+    {{- include "platform.frontend.labels" . | nindent 4 }}
+  annotations:
+    nginx.ingress.kubernetes.io/denylist-source-range: "0.0.0.0/0"
+spec:
+  ingressClassName: {{ .Values.frontend.ingress.className }}
+  rules:
+    - host: {{ .Values.frontend.ingress.host | quote }}
+      http:
+        paths:
+          {{- range .Values.frontend.adminDenyIngress.paths }}
+          - path: {{ . }}
+            pathType: Prefix
+            backend:
+              service:
+                name: {{ include "platform.frontend.serviceName" $ }}
+                port:
+                  number: {{ $.Values.frontend.service.port }}
+          {{- end }}
+{{- end }}

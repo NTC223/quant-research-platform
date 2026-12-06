@@ -1,0 +1,65 @@
+apiVersion: v1
+kind: PersistentVolume
+metadata:
+  name: alpha-airflow-run-manifests-pv
+spec:
+  capacity:
+    storage: 2Gi
+  accessModes:
+    - ReadWriteMany
+  persistentVolumeReclaimPolicy: Retain
+  storageClassName: nfs-storage
+  claimRef:
+    namespace: airflow
+    name: airflow-run-manifests
+  mountOptions:
+    - nfsvers=4.1
+  nfs:
+    server: 192.168.145.103
+    path: /devops/run-manifests
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: airflow-run-manifests
+  namespace: airflow
+spec:
+  accessModes:
+    - ReadWriteMany
+  storageClassName: nfs-storage
+  resources:
+    requests:
+      storage: 2Gi
+---
+apiVersion: v1
+kind: PersistentVolume
+metadata:
+  name: alpha-airflow-logs-pv
+spec:
+  capacity:
+    storage: 5Gi
+  accessModes:
+    - ReadWriteMany
+  persistentVolumeReclaimPolicy: Retain
+  storageClassName: nfs-storage
+  claimRef:
+    namespace: airflow
+    name: airflow-logs
+  mountOptions:
+    - nfsvers=4.1
+  nfs:
+    server: 192.168.145.103
+    path: /devops/airflow-logs
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: airflow-logs
+  namespace: airflow
+spec:
+  accessModes:
+    - ReadWriteMany
+  storageClassName: nfs-storage
+  resources:
+    requests:
+      storage: 5Gi

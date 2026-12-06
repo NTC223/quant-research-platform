@@ -1,0 +1,49 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: __NAME__
+  namespace: airflow
+  labels:
+    app.kubernetes.io/name: dbt-runner
+spec:
+  backoffLimit: 0
+  ttlSecondsAfterFinished: 86400
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: dbt-runner
+    spec:
+      restartPolicy: Never
+      serviceAccountName: alpha-airflow-worker
+      imagePullSecrets:
+        - name: regcred
+      containers:
+        - name: ops
+          image: __IMAGE__
+          imagePullPolicy: Always
+          resources:
+            requests: {cpu: 250m, memory: 1Gi}
+            limits: {cpu: "2", memory: 3Gi}
+          envFrom:
+            - secretRef:
+                name: airflow-runtime-env
+          env:
+            - {name: OPS_CMD_B64, value: "__CMD_B64__"}
+            - {name: COLUMN_OP_RUNTIME, value: k8s}
+            - {name: DBT_PROFILES_DIR, value: /workspace/analytics/dbt}
+            - {name: DBT_TARGET_PATH, value: /tmp/dbt-target}
+            - {name: DBT_LOG_PATH, value: /tmp/dbt-logs}
+            - {name: AWS_ENDPOINT_URL, value: "http://minio:9000"}
+            - {name: AWS_REGION, value: us-east-1}
+            - {name: PYICEBERG_CATALOG__DEFAULT__TYPE, value: hive}
+            - {name: PYICEBERG_CATALOG__DEFAULT__URI, value: "thrift://hive-metastore:9083"}
+            - {name: PYICEBERG_CATALOG__DEFAULT__S3__ENDPOINT, value: "http://minio:9000"}
+          command:
+            - bash
+            - -c
+            - >-
+              export PYTHONPATH=/workspace:/workspace/packages;
+              cd /workspace/analytics/dbt &&
+              VARS="$(cd /workspace && python -m pipelines.modeling.universe_vars)" &&
+              dbt() { python -m pipelines.modeling.dbt_retry -- "$@"; } &&
+              eval "$(printf '%s' "$OPS_CMD_B64" | base64 -d)"

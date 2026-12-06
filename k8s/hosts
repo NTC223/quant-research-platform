@@ -1,0 +1,31 @@
+192.168.145.93 alpha.sunstack.org
+
+192.168.145.93 auth.sunstack.org
+
+192.168.145.93 keycloak.sunstack.org
+
+192.168.145.93 airflow.sunstack.org
+
+192.168.145.93 flower.sunstack.org
+
+192.168.145.93 minio.sunstack.org
+
+192.168.145.93 spark.sunstack.org
+
+192.168.145.93 trino.sunstack.org
+
+192.168.145.93 grafana.sunstack.org
+
+192.168.145.93 vault.sunstack.org
+
+192.168.145.93 portal.sunstack.org
+
+192.168.145.93 login.sunstack.org
+
+192.168.145.93 rancher.sunstack.org
+
+192.168.145.93 gitlab.sunstack.org
+
+192.168.145.93 mcp.sunstack.org
+
+192.168.145.93 superset.sunstack.org

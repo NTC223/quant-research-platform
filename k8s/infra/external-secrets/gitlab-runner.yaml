@@ -1,0 +1,118 @@
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: runner-build-token
+  namespace: gitlab-runner
+spec:
+  refreshInterval: 1h
+  secretStoreRef:
+    kind: ClusterSecretStore
+    name: vault
+  target:
+    name: runner-build-token
+    creationPolicy: Owner
+    template:
+      data:
+        runner-token: "{{ .runner_token }}"
+        runner-registration-token: ""
+  data:
+    - secretKey: runner_token
+      remoteRef:
+        key: gitlab-runner/build-token
+        property: runner-token
+---
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: runner-deploy-token
+  namespace: gitlab-runner
+spec:
+  refreshInterval: 1h
+  secretStoreRef:
+    kind: ClusterSecretStore
+    name: vault
+  target:
+    name: runner-deploy-token
+    creationPolicy: Owner
+    template:
+      data:
+        runner-token: "{{ .runner_token }}"
+        runner-registration-token: ""
+  data:
+    - secretKey: runner_token
+      remoteRef:
+        key: gitlab-runner/deploy-token
+        property: runner-token
+---
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: registry-push
+  namespace: ci-jobs
+spec:
+  refreshInterval: 1h
+  secretStoreRef:
+    kind: ClusterSecretStore
+    name: vault
+  target:
+    name: registry-push
+    creationPolicy: Owner
+    template:
+      type: kubernetes.io/dockerconfigjson
+      data:
+        .dockerconfigjson: '{{ dict "auths" (dict "192.168.145.90:5000" (dict "username" .username "password" .password "auth" (printf "%s:%s" .username .password | b64enc))) | toJson }}'
+  data:
+    - secretKey: username
+      remoteRef:
+        key: gitlab-runner/registry-push
+        property: username
+    - secretKey: password
+      remoteRef:
+        key: gitlab-runner/registry-push
+        property: password
+---
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: preprod-kubeconfig
+  namespace: ci-deploy
+spec:
+  refreshInterval: 1h
+  secretStoreRef:
+    kind: ClusterSecretStore
+    name: vault
+  target:
+    name: preprod-kubeconfig
+    creationPolicy: Owner
+  data:
+    - secretKey: kubeconfig
+      remoteRef:
+        key: gitlab-runner/preprod-kubeconfig
+        property: kubeconfig
+---
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: preprod-test-creds
+  namespace: ci-deploy
+spec:
+  refreshInterval: 1h
+  secretStoreRef:
+    kind: ClusterSecretStore
+    name: vault
+  target:
+    name: preprod-test-creds
+    creationPolicy: Owner
+  data:
+    - secretKey: CLIENT_ID
+      remoteRef:
+        key: auth/oauth2-proxy-client-secret
+        property: client-id
+    - secretKey: CLIENT_SECRET
+      remoteRef:
+        key: auth/oauth2-proxy-client-secret
+        property: client-secret
+    - secretKey: LOADTEST_PASSWORD
+      remoteRef:
+        key: gitlab-runner/loadtest
+        property: password

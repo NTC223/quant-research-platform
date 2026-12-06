@@ -17,12 +17,12 @@
 
     <property>
         <name>fs.s3a.access.key</name>
-        <value>alpha_minio</value>
+        <value>${env.AWS_ACCESS_KEY_ID}</value>
     </property>
 
     <property>
         <name>fs.s3a.secret.key</name>
-        <value>alpha_minio_password</value>
+        <value>${env.AWS_SECRET_ACCESS_KEY}</value>
     </property>
 
     <property>

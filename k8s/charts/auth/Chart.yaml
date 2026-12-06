@@ -1,0 +1,36 @@
+apiVersion: v2
+name: auth
+description: |
+  Auth namespace Helm chart (namespace `auth`) — Keycloak IdP + oauth2-proxy
+  reverse-proxy cho alpha-lakehouse-platform.
+
+  Wrapper chart: bao gồm Bitnami Keycloak + oauth2-proxy làm subcharts.
+  Cài: `helm dependency update ./k8s/charts/auth`
+type: application
+
+version: 0.1.0
+appVersion: "1.0.0"
+
+keywords:
+  - kubernetes
+  - alpha-lakehouse
+  - auth
+  - keycloak
+  - oauth2-proxy
+
+dependencies:
+  - name: keycloak
+    version: "25.2.0"
+    repository: "file://charts/keycloak"
+    condition: keycloak.enabled
+    alias: keycloak
+  - name: oauth2-proxy
+    version: "10.7.0"
+    repository: "file://charts/oauth2-proxy"
+    condition: oauth2proxy.enabled
+    alias: oauth2proxy
+  - name: oauth2-proxy
+    version: "10.7.0"
+    repository: "file://charts/oauth2-proxy"
+    condition: oauth2proxyinternal.enabled
+    alias: oauth2proxyinternal

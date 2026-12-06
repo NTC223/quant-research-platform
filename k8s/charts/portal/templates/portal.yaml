@@ -1,0 +1,82 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: portal
+  namespace: {{ .Release.Namespace }}
+  labels:
+    app.kubernetes.io/name: portal
+    {{- include "portal.labels" . | nindent 4 }}
+spec:
+  replicas: {{ .Values.portal.replicaCount }}
+  revisionHistoryLimit: 3
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: portal
+      app.kubernetes.io/instance: {{ .Release.Name }}
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 1
+      maxUnavailable: 0
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: portal
+        app.kubernetes.io/instance: {{ .Release.Name }}
+    spec:
+      imagePullSecrets:
+        {{- toYaml .Values.imagePullSecrets | nindent 8 }}
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1001
+      containers:
+        - name: portal
+          image: "{{ .Values.portal.image.repository }}:{{ .Values.portal.image.tag }}"
+          imagePullPolicy: {{ .Values.portal.image.pullPolicy }}
+          ports:
+            - containerPort: {{ .Values.portal.port }}
+              name: http
+              protocol: TCP
+          resources:
+            {{- toYaml .Values.portal.resources | nindent 12 }}
+          securityContext:
+            allowPrivilegeEscalation: false
+          startupProbe:
+            httpGet:
+              path: /
+              port: {{ .Values.portal.port }}
+            periodSeconds: {{ .Values.portal.startupProbe.periodSeconds }}
+            failureThreshold: {{ .Values.portal.startupProbe.failureThreshold }}
+          readinessProbe:
+            httpGet:
+              path: /
+              port: {{ .Values.portal.port }}
+            initialDelaySeconds: {{ .Values.portal.readinessProbe.initialDelaySeconds }}
+            periodSeconds: {{ .Values.portal.readinessProbe.periodSeconds }}
+            failureThreshold: {{ .Values.portal.readinessProbe.failureThreshold }}
+          livenessProbe:
+            httpGet:
+              path: /
+              port: {{ .Values.portal.port }}
+            initialDelaySeconds: {{ .Values.portal.livenessProbe.initialDelaySeconds }}
+            periodSeconds: {{ .Values.portal.livenessProbe.periodSeconds }}
+            failureThreshold: {{ .Values.portal.livenessProbe.failureThreshold }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: portal
+  namespace: {{ .Release.Namespace }}
+  labels:
+    app.kubernetes.io/name: portal
+    {{- include "portal.labels" . | nindent 4 }}
+spec:
+  type: ClusterIP
+  ports:
+    - name: http
+      port: {{ .Values.portal.port }}
+      protocol: TCP
+      targetPort: {{ .Values.portal.port }}
+  selector:
+    app.kubernetes.io/name: portal
+    app.kubernetes.io/instance: {{ .Release.Name }}

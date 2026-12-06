@@ -1,0 +1,76 @@
+imagePullSecrets:
+  - name: regcred
+
+iam:
+  replicaCount: 2
+  priorityClassName: alpha-critical
+  image:
+    repository: 192.168.145.90:5000/alpha-platform/iam
+    tag: latest
+    pullPolicy: IfNotPresent
+  port: 8000
+  config:
+    IAM_KEYCLOAK_BASE_URL: http://alpha-auth-keycloak.auth.svc.cluster.local
+    IAM_OAUTH2_AUTH_URL: http://alpha-auth-oauth2proxyinternal.auth.svc.cluster.local:4180/oauth2/auth
+  resources:
+    requests:
+      cpu: 50m
+      memory: 128Mi
+    limits:
+      cpu: 300m
+      memory: 256Mi
+  startupProbe:
+    periodSeconds: 3
+    failureThreshold: 30
+  readinessProbe:
+    initialDelaySeconds: 3
+    periodSeconds: 10
+    failureThreshold: 3
+  livenessProbe:
+    initialDelaySeconds: 15
+    periodSeconds: 20
+    failureThreshold: 3
+
+portal:
+  replicaCount: 1
+  image:
+    repository: 192.168.145.90:5000/alpha-platform/portal
+    tag: latest
+    pullPolicy: IfNotPresent
+  port: 3000
+  resources:
+    requests:
+      cpu: 50m
+      memory: 64Mi
+    limits:
+      cpu: 200m
+      memory: 256Mi
+  startupProbe:
+    periodSeconds: 5
+    failureThreshold: 30
+  readinessProbe:
+    initialDelaySeconds: 5
+    periodSeconds: 10
+    failureThreshold: 3
+  livenessProbe:
+    initialDelaySeconds: 15
+    periodSeconds: 20
+    failureThreshold: 3
+
+ingress:
+  className: nginx
+  host: portal.sunstack.org
+  authUrl: http://iam.portal.svc.cluster.local:8000/authn
+  authSignin: https://portal.sunstack.org/oauth2/start?rd=$scheme://$host$escaped_request_uri
+  authResponseHeaders: X-Auth-Request-User,X-Auth-Request-Email,X-Auth-Request-Preferred-Username,X-Auth-Request-Groups
+  proxyBufferSize: 16k
+
+externalSecret:
+  enabled: true
+  storeName: vault
+  refreshInterval: 1h
+  key: portal/iam-secret
+
+iamSecret:
+  databaseUrl: ""
+  keycloakClientSecret: ""

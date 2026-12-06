@@ -1,0 +1,95 @@
+unit_tests:
+  - name: fam_benchmark_total_return_snaps_events_and_takes_latest_versions
+    description: >
+      Step 1 Task 4. Bars (security_id S118691, 2026): 03-02 100, 03-03 102, 03-04 51.5, 03-06 100, 03-09 99;
+      thêm phiên bản thứ hai của 03-03 (known_from 03-05, raw_close 102) — không được sinh dòng trùng.
+      Events: dividend 1.0 ngày 03-03; split numerator 2, denominator 1 ngày 03-04; dividend 1.0 ngày 03-07 (Thứ Bảy).
+      std_cm_next_trading_day: (03-03->03-03), (03-04->03-04), (03-07->03-09).
+      Expect log_return: 03-02 NULL; 03-03 ln(1.03); 03-04 ln(51.5/51); 03-06 ln(100/51.5); 03-09 0.0.
+    model: __fam_benchmark
+    overrides:
+      macros:
+        is_incremental: false
+    given:
+      - input: source('raw', 'raw_sharadar_funds')
+        rows:
+          - {ticker: SPY, permaticker: 118691}
+      - input: ref('std_pd_security_identifier')
+        rows:
+          - {scheme: sharadar_permaticker, identifier_value: '118691', security_id: S118691}
+      - input: ref('std_tx_daily_price_bar')
+        rows:
+          - {security_id: S118691, trade_date: 2026-03-02, raw_close: 100.0, known_from: 2026-03-02, source_run_date: 2026-03-02}
+          - {security_id: S118691, trade_date: 2026-03-03, raw_close: 102.0, known_from: 2026-03-03, source_run_date: 2026-03-03}
+          - {security_id: S118691, trade_date: 2026-03-03, raw_close: 102.0, known_from: 2026-03-05, source_run_date: 2026-03-05}
+          - {security_id: S118691, trade_date: 2026-03-04, raw_close: 51.5, known_from: 2026-03-04, source_run_date: 2026-03-04}
+          - {security_id: S118691, trade_date: 2026-03-06, raw_close: 100.0, known_from: 2026-03-06, source_run_date: 2026-03-06}
+          - {security_id: S118691, trade_date: 2026-03-09, raw_close: 99.0, known_from: 2026-03-09, source_run_date: 2026-03-09}
+      - input: ref('std_ev_stock_split')
+        rows:
+          - {security_id: S118691, split_effective_date: 2026-03-04, numerator: 2.0, denominator: 1.0, known_from: 2026-03-04, source_run_date: 2026-03-04}
+      - input: ref('std_ev_cash_dividend')
+        rows:
+          - {security_id: S118691, ex_dividend_date: 2026-03-03, dividend: 1.0, known_from: 2026-03-03, source_run_date: 2026-03-03}
+          - {security_id: S118691, ex_dividend_date: 2026-03-07, dividend: 1.0, known_from: 2026-03-07, source_run_date: 2026-03-07}
+      - input: ref('std_pd_security')
+        rows:
+          - {security_id: S118691, issuer_category: 'Stock'}
+    expect:
+      rows:
+        - {date: 2026-03-02, log_return: null}
+        - {date: 2026-03-03, log_return: 0.02955880224154443}
+        - {date: 2026-03-04, log_return: 0.009756174945364656}
+        - {date: 2026-03-06, log_return: 0.6635883783184009}
+        - {date: 2026-03-09, log_return: 0.0}
+
+  - name: fam_benchmark_incremental_reads_one_row_lookback
+    description: >
+      Incremental (recompute_from = 2026-03-01). Bar 2026-02-27 (100.0) nằm trước recompute_from,
+      được đọc vào nhờ lookback_rows = 1 để tính return của 2026-03-02 (105.0) -> log_return = ln(1.05).
+      Dòng 2026-02-27 bị lọc bỏ ở kết quả cuối (date >= recompute_from).
+    model: __fam_benchmark
+    overrides:
+      macros:
+        is_incremental: true
+      vars:
+        recompute_from: '2026-03-01'
+    given:
+      - input: source('raw', 'raw_sharadar_funds')
+        rows:
+          - {ticker: SPY, permaticker: 118691}
+      - input: ref('std_pd_security_identifier')
+        rows:
+          - {scheme: sharadar_permaticker, identifier_value: '118691', security_id: S118691}
+      - input: ref('std_tx_daily_price_bar')
+        rows:
+          - {security_id: S118691, trade_date: 2026-02-27, raw_close: 100.0, known_from: 2026-02-27, source_run_date: 2026-02-27}
+          - {security_id: S118691, trade_date: 2026-03-02, raw_close: 105.0, known_from: 2026-03-02, source_run_date: 2026-03-02}
+      - input: ref('std_ev_stock_split')
+        format: sql
+        rows: |
+          select cast(null as string) as security_id, cast(null as date) as split_effective_date,
+                 cast(null as double) as numerator, cast(null as double) as denominator,
+                 cast(null as date) as known_from, cast(null as date) as source_run_date
+          where 1 = 0
+      - input: ref('std_ev_cash_dividend')
+        format: sql
+        rows: |
+          select cast(null as string) as security_id, cast(null as date) as ex_dividend_date,
+                 cast(null as double) as dividend,
+                 cast(null as date) as known_from, cast(null as date) as source_run_date
+          where 1 = 0
+      - input: ref('std_pd_security')
+        format: sql
+        rows: |
+          select cast(null as string) as security_id, cast(null as string) as issuer_category
+          where 1 = 0
+      - input: this
+        format: sql
+        rows: |
+          select cast(null as date) as date,
+                 cast(null as double) as log_return, cast(null as timestamp) as loaded_at
+          where 1 = 0
+    expect:
+      rows:
+        - {date: 2026-03-02, log_return: 0.04879016416943205}

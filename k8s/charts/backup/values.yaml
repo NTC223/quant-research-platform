@@ -1,0 +1,37 @@
+s3:
+  bucket: sunstack-k8s-backup-7f3b
+  region: ap-southeast-1
+
+images:
+  etcd: 192.168.145.90:5000/registry.k8s.io/etcd:3.5.15-0
+  awscli: 192.168.145.90:5000/docker.io/amazon/aws-cli:2.37.6
+  heartbeat: 192.168.145.90:5000/docker.io/alpine/k8s:1.30.14
+
+imagePullSecrets:
+  - name: regcred
+
+etcd:
+  nodeName: k8s-master-1
+  certDir: /etc/kubernetes/pki/etcd
+  pkiDir: /etc/kubernetes/pki
+  pkiFiles:
+    - ca.crt
+    - ca.key
+    - sa.key
+    - sa.pub
+    - front-proxy-ca.crt
+    - front-proxy-ca.key
+    - etcd/ca.crt
+    - etcd/ca.key
+  schedule: "0 */6 * * *"
+  startingDeadlineSeconds: 21600
+  scratchSizeLimit: 2Gi
+
+velero:
+  namespace: velero
+  scheduleName: velero-daily
+  heartbeatSchedule: "0 21 * * *"
+  expectedVolumes: 6
+
+alerts:
+  prometheusReleaseLabel: alpha-monitoring

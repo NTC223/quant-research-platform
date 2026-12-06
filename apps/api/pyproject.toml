@@ -50,13 +50,13 @@ python_functions = ["test_*"]
 target-version = "py311"
 line-length = 100
 select = [
-    "E",   # pycodestyle errors
-    "W",   # pycodestyle warnings
-    "F",   # pyflakes
-    "I",   # isort
-    "C",   # flake8-comprehensions
-    "B",   # flake8-bugbear
-    "RUF", # Ruff-specific rules
+    "E",
+    "W",
+    "F",
+    "I",
+    "C",
+    "B",
+    "RUF",
 ]
 ignore = ["E501", "B008"]
 

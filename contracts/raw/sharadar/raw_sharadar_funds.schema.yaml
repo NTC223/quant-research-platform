@@ -1,0 +1,96 @@
+dataset: raw_sharadar_funds
+layer: raw
+source: sharadar
+source_endpoint: funds
+target_table: lakehouse.raw.raw_sharadar_funds
+grain: one row per (permaticker, date) per version (valid_from_run, valid_to_run)
+payload:
+  format: csv
+columns:
+- name: ticker
+  source: ticker
+  type: string
+  nullable: false
+- name: date
+  source: date
+  type: date
+  nullable: false
+- name: split_adj_open
+  source: open
+  type: double
+  nullable: true
+- name: split_adj_high
+  source: high
+  type: double
+  nullable: true
+- name: split_adj_low
+  source: low
+  type: double
+  nullable: true
+- name: split_adj_close
+  source: close
+  type: double
+  nullable: true
+- name: split_adj_volume
+  source: volume
+  type: double
+  nullable: true
+- name: close
+  source: closeadj
+  type: double
+  nullable: true
+- name: raw_close
+  source: closeunadj
+  type: double
+  nullable: true
+- name: lastupdated
+  source: lastupdated
+  type: date
+  nullable: true
+metadata_columns:
+- name: source
+  type: string
+  nullable: false
+- name: source_endpoint
+  type: string
+  nullable: false
+- name: requested_at
+  type: timestamp
+  nullable: false
+- name: landing_key
+  type: string
+  nullable: false
+- name: origin_date
+  type: date
+  nullable: false
+- name: permaticker
+  type: bigint
+  nullable: false
+- name: attr_hash
+  type: bigint
+  nullable: false
+- name: load_mode
+  type: string
+  nullable: false
+- name: valid_from_run
+  type: date
+  nullable: false
+- name: valid_to_run
+  type: date
+  nullable: true
+primary_key:
+- ticker
+- date
+scd2:
+  key:
+  - permaticker
+  - date
+  origin_column: date
+  volatile_columns:
+  - ticker
+  - lastupdated
+  resolve:
+    source_table:
+    - SFP
+    date_column: date
+    window: price

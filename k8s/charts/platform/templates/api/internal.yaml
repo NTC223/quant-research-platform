@@ -1,0 +1,149 @@
+{{- if and .Values.api.enabled .Values.apiInternal.enabled }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "platform.apiInternal.deploymentName" . }}
+  namespace: {{ include "platform.namespace" . }}
+  labels:
+    {{- include "platform.apiInternal.labels" . | nindent 4 }}
+spec:
+  replicas: {{ .Values.apiInternal.replicaCount }}
+  revisionHistoryLimit: {{ .Values.api.revisionHistoryLimit }}
+  selector:
+    matchLabels:
+      {{- include "platform.apiInternal.selectorLabels" . | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "platform.apiInternal.selectorLabels" . | nindent 8 }}
+      {{- if .Values.configsConfigmap.enabled }}
+      annotations:
+        checksum/configs: {{ include (print $.Template.BasePath "/configs-configmap.yaml") . | sha256sum }}
+      {{- end }}
+    spec:
+      serviceAccountName: {{ include "platform.serviceAccountName" . }}
+      containers:
+        - image: "{{ .Values.api.image.repository }}:{{ .Values.api.image.tag | default .Chart.AppVersion }}"
+          imagePullPolicy: {{ .Values.api.image.pullPolicy }}
+          name: api-internal
+          ports:
+            - containerPort: {{ .Values.api.container.port }}
+              name: {{ .Values.api.container.portName }}
+              protocol: TCP
+          envFrom:
+            {{- if and .Values.api.secret.enabled (or .Values.api.secret.existingSecret .Values.api.secret.stringData) }}
+            - secretRef:
+                name: {{ .Values.api.secret.existingSecret | default (include "platform.api.secretName" .) }}
+                optional: false
+            {{- end }}
+            {{- if .Values.api.configmap.enabled }}
+            - configMapRef:
+                name: {{ include "platform.api.configmapName" . }}
+                optional: false
+            {{- end }}
+          env:
+            - name: API_POOL_DAG_ONLY
+              value: "true"
+            - name: FIELDS_CONFIG_DIR
+              value: /configs/fields
+            - name: UNIVERSES_CONFIG_DIR
+              value: /configs/universes
+            - name: CHALLENGE_CONFIG_DIR
+              value: /configs/challenge
+          resources:
+            {{- toYaml .Values.apiInternal.resources | nindent 12 }}
+          startupProbe:
+            httpGet:
+              path: {{ .Values.api.startupProbe.httpGet.path }}
+              port: {{ .Values.api.startupProbe.httpGet.port }}
+            periodSeconds: {{ .Values.api.startupProbe.periodSeconds }}
+            failureThreshold: {{ .Values.api.startupProbe.failureThreshold }}
+          readinessProbe:
+            httpGet:
+              path: {{ .Values.api.readinessProbe.httpGet.path }}
+              port: {{ .Values.api.readinessProbe.httpGet.port }}
+            periodSeconds: {{ .Values.api.readinessProbe.periodSeconds }}
+            failureThreshold: {{ .Values.api.readinessProbe.failureThreshold }}
+          {{- if .Values.configsConfigmap.enabled }}
+          volumeMounts:
+            - name: alpha-configs
+              mountPath: /configs
+              readOnly: true
+          {{- end }}
+      {{- if .Values.configsConfigmap.enabled }}
+      volumes:
+        - name: alpha-configs
+          configMap:
+            name: {{ include "platform.configs.configmapName" . }}
+            items:
+              {{- include "platform.configs.items" . | nindent 14 }}
+      {{- end }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "platform.apiInternal.serviceName" . }}
+  namespace: {{ include "platform.namespace" . }}
+  labels:
+    {{- include "platform.apiInternal.labels" . | nindent 4 }}
+spec:
+  type: ClusterIP
+  ports:
+    - name: tcp
+      port: {{ .Values.api.service.port }}
+      protocol: TCP
+      targetPort: {{ .Values.api.container.port }}
+  selector:
+    {{- include "platform.apiInternal.selectorLabels" . | nindent 4 }}
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: api-internal-pool-dag
+  namespace: {{ include "platform.namespace" . }}
+  labels:
+    {{- include "platform.apiInternal.labels" . | nindent 4 }}
+  annotations:
+    nginx.ingress.kubernetes.io/auth-url: {{ .Values.apiInternal.ingress.authUrl | quote }}
+    nginx.ingress.kubernetes.io/auth-signin: {{ .Values.apiInternal.ingress.authSignin | quote }}
+    nginx.ingress.kubernetes.io/auth-response-headers: {{ .Values.apiInternal.ingress.authResponseHeaders | quote }}
+    nginx.ingress.kubernetes.io/proxy-buffer-size: {{ .Values.apiInternal.ingress.proxyBufferSize | quote }}
+spec:
+  ingressClassName: {{ .Values.apiInternal.ingress.className }}
+  rules:
+    - host: {{ .Values.apiInternal.ingress.host | quote }}
+      http:
+        paths:
+          - path: /api/v1/pool-dag
+            pathType: Prefix
+            backend:
+              service:
+                name: {{ include "platform.apiInternal.serviceName" . }}
+                port:
+                  number: {{ .Values.api.service.port }}
+{{- if .Values.networkPolicies.enabled }}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-ingress-to-api-internal
+  namespace: {{ include "platform.namespace" . }}
+spec:
+  podSelector:
+    matchLabels:
+      {{- include "platform.apiInternal.selectorLabels" . | nindent 6 }}
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: ingress-nginx
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: ingress-nginx
+      ports:
+        - protocol: TCP
+          port: {{ .Values.api.container.port }}
+{{- end }}
+{{- end }}

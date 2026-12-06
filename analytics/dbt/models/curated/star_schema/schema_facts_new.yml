@@ -1,0 +1,527 @@
+version: 2
+
+models:
+  - name: curated_fact_income_statement
+    description: >
+      Fact báo cáo kết quả kinh doanh. Grain: (reporting_security_id, fiscal_year, period, known_from).
+      Số liệu "như công bố", chưa điều chỉnh chia tách.
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns: [reporting_security_id, fiscal_year, period, known_from]
+      - version_chain_well_formed:
+          business_key: [reporting_security_id, fiscal_year, period]
+      - fact_dim_join_preserves_rows:
+          key_column: company_key
+          dim_model: curated_dim_company
+          dim_key: company_key
+    columns:
+      - name: reporting_security_id
+        description: Mã chứng khoán mang báo cáo. FK tới curated_dim_security.
+        data_tests:
+          - not_null
+          - relationships:
+              to: ref('curated_dim_security')
+              field: security_id
+      - name: document_key
+        description: Khoá thay thế tới curated_dim_financial_report_document (băm trên doc.known_from của tài liệu as-of).
+        data_tests:
+          - relationships:
+              to: ref('curated_dim_financial_report_document')
+              field: document_key
+      - name: fiscal_year
+        description: Năm tài chính.
+        data_tests: [not_null]
+      - name: period
+        description: >
+          Kỳ báo cáo: Q1..Q4 (quý, ARQ) hoặc FY (năm, ARY). Nằm trong grain: cộng theo năm phải lọc period
+          (quý: period <> 'FY', năm: period = 'FY') để tránh cộng trùng gấp đôi (spec §8.3).
+        data_tests:
+          - not_null
+          - accepted_values:
+              values: ['Q1', 'Q2', 'Q3', 'Q4', 'FY']
+      - name: revenue
+        description: Doanh thu như công bố, chưa điều chỉnh chia tách.
+      - name: cost_of_revenue
+        description: Giá vốn hàng bán như công bố.
+      - name: gross_profit
+        description: Lợi nhuận gộp như công bố.
+      - name: operating_income
+        description: Lợi nhuận thuần từ hoạt động kinh doanh (EBIT tương đương) như công bố.
+      - name: net_income
+        description: Lợi nhuận ròng như công bố.
+      - name: eps_basic
+        description: Lãi cơ bản trên cổ phiếu như công bố, chưa điều chỉnh chia tách.
+      - name: eps_diluted
+        description: Lãi pha loãng trên cổ phiếu như công bố, chưa điều chỉnh chia tách.
+      - name: weighted_average_shs_out
+        description: Số lượng cổ phiếu lưu hành bình quân gia quyền cơ bản như công bố.
+      - name: weighted_average_shs_out_dil
+        description: Số lượng cổ phiếu lưu hành bình quân gia quyền pha loãng như công bố.
+      - name: dividends_per_share
+        description: Cổ tức trên mỗi cổ phiếu như công bố.
+      - name: known_from
+        description: Ngày bắt đầu có hiệu lực nhận biết (point-in-time).
+        data_tests: [not_null]
+      - name: company_key
+        description: Khoá thay thế phiên bản công ty hiệu lực tại doc.filing_date.
+        data_tests:
+          - relationships:
+              to: ref('curated_dim_company')
+              field: company_key
+      - name: loaded_at
+        description: Thời điểm nạp dữ liệu.
+        data_tests: [not_null]
+      - name: known_to
+        description: Ngày kết thúc phiên bản nhận biết (lead known_from). Null nếu là phiên bản mới nhất.
+      - name: is_current
+        description: Cờ phiên bản mới nhất ta biết (known_to is null). Mặc định lọc true trong BI.
+        data_tests: [not_null]
+
+  - name: curated_fact_balance_sheet
+    description: >
+      Fact bảng cân đối kế toán. Grain: (reporting_security_id, fiscal_year, period, known_from).
+      Số liệu "như công bố", chưa điều chỉnh chia tách.
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns: [reporting_security_id, fiscal_year, period, known_from]
+      - version_chain_well_formed:
+          business_key: [reporting_security_id, fiscal_year, period]
+      - fact_dim_join_preserves_rows:
+          key_column: company_key
+          dim_model: curated_dim_company
+          dim_key: company_key
+    columns:
+      - name: reporting_security_id
+        description: Mã chứng khoán mang báo cáo. FK tới curated_dim_security.
+        data_tests:
+          - not_null
+          - relationships:
+              to: ref('curated_dim_security')
+              field: security_id
+      - name: document_key
+        description: Khoá thay thế tới curated_dim_financial_report_document (băm trên doc.known_from của tài liệu as-of).
+        data_tests:
+          - relationships:
+              to: ref('curated_dim_financial_report_document')
+              field: document_key
+      - name: fiscal_year
+        description: Năm tài chính.
+        data_tests: [not_null]
+      - name: period
+        description: >
+          Kỳ báo cáo: Q1..Q4 (quý, ARQ) hoặc FY (năm, ARY). Nằm trong grain: cộng theo năm phải lọc period (spec §8.3).
+        data_tests:
+          - not_null
+          - accepted_values:
+              values: ['Q1', 'Q2', 'Q3', 'Q4', 'FY']
+      - name: total_assets
+        description: Tổng tài sản như công bố.
+      - name: total_liabilities
+        description: Tổng nợ phải trả như công bố.
+      - name: equity_parent
+        description: Vốn chủ sở hữu của công ty mẹ như công bố.
+      - name: total_debt
+        description: Tổng nợ vay như công bố.
+      - name: known_from
+        description: Ngày bắt đầu có hiệu lực nhận biết.
+        data_tests: [not_null]
+      - name: company_key
+        description: Khoá thay thế phiên bản công ty hiệu lực tại doc.filing_date.
+        data_tests:
+          - relationships:
+              to: ref('curated_dim_company')
+              field: company_key
+      - name: loaded_at
+        description: Thời điểm nạp dữ liệu.
+        data_tests: [not_null]
+      - name: known_to
+        description: Ngày kết thúc phiên bản nhận biết.
+      - name: is_current
+        description: Cờ phiên bản mới nhất ta biết. Mặc định lọc true trong BI.
+        data_tests: [not_null]
+
+  - name: curated_fact_cash_flow
+    description: >
+      Fact báo cáo lưu chuyển tiền tệ. Grain: (reporting_security_id, fiscal_year, period, known_from).
+      Số liệu "như công bố", chưa điều chỉnh chia tách.
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns: [reporting_security_id, fiscal_year, period, known_from]
+      - version_chain_well_formed:
+          business_key: [reporting_security_id, fiscal_year, period]
+      - fact_dim_join_preserves_rows:
+          key_column: company_key
+          dim_model: curated_dim_company
+          dim_key: company_key
+    columns:
+      - name: reporting_security_id
+        description: Mã chứng khoán mang báo cáo. FK tới curated_dim_security.
+        data_tests:
+          - not_null
+          - relationships:
+              to: ref('curated_dim_security')
+              field: security_id
+      - name: document_key
+        description: Khoá thay thế tới curated_dim_financial_report_document (băm trên doc.known_from của tài liệu as-of).
+        data_tests:
+          - relationships:
+              to: ref('curated_dim_financial_report_document')
+              field: document_key
+      - name: fiscal_year
+        description: Năm tài chính.
+        data_tests: [not_null]
+      - name: period
+        description: >
+          Kỳ báo cáo: Q1..Q4 (quý, ARQ) hoặc FY (năm, ARY). Nằm trong grain: cộng theo năm phải lọc period (spec §8.3).
+        data_tests:
+          - not_null
+          - accepted_values:
+              values: ['Q1', 'Q2', 'Q3', 'Q4', 'FY']
+      - name: operating_cash_flow
+        description: Lưu chuyển tiền tệ từ hoạt động kinh doanh như công bố.
+      - name: investing_cash_flow
+        description: Lưu chuyển tiền tệ từ hoạt động đầu tư như công bố.
+      - name: financing_cash_flow
+        description: Lưu chuyển tiền tệ từ hoạt động tài chính như công bố.
+      - name: capital_expenditure
+        description: Chi tiêu vốn (capex) ròng như công bố.
+      - name: known_from
+        description: Ngày bắt đầu có hiệu lực nhận biết.
+        data_tests: [not_null]
+      - name: company_key
+        description: Khoá thay thế phiên bản công ty hiệu lực tại doc.filing_date.
+        data_tests:
+          - relationships:
+              to: ref('curated_dim_company')
+              field: company_key
+      - name: loaded_at
+        description: Thời điểm nạp dữ liệu.
+        data_tests: [not_null]
+      - name: known_to
+        description: Ngày kết thúc phiên bản nhận biết.
+      - name: is_current
+        description: Cờ phiên bản mới nhất ta biết. Mặc định lọc true trong BI.
+        data_tests: [not_null]
+
+  - name: curated_fact_cash_dividend
+    description: >
+      Fact cổ tức tiền mặt. Grain: (security_id, ex_dividend_date, known_from).
+      Số liệu "như công bố", chưa điều chỉnh chia tách.
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns: [security_id, ex_dividend_date, known_from]
+      - version_chain_well_formed:
+          business_key: [security_id, ex_dividend_date]
+      - fact_dim_join_preserves_rows:
+          key_column: listing_key
+          dim_model: curated_dim_listing
+          dim_key: listing_key
+      - fact_dim_join_preserves_rows:
+          key_column: company_key
+          dim_model: curated_dim_company
+          dim_key: company_key
+    columns:
+      - name: security_id
+        description: Mã chứng khoán. FK tới curated_dim_security.
+        data_tests:
+          - not_null
+          - relationships:
+              to: ref('curated_dim_security')
+              field: security_id
+      - name: listing_key
+        description: Khoá phiên bản niêm yết hiệu lực tại ex_dividend_date.
+        data_tests:
+          - relationships:
+              to: ref('curated_dim_listing')
+              field: listing_key
+      - name: company_key
+        description: Khoá phiên bản công ty hiệu lực tại ex_dividend_date.
+        data_tests:
+          - relationships:
+              to: ref('curated_dim_company')
+              field: company_key
+      - name: ex_dividend_date
+        description: Ngày giao dịch không hưởng quyền. curated_dim_date chỉ phủ cửa sổ giá của engine (từ ngày có giá đầu tiên); ngày sớm hơn không có hàng trong dim_date.
+        data_tests:
+          - not_null
+          - relationships:
+              to: ref('curated_dim_date')
+              field: date
+              where: "ex_dividend_date is not null and ex_dividend_date >= (select min(date) from {{ var('env_curated', 'curated') }}.curated_dim_date) and ex_dividend_date <= (select max(date) from {{ var('env_curated', 'curated') }}.curated_dim_date)"
+      - name: dividend
+        description: Cổ tức tiền mặt trên mỗi cổ phiếu như công bố, chưa điều chỉnh chia tách.
+      - name: known_from
+        description: Ngày bắt đầu có hiệu lực nhận biết.
+        data_tests: [not_null]
+      - name: loaded_at
+        description: Thời điểm nạp dữ liệu.
+        data_tests: [not_null]
+      - name: known_to
+        description: Ngày kết thúc phiên bản nhận biết.
+      - name: is_current
+        description: Cờ phiên bản mới nhất ta biết. Mặc định lọc true trong BI.
+        data_tests: [not_null]
+
+  - name: curated_fact_stock_split
+    description: >
+      Fact chia tách và cổ tức bằng cổ phiếu. Grain: (security_id, split_effective_date, known_from).
+      Số liệu "như công bố", tỷ lệ numerator / denominator.
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns: [security_id, split_effective_date, known_from]
+      - version_chain_well_formed:
+          business_key: [security_id, split_effective_date]
+      - fact_dim_join_preserves_rows:
+          key_column: listing_key
+          dim_model: curated_dim_listing
+          dim_key: listing_key
+      - fact_dim_join_preserves_rows:
+          key_column: company_key
+          dim_model: curated_dim_company
+          dim_key: company_key
+    columns:
+      - name: security_id
+        description: Mã chứng khoán. FK tới curated_dim_security.
+        data_tests:
+          - not_null
+          - relationships:
+              to: ref('curated_dim_security')
+              field: security_id
+      - name: listing_key
+        description: Khoá phiên bản niêm yết hiệu lực tại split_effective_date.
+        data_tests:
+          - relationships:
+              to: ref('curated_dim_listing')
+              field: listing_key
+      - name: company_key
+        description: Khoá phiên bản công ty hiệu lực tại split_effective_date.
+        data_tests:
+          - relationships:
+              to: ref('curated_dim_company')
+              field: company_key
+      - name: split_effective_date
+        description: Ngày chia tách có hiệu lực. curated_dim_date chỉ phủ cửa sổ giá của engine (từ ngày có giá đầu tiên); ngày sớm hơn không có hàng trong dim_date.
+        data_tests:
+          - not_null
+          - relationships:
+              to: ref('curated_dim_date')
+              field: date
+              where: "split_effective_date is not null and split_effective_date >= (select min(date) from {{ var('env_curated', 'curated') }}.curated_dim_date) and split_effective_date <= (select max(date) from {{ var('env_curated', 'curated') }}.curated_dim_date)"
+      - name: numerator
+        description: Tử số tỷ lệ chia tách như công bố (số cổ phiếu sau chia).
+      - name: denominator
+        description: Mẫu số tỷ lệ chia tách (thường là 1).
+      - name: known_from
+        description: Ngày bắt đầu có hiệu lực nhận biết.
+        data_tests: [not_null]
+      - name: loaded_at
+        description: Thời điểm nạp dữ liệu.
+        data_tests: [not_null]
+      - name: known_to
+        description: Ngày kết thúc phiên bản nhận biết.
+      - name: is_current
+        description: Cờ phiên bản mới nhất ta biết. Mặc định lọc true trong BI.
+        data_tests: [not_null]
+
+  - name: curated_fact_share_count
+    description: >
+      Fact số lượng cổ phiếu lưu hành theo từng kỳ báo cáo. Grain: (reporting_security_id, observation_date, known_from).
+      Số liệu "như công bố", chưa điều chỉnh chia tách.
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns: [reporting_security_id, observation_date, known_from]
+      - version_chain_well_formed:
+          business_key: [reporting_security_id, observation_date]
+      - fact_dim_join_preserves_rows:
+          key_column: company_key
+          dim_model: curated_dim_company
+          dim_key: company_key
+    columns:
+      - name: reporting_security_id
+        description: Mã chứng khoán mang báo cáo. FK tới curated_dim_security.
+        data_tests:
+          - not_null
+          - relationships:
+              to: ref('curated_dim_security')
+              field: security_id
+      - name: observation_date
+        description: Ngày quan sát (kết thúc kỳ báo cáo). curated_dim_date chỉ phủ cửa sổ giá của engine (từ ngày có giá đầu tiên); ngày sớm hơn không có hàng trong dim_date.
+        data_tests:
+          - not_null
+          - relationships:
+              to: ref('curated_dim_date')
+              field: date
+              where: "observation_date is not null and observation_date >= (select min(date) from {{ var('env_curated', 'curated') }}.curated_dim_date) and observation_date <= (select max(date) from {{ var('env_curated', 'curated') }}.curated_dim_date)"
+      - name: filing_date
+        description: Ngày nộp báo cáo. curated_dim_date chỉ phủ cửa sổ giá của engine (từ ngày có giá đầu tiên); ngày sớm hơn không có hàng trong dim_date.
+        data_tests:
+          - not_null
+          - relationships:
+              to: ref('curated_dim_date')
+              field: date
+              where: "filing_date is not null and filing_date >= (select min(date) from {{ var('env_curated', 'curated') }}.curated_dim_date) and filing_date <= (select max(date) from {{ var('env_curated', 'curated') }}.curated_dim_date)"
+      - name: outstanding_shares
+        description: Số lượng cổ phiếu lưu hành như công bố, chưa điều chỉnh chia tách.
+      - name: share_factor
+        description: Hệ số cổ phiếu (nếu có).
+      - name: company_key
+        description: Khoá phiên bản công ty hiệu lực tại observation_date (spec §8.1).
+        data_tests:
+          - relationships:
+              to: ref('curated_dim_company')
+              field: company_key
+      - name: known_from
+        description: Ngày bắt đầu có hiệu lực nhận biết.
+        data_tests: [not_null]
+      - name: loaded_at
+        description: Thời điểm nạp dữ liệu.
+        data_tests: [not_null]
+      - name: known_to
+        description: Ngày kết thúc phiên bản nhận biết.
+      - name: is_current
+        description: Cờ phiên bản mới nhất ta biết. Mặc định lọc true trong BI.
+        data_tests: [not_null]
+
+  - name: curated_fact_delisting
+    description: >
+      Fact sự kiện huỷ niêm yết chứng khoán. Grain: (security_id, delisted_date, known_from).
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns: [security_id, delisted_date, known_from]
+      - version_chain_well_formed:
+          business_key: [security_id, delisted_date]
+      - fact_dim_join_preserves_rows:
+          key_column: listing_key
+          dim_model: curated_dim_listing
+          dim_key: listing_key
+      - fact_dim_join_preserves_rows:
+          key_column: company_key
+          dim_model: curated_dim_company
+          dim_key: company_key
+    columns:
+      - name: security_id
+        description: Mã chứng khoán. FK tới curated_dim_security.
+        data_tests:
+          - not_null
+          - relationships:
+              to: ref('curated_dim_security')
+              field: security_id
+      - name: listing_key
+        description: Khoá phiên bản niêm yết hiệu lực tại delisted_date.
+        data_tests:
+          - relationships:
+              to: ref('curated_dim_listing')
+              field: listing_key
+      - name: company_key
+        description: Khoá phiên bản công ty hiệu lực tại delisted_date.
+        data_tests:
+          - relationships:
+              to: ref('curated_dim_company')
+              field: company_key
+      - name: delisted_date
+        description: Ngày giao dịch cuối cùng trước khi huỷ niêm yết. curated_dim_date chỉ phủ cửa sổ giá của engine (từ ngày có giá đầu tiên); ngày sớm hơn không có hàng trong dim_date.
+        data_tests:
+          - not_null
+          - relationships:
+              to: ref('curated_dim_date')
+              field: date
+              where: "delisted_date is not null and delisted_date >= (select min(date) from {{ var('env_curated', 'curated') }}.curated_dim_date) and delisted_date <= (select max(date) from {{ var('env_curated', 'curated') }}.curated_dim_date)"
+      - name: delisting_reason
+        description: Lý do huỷ niêm yết (bankruptcy_liquidation, regulatory, voluntary, unspecified).
+      - name: vendor_market_cap
+        description: Vốn hoá cuối cùng do vendor tính (USD).
+      - name: known_from
+        description: Ngày bắt đầu có hiệu lực nhận biết.
+        data_tests: [not_null]
+      - name: loaded_at
+        description: Thời điểm nạp dữ liệu.
+        data_tests: [not_null]
+      - name: known_to
+        description: Ngày kết thúc phiên bản nhận biết.
+      - name: is_current
+        description: Cờ phiên bản mới nhất ta biết. Mặc định lọc true trong BI.
+        data_tests: [not_null]
+
+  - name: curated_fact_macro_observation
+    description: >
+      Fact quan sát chỉ số vĩ mô theo thời gian. Grain: (series_id, observation_date, known_from).
+      Lãi suất kho bạc (S8) là các series có tenor trong dim_macro_series.
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns: [series_id, observation_date, known_from]
+      - version_chain_well_formed:
+          business_key: [series_id, observation_date]
+    columns:
+      - name: series_id
+        description: Mã chuỗi vĩ mô. FK tới curated_dim_macro_series.
+        data_tests:
+          - not_null
+          - relationships:
+              to: ref('curated_dim_macro_series')
+              field: series_id
+      - name: observation_date
+        description: Ngày quan sát chỉ số. curated_dim_date chỉ phủ cửa sổ giá của engine (từ ngày có giá đầu tiên); ngày sớm hơn không có hàng trong dim_date.
+        data_tests:
+          - not_null
+          - relationships:
+              to: ref('curated_dim_date')
+              field: date
+              where: "observation_date is not null and observation_date >= (select min(date) from {{ var('env_curated', 'curated') }}.curated_dim_date) and observation_date <= (select max(date) from {{ var('env_curated', 'curated') }}.curated_dim_date)"
+      - name: observation_value
+        description: Giá trị quan sát.
+      - name: vintage_date
+        description: Ngày vintage công bố bởi FRED.
+      - name: known_from
+        description: Ngày bắt đầu có hiệu lực nhận biết point-in-time.
+        data_tests: [not_null]
+      - name: loaded_at
+        description: Thời điểm nạp dữ liệu.
+        data_tests: [not_null]
+      - name: known_to
+        description: Ngày kết thúc phiên bản nhận biết.
+      - name: is_current
+        description: Cờ phiên bản mới nhất ta biết. Mặc định lọc true trong BI.
+        data_tests: [not_null]
+
+  - name: curated_fact_earnings_announcement
+    description: >
+      Fact sự kiện công bố kết quả kinh doanh từ hồ sơ 8-K (item 2.02). Grain: (cik, filing_date, known_from).
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns: [cik, filing_date, known_from]
+      - version_chain_well_formed:
+          business_key: [cik, filing_date]
+      - fact_dim_join_preserves_rows:
+          key_column: company_key
+          dim_model: curated_dim_company
+          dim_key: company_key
+    columns:
+      - name: cik
+        description: CIK của pháp nhân nộp báo cáo.
+        data_tests:
+          - not_null
+      - name: company_key
+        description: Khoá phiên bản công ty hiệu lực tại filing_date.
+        data_tests:
+          - relationships:
+              to: ref('curated_dim_company')
+              field: company_key
+      - name: filing_date
+        description: Ngày nộp hồ sơ 8-K công bố kết quả kinh doanh. curated_dim_date chỉ phủ cửa sổ giá của engine (từ ngày có giá đầu tiên); ngày sớm hơn không có hàng trong dim_date.
+        data_tests:
+          - not_null
+          - relationships:
+              to: ref('curated_dim_date')
+              field: date
+              where: "filing_date is not null and filing_date >= (select min(date) from {{ var('env_curated', 'curated') }}.curated_dim_date) and filing_date <= (select max(date) from {{ var('env_curated', 'curated') }}.curated_dim_date)"
+      - name: known_from
+        description: Ngày bắt đầu có hiệu lực nhận biết.
+        data_tests: [not_null]
+      - name: loaded_at
+        description: Thời điểm nạp dữ liệu.
+        data_tests: [not_null]
+      - name: known_to
+        description: Ngày kết thúc phiên bản nhận biết.
+      - name: is_current
+        description: Cờ phiên bản mới nhất ta biết. Mặc định lọc true trong BI.
+        data_tests: [not_null]
