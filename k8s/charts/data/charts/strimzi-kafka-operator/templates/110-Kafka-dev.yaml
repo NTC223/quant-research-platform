@@ -1,0 +1,122 @@
+{{- /*
+Kafka broker CR in KRaft mode (no ZooKeeper).
+Rendered only when kafka.enabled=true AND kafka.profile=dev.
+*/}}
+{{- if and .Values.kafka.enabled (eq .Values.kafka.profile "dev") }}
+{{- $cfg := index .Values.kafka "dev" -}}
+{{- $kafka := .Values.kafka -}}
+# Strimzi chart 1.2.0 only serves kafka.strimzi.io/v1; v1beta2 was removed.
+# Template shipped as v1beta2 (chart bug, not yet fixed upstream at 1.2.0)
+# → force v1 here so the API server accepts the CR.
+apiVersion: kafka.strimzi.io/v1
+kind: Kafka
+metadata:
+  name: {{ $kafka.clusterName }}
+  namespace: {{ $kafka.namespace }}
+  labels:
+    app.kubernetes.io/name: kafka
+    app.kubernetes.io/instance: {{ $kafka.clusterName }}
+    app.kubernetes.io/managed-by: strimzi
+    app.kubernetes.io/part-of: alpha-lakehouse
+    app.kubernetes.io/component: kafka-broker
+    strimzi.io/cluster: {{ $kafka.clusterName }}
+spec:
+  # KRaft-only cluster: no zookeeper block.
+  kafka:
+    # 4.3.1 = Strimzi 1.2.0 ship image này (xem _kafka_image_map.tpl:14-17) và có
+    # log4j2 config đúng format cho log4j2 ở 4.3.x (4.2.1 image crash ngay ở
+    # log4j2 init với "No type attribute provided for component kafka" do
+    # Strimzi 1.2.0 operator render configmap với `name=KafkaConfig` thiếu
+    # `type=PropertiesConfig`, mà log4j2 của Kafka 4.2.x reject; log4j2 của
+    # 4.3.x chấp nhận). Zero-downtime nhờ KRaft giữ data + cluster id
+    # `pHlty7yHQVeUxxLOwfHUyQ` (xem ConfigMap `my-cluster-my-cluster-dev-0`).
+    version: 4.3.1
+    # `replicas` và `resources` đã chuyển sang KafkaNodePool (Strimzi 1.2.0+).
+    # KHÔNG đặt chúng ở đây, nếu không schema reject "field not declared".
+{{- with $cfg.image }}
+    image: {{ . }}
+{{- end }}
+    jvmOptions:
+      "-Xms": {{ $cfg.jvmOptions.xms }}
+      "-Xmx": {{ $cfg.jvmOptions.xmx }}
+{{- if $cfg.jvmOptions.extraArgs }}
+      "-XX": {{ $cfg.jvmOptions.extraArgs | toJson }}
+{{- end }}
+    # Logging override: Strimzi 1.2.0 inline render thiếu `type=` trên root nên
+    # log4j2 reject. Dùng ConfigMap external có header `name=PropertiesConfig`
+    # (xem 105-KafkaLogConfigMap.yaml).
+    logging:
+      type: external
+      valueFrom:
+        configMapKeyRef:
+          name: kafka-log4j2-external
+          key: log4j2.properties
+    listeners:
+{{- range $cfg.listeners }}
+      - name: {{ .name }}
+        port: {{ .port }}
+        type: {{ .type }}
+        tls: {{ .tls }}
+{{- if .configuration }}
+        configuration:
+{{ toYaml .configuration | indent 10 }}
+{{- end }}
+{{- if .authentication }}
+        authentication:
+{{ toYaml .authentication | indent 10 }}
+{{- end }}
+{{- end }}
+    config:
+      num.partitions: {{ $cfg.config.numPartitions }}
+      default.replication.factor: {{ $cfg.config.defaultReplicationFactor }}
+      min.insync.replicas: {{ $cfg.config.minInsyncReplicas }}
+      offsets.topic.replication.factor: {{ $cfg.config.offsetsTopicReplicationFactor }}
+      transaction.state.log.replication.factor: {{ $cfg.config.transactionStateLogReplicationFactor }}
+      transaction.state.log.min.isr: {{ $cfg.config.transactionStateLogMinIsr }}
+      log.retention.hours: {{ $cfg.config.logRetentionHours }}
+      log.retention.bytes: {{ $cfg.config.logRetentionBytes | int64 }}
+{{- with $cfg.config.logSegmentBytes }}
+      log.segment.bytes: {{ . | int64 }}
+{{- end }}
+      log.cleanup.policy: {{ $cfg.config.logCleanupPolicy }}
+      compression.type: {{ $cfg.config.compressionType }}
+      auto.create.topics.enable: {{ $cfg.config.autoCreateTopicsEnable | quote }}
+    # Storage được quản lý qua KafkaNodePool (Strimzi 1.2.0+ split out storage khỏi Kafka CR).
+    # Xem templates/115-KafkaNodePool-dev.yaml.
+    template:
+      pod:
+        metadata:
+          labels:
+            app.kubernetes.io/name: kafka
+            app.kubernetes.io/instance: {{ $kafka.clusterName }}
+  entityOperator:
+{{- if or $cfg.entityOperator.affinity $cfg.entityOperator.tolerations }}
+    # Nơi chạy pod entity-operator — lý do ở values.yaml strimzi.kafka.dev.entityOperator.
+    template:
+      pod:
+{{- with $cfg.entityOperator.affinity }}
+        affinity:
+          {{- toYaml . | nindent 10 }}
+{{- end }}
+{{- with $cfg.entityOperator.tolerations }}
+        tolerations:
+          {{- toYaml . | nindent 10 }}
+{{- end }}
+{{- end }}
+    topicOperator:
+      # Đọc từ values kafka.dev.entityOperator (spec 2026-10-08 §5.2); trước đây cứng 256Mi/512Mi.
+      resources:
+        {{- toYaml $cfg.entityOperator.topicOperator.resources | nindent 8 }}
+      logging:
+        type: inline
+        loggers:
+          rootLogger.level: INFO
+    userOperator:
+      # Đọc từ values kafka.dev.entityOperator (spec 2026-10-08 §5.2); trước đây cứng 256Mi/512Mi.
+      resources:
+        {{- toYaml $cfg.entityOperator.userOperator.resources | nindent 8 }}
+      logging:
+        type: inline
+        loggers:
+          rootLogger.level: INFO
+{{- end }}

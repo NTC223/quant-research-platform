@@ -1,0 +1,14 @@
+{{- if .Values.configsConfigmap.enabled }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "platform.configs.configmapName" . }}
+  namespace: {{ include "platform.namespace" . }}
+  labels:
+    {{- include "platform.labels" . | nindent 4 }}
+data:
+{{- $ctx := . }}
+{{- range $path, $content := .Files.Glob (include "platform.configs.glob" .) }}
+  {{ include "platform.configs.key" (dict "root" $ctx "path" $path) }}: {{ $content | toString | quote }}
+{{- end }}
+{{- end }}

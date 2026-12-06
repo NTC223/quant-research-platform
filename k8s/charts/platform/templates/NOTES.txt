@@ -1,0 +1,93 @@
+{{/*
+K8s Platform Chart - Deployment Notes
+*/}}
+========================================
+NAMESPACE: {{ .Release.Namespace }}
+========================================
+
+========================================
+RESOURCE NAMING
+========================================
+
+{{- $nameOverride := .Values.nameOverride | default "" }}
+{{- $fullnameOverride := .Values.fullnameOverride | default "" }}
+{{- if $fullnameOverride }}
+All resources: {{ $fullnameOverride }}
+{{- else if $nameOverride }}
+Frontend:  {{ $nameOverride }}-frontend
+API:       {{ $nameOverride }}-api
+Database:  {{ $nameOverride }}-{{ .Values.database.name }}
+{{- else }}
+Frontend:  {{ .Release.Name }}-{{ .Chart.Name }}-frontend
+API:       {{ .Release.Name }}-{{ .Chart.Name }}-api
+Database:  {{ .Values.database.name }}
+{{- end }}
+
+========================================
+ACCESSING SERVICES
+========================================
+
+{{- if .Values.frontend.enabled }}
+--- Frontend ---
+{{- if and .Values.frontend.ingress.enabled .Values.frontend.ingress.host }}
+URL: http://{{ .Values.frontend.ingress.host }}
+{{- else }}
+Port Forward:
+  kubectl port-forward -n {{ .Release.Namespace }} svc/{{ include "platform.frontend.deploymentName" . }} 8080:{{ .Values.frontend.service.port }}
+{{- end }}
+{{- end }}
+
+{{- if .Values.api.enabled }}
+--- API ---
+{{- if and .Values.api.ingress.enabled .Values.api.ingress.host }}
+URL: http://{{ .Values.api.ingress.host }}
+{{- else }}
+Port Forward:
+  kubectl port-forward -n {{ .Release.Namespace }} svc/{{ include "platform.api.deploymentName" . }} 8081:{{ .Values.api.service.port }}
+{{- end }}
+{{- end }}
+
+{{- if .Values.database.enabled }}
+--- PostgreSQL Database ---
+Service: {{ .Values.database.service.name }}
+Port: {{ .Values.database.service.port }}
+Database: {{ .Values.database.secret.stringData.POSTGRES_DB }}
+
+Connection from within cluster:
+  kubectl exec -it -n {{ .Release.Namespace }} deploy/frontend -- sh -c 'nc -v {{ .Values.database.service.name }}.{{ .Release.Namespace }}.svc.cluster.local {{ .Values.database.service.port }}'
+{{- end }}
+
+========================================
+HELM COMMANDS
+========================================
+
+1. Dry run (view generated manifests):
+   helm template my-release ./charts/platform -n {{ .Release.Namespace }}
+
+2. Install:
+   helm install my-release ./charts/platform -n {{ .Release.Namespace }} --create-namespace
+
+3. Upgrade:
+   helm upgrade my-release ./charts/platform -n {{ .Release.Namespace }}
+
+4. Uninstall:
+   helm uninstall my-release -n {{ .Release.Namespace }}
+
+========================================
+CHECK STATUS
+========================================
+
+Pods:
+  kubectl get pods -n {{ .Release.Namespace }}
+
+Services:
+  kubectl get svc -n {{ .Release.Namespace }}
+
+Ingress:
+  kubectl get ingress -n {{ .Release.Namespace }}
+
+Network Policies:
+  kubectl get networkpolicy -n {{ .Release.Namespace }}
+
+All resources:
+  kubectl get all -n {{ .Release.Namespace }}

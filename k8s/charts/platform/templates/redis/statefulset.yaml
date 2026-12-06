@@ -1,0 +1,76 @@
+{{- if .Values.redis.enabled }}
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: {{ include "platform.redis.statefulsetName" . }}
+  namespace: {{ include "platform.namespace" . }}
+  labels:
+    {{- include "platform.redis.labels" . | nindent 4 }}
+spec:
+  serviceName: {{ include "platform.redis.serviceName" . }}
+  replicas: 1
+  podManagementPolicy: Parallel
+  selector:
+    matchLabels:
+      {{- include "platform.redis.selectorLabels" . | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "platform.redis.selectorLabels" . | nindent 8 }}
+    spec:
+      {{- with .Values.redis.priorityClassName }}
+      priorityClassName: {{ . }}
+      {{- end }}
+      containers:
+        - name: redis
+          image: "{{ .Values.redis.image.repository }}:{{ .Values.redis.image.tag }}"
+          imagePullPolicy: {{ .Values.redis.image.pullPolicy }}
+          command:
+            - redis-server
+            - /usr/local/etc/redis/redis.conf
+          ports:
+            - containerPort: 6379
+              name: redis
+          livenessProbe:
+            tcpSocket:
+              port: 6379
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          readinessProbe:
+            exec:
+              command:
+                - redis-cli
+                - ping
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          resources:
+            requests:
+              cpu: 50m
+              memory: 64Mi
+            limits:
+              cpu: 200m
+              memory: 256Mi
+          volumeMounts:
+            - name: redis-config
+              mountPath: /usr/local/etc/redis/redis.conf
+              subPath: redis.conf
+          {{- if .Values.redis.pvc.enabled }}
+            - name: redis-data
+              mountPath: /data
+          {{- end }}
+      volumes:
+        - name: redis-config
+          configMap:
+            name: {{ include "platform.redis.configmapName" . }}
+  {{- if .Values.redis.pvc.enabled }}
+  volumeClaimTemplates:
+    - metadata:
+        name: redis-data
+      spec:
+        accessModes: {{ .Values.redis.pvc.accessModes | toJson }}
+        storageClassName: {{ .Values.redis.pvc.storageClassName }}
+        resources:
+          requests:
+            storage: {{ .Values.redis.pvc.storage }}
+  {{- end }}
+{{- end }}

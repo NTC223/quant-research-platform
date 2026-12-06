@@ -1,0 +1,97 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: pve-host-node-exporter
+  namespace: monitoring
+  labels:
+    app.kubernetes.io/name: pve-host-node-exporter
+spec:
+  clusterIP: None
+  ports:
+    - name: metrics
+      port: 9100
+      targetPort: 9100
+      protocol: TCP
+---
+apiVersion: v1
+kind: Endpoints
+metadata:
+  name: pve-host-node-exporter
+  namespace: monitoring
+  labels:
+    app.kubernetes.io/name: pve-host-node-exporter
+subsets:
+  - addresses:
+      - ip: 192.168.145.2
+        hostname: pve
+    ports:
+      - name: metrics
+        port: 9100
+        protocol: TCP
+---
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: pve-host-node-exporter
+  namespace: monitoring
+  labels:
+    release: alpha-monitoring
+spec:
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: pve-host-node-exporter
+  endpoints:
+    - port: metrics
+      interval: 60s
+      relabelings:
+        - sourceLabels: [__meta_kubernetes_endpoint_hostname]
+          targetLabel: instance
+---
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: pve-host-alerts
+  namespace: monitoring
+  labels:
+    release: alpha-monitoring
+spec:
+  groups:
+    - name: pve-host
+      rules:
+        - alert: PveThinPoolHigh
+          expr: pve_thinpool_data_percent{job="pve-host-node-exporter"} > 85
+          for: 10m
+          labels:
+            severity: warning
+          annotations:
+            summary: "Thin pool {{ $labels.pool }} của Proxmox đã dùng {{ $value | printf \"%.0f\" }}% — trên 85%, mở rộng hoặc dọn trước khi đầy"
+        - alert: PveThinPoolCritical
+          expr: pve_thinpool_data_percent{job="pve-host-node-exporter"} > 95
+          for: 5m
+          labels:
+            severity: critical
+          annotations:
+            summary: "Thin pool {{ $labels.pool }} của Proxmox trên 95% — sắp đầy, MỌI VM sẽ lỗi I/O cùng lúc"
+        - alert: PveThinPoolMetadataHigh
+          expr: pve_thinpool_metadata_percent{job="pve-host-node-exporter"} > 85
+          for: 10m
+          labels:
+            severity: warning
+          annotations:
+            summary: "Metadata của thin pool {{ $labels.pool }} (Proxmox) đã dùng trên 85% — cần nới metadata (lvextend --poolmetadatasize)"
+        - alert: PveHostExporterDown
+          expr: |
+            up{job="pve-host-node-exporter"} == 0 or absent(up{job="pve-host-node-exporter"})
+          for: 10m
+          labels:
+            severity: warning
+          annotations:
+            summary: "Không scrape được node-exporter trên host Proxmox (pve, 192.168.145.2:9100) — cảnh báo thin pool đang mù"
+        - alert: PveMetricsStale
+          expr: |
+            time() - pve_collector_last_success_timestamp_seconds{job="pve-host-node-exporter"} > 600
+          for: 5m
+          labels:
+            severity: warning
+          annotations:
+            summary: "Số liệu thin pool của Proxmox (pool) không được cập nhật trên 10 phút — timer pve-textfile-exporter hỏng"

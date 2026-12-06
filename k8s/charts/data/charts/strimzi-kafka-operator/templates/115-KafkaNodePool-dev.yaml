@@ -1,0 +1,54 @@
+{{- /*
+KafkaNodePool for dev profile (Strimzi 1.2.0+ requires storage via KafkaNodePool, not on Kafka CR).
+Renders only when kafka.enabled=true AND kafka.profile=dev.
+*/}}
+{{- if and .Values.kafka.enabled (eq .Values.kafka.profile "dev") }}
+{{- $cfg := index .Values.kafka "dev" -}}
+{{- $kafka := .Values.kafka -}}
+apiVersion: kafka.strimzi.io/v1
+kind: KafkaNodePool
+metadata:
+  name: {{ $kafka.clusterName }}-dev
+  namespace: {{ $kafka.namespace }}
+  labels:
+    app.kubernetes.io/name: kafka
+    app.kubernetes.io/instance: {{ $kafka.clusterName }}
+    app.kubernetes.io/managed-by: strimzi
+    strimzi.io/cluster: {{ $kafka.clusterName }}
+spec:
+  replicas: {{ $cfg.replicas }}
+  roles:
+    - broker
+    - controller
+{{- with $cfg.resources }}
+  # Khi dùng node pool, Strimzi lấy resources broker từ đây, bỏ qua Kafka.spec.kafka.resources
+  # (110-Kafka-dev.yaml:34 ghi đã chuyển sang đây nhưng trước 2026-10-08 chưa render — spec §1 E2).
+  resources:
+    {{- toYaml . | nindent 4 }}
+{{- end }}
+{{- if or $cfg.affinity $cfg.podAnnotations }}
+  # Template của node pool được Strimzi ưu tiên hơn Kafka.spec.kafka.template; đặt cạnh resources cho cùng chỗ.
+  template:
+    pod:
+{{- with $cfg.podAnnotations }}
+      # Đặt metadata ở đây thì metadata của Kafka.spec.kafka.template (110-Kafka-dev.yaml) không còn áp -> khai lại label.
+      metadata:
+        labels:
+          app.kubernetes.io/name: kafka
+          app.kubernetes.io/instance: {{ $kafka.clusterName }}
+        annotations:
+          {{- toYaml . | nindent 10 }}
+{{- end }}
+{{- with $cfg.affinity }}
+      affinity:
+        {{- toYaml . | nindent 8 }}
+{{- end }}
+{{- end }}
+  storage:
+    type: persistent-claim
+    size: {{ $cfg.storage.size }}
+    deleteClaim: true
+{{- if $cfg.storageClass }}
+    class: {{ $cfg.storageClass }}
+{{- end }}
+{{- end }}

@@ -1,0 +1,25 @@
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: superset-ingress
+  namespace: superset
+  annotations:
+    nginx.ingress.kubernetes.io/auth-url: "http://iam.portal.svc.cluster.local:8000/authz?action=superset:Access"
+    nginx.ingress.kubernetes.io/auth-signin: "https://portal.sunstack.org/gate?rd=$scheme://$host$escaped_request_uri"
+    nginx.ingress.kubernetes.io/auth-cache-key: "$http_cookie$host"
+    nginx.ingress.kubernetes.io/auth-cache-duration: "200 202 30s"
+    nginx.ingress.kubernetes.io/auth-response-headers: X-Auth-Request-User,X-Auth-Request-Email
+    nginx.ingress.kubernetes.io/proxy-read-timeout: "300"
+spec:
+  ingressClassName: nginx
+  rules:
+    - host: superset.sunstack.org
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: superset
+                port:
+                  number: 8088

@@ -1,0 +1,23 @@
+{{- if .Values.api.enabled }}
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "platform.api.serviceName" . }}
+  namespace: {{ include "platform.namespace" . }}
+  labels:
+    {{- include "platform.api.labels" . | nindent 4 }}
+spec:
+  type: {{ .Values.api.service.type }}
+  internalTrafficPolicy: {{ .Values.api.service.internalTrafficPolicy }}
+  ipFamilies:
+    - IPv4
+  ipFamilyPolicy: {{ .Values.api.service.ipFamilyPolicy }}
+  ports:
+    - name: tcp
+      port: {{ .Values.api.service.port }}
+      protocol: TCP
+      targetPort: {{ .Values.api.container.port }}
+  selector:
+    {{- include "platform.api.selectorLabels" . | nindent 4 }}
+  sessionAffinity: None
+{{- end }}

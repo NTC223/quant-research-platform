@@ -1,0 +1,358 @@
+{{- $hive := index .Values "hive-metastore" -}}
+{{- if $hive.enabled -}}
+
+
+
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: hive-metastore-config
+  namespace: {{ .Release.Namespace }}
+  labels:
+    app.kubernetes.io/name: hive-metastore
+    app.kubernetes.io/instance: {{ .Release.Name }}
+    app.kubernetes.io/component: metastore
+    app.kubernetes.io/managed-by: Helm
+data:
+  HIVE_SITE_XML: |
+    <?xml version="1.0" encoding="UTF-8"?>
+    <?xml-stylesheet type="text/xsl" href="configuration.xsl"?>
+    <configuration>
+      <!-- Hive Metastore Server -->
+      <property>
+        <name>hive.metastore.uris</name>
+        <value>thrift://localhost:9083</value>
+      </property>
+      <property>
+        <name>hive.metastore.schema.verification</name>
+        <value>false</value>
+      </property>
+      <property>
+        <name>hive.metastore.try.direct.sql</name>
+        <value>true</value>
+      </property>
+      <!-- Auto-create schema trong Postgres (tránh phải chạy schematool riêng) -->
+      <property>
+        <name>datanucleus.autoCreateSchema</name>
+        <value>true</value>
+      </property>
+      <property>
+        <name>datanucleus.fixedDataStore</name>
+        <value>false</value>
+      </property>
+
+      <!-- Backing Postgres -->
+      <property>
+        <name>javax.jdo.option.ConnectionDriverName</name>
+        <value>org.postgresql.Driver</value>
+      </property>
+      <property>
+        <name>javax.jdo.option.ConnectionURL</name>
+        <value>jdbc:postgresql://{{ $hive.database.host }}:{{ $hive.database.port }}/{{ $hive.database.name }}</value>
+      </property>
+      <property>
+        <name>javax.jdo.option.ConnectionUserName</name>
+        <value>{{ $hive.database.username }}</value>
+      </property>
+      <property>
+        <name>javax.jdo.option.ConnectionPassword</name>
+        <value>{{ $hive.database.password }}</value>
+      </property>
+
+      <!-- S3 / MinIO (Iceberg via Hive storage handler) -->
+      <property>
+        <name>fs.s3a.endpoint</name>
+        <value>{{ $hive.s3.endpoint }}</value>
+      </property>
+      <property>
+        <name>fs.s3a.access.key</name>
+        <value>{{ $hive.s3.accessKey }}</value>
+      </property>
+      <property>
+        <name>fs.s3a.secret.key</name>
+        <value>{{ $hive.s3.secretKey }}</value>
+      </property>
+      <property>
+        <name>fs.s3a.path.style.access</name>
+        <value>true</value>
+      </property>
+      <property>
+        <name>fs.s3a.impl</name>
+        <value>org.apache.hadoop.fs.s3a.S3AFileSystem</value>
+      </property>
+
+      <!-- Warehouse location -->
+      <property>
+        <name>hive.metastore.warehouse.dir</name>
+        <value>s3a://{{ $hive.s3.bucket }}/warehouse/</value>
+      </property>
+
+      <!-- Iceberg support -->
+      <property>
+        <name>hive iceberg enabled</name>
+        <value>true</value>
+      </property>
+      <!-- Bảng trong kho đều là Iceberg: schema thật nằm ở metadata Iceberg, cột ở HMS chỉ là bản sao.
+        Cờ mặc định true khiến HMS so kiểu cột THEO VỊ TRÍ và từ chối ALTER TABLE DROP COLUMNS / đổi thứ tự cột
+        (InvalidOperationException "types incompatible ... respective positions", đo 2026-11-10, plan A Task 4). -->
+      <property>
+        <name>hive.metastore.disallow.incompatible.col.type.changes</name>
+        <value>false</value>
+      </property>
+    </configuration>
+
+
+
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: hive-metastore-log4j
+  namespace: {{ .Release.Namespace }}
+  labels:
+    app.kubernetes.io/name: hive-metastore
+    app.kubernetes.io/instance: {{ .Release.Name }}
+    app.kubernetes.io/component: metastore
+data:
+  hive-log4j2.properties: |
+    status = INFO
+    name = HiveLog4j2
+    packages = org.apache.hadoop.hive.ql.log
+
+    property.hive.log.level = INFO
+    property.hive.root.logger = DRFA
+    property.hive.log.dir = /tmp
+    property.hive.log.file = hive.log
+    property.hive.perflogger.log.level = INFO
+
+    appenders = console, DRFA
+
+    appender.console.type = Console
+    appender.console.name = console
+    appender.console.target = System.err
+
+    appender.DRFA.type = RollingFile
+    appender.DRFA.name = DRFA
+    appender.DRFA.fileName = ${sys:hive.log.dir}/${sys:hive.log.file}
+    appender.DRFA.filePattern = ${sys:hive.log.dir}/${sys:hive.log.file}.%d{yyyy-MM-dd}
+    appender.DRFA.layout.type = PatternLayout
+    appender.DRFA.layout.pattern = %d{ISO8601} %5p [%t] %c{2}: %m%n
+    appender.DRFA.policies.type = Policies
+    appender.DRFA.policies.time.type = TimeBasedTriggeringPolicy
+    appender.DRFA.policies.time.interval = 1
+    appender.DRFA.policies.time.modulate = true
+    appender.DRFA.strategy.type = DefaultRolloverStrategy
+    appender.DRFA.strategy.max = 30
+
+    loggers = DRFA
+
+    logger.DRFA.name = org.apache.hadoop.hive.ql.log.PerfLogger
+    logger.DRFA.level = INFO
+    logger.DRFA.appenderRef.DRFA.ref = DRFA
+    logger.DRFA.additivity = false
+
+    rootLogger.level = INFO
+    rootLogger.appenderRef.stdout.ref = console
+
+{{- if not .Values.externalSecrets.enabled }}
+
+
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: hive-metastore-db-secret
+  namespace: {{ .Release.Namespace }}
+  labels:
+    app.kubernetes.io/name: hive-metastore
+    app.kubernetes.io/instance: {{ .Release.Name }}
+    app.kubernetes.io/component: metastore
+type: Opaque
+stringData:
+  HIVE_DB_PASSWORD: {{ $hive.database.password }}
+{{- end }}
+
+
+
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: hive-metastore
+  namespace: {{ .Release.Namespace }}
+  labels:
+    app.kubernetes.io/name: hive-metastore
+    app.kubernetes.io/instance: {{ .Release.Name }}
+    app.kubernetes.io/component: metastore
+spec:
+  type: ClusterIP
+  ports:
+    - name: thrift
+      port: 9083
+      targetPort: 9083
+      protocol: TCP
+    - name: web
+      port: 10002
+      targetPort: 10002
+      protocol: TCP
+  selector:
+    app.kubernetes.io/name: hive-metastore
+    app.kubernetes.io/instance: {{ .Release.Name }}
+    app.kubernetes.io/component: metastore
+
+
+
+
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: hive-metastore-init
+  namespace: {{ .Release.Namespace }}
+  labels:
+    app.kubernetes.io/name: hive-metastore
+    app.kubernetes.io/instance: {{ .Release.Name }}
+    app.kubernetes.io/component: init
+  annotations:
+    helm.sh/hook: pre-install,pre-upgrade
+    helm.sh/hook-weight: "-1"
+    helm.sh/hook-delete-policy: before-hook-creation,hook-succeeded
+spec:
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: hive-metastore
+        app.kubernetes.io/instance: {{ .Release.Name }}
+        app.kubernetes.io/component: init
+    spec:
+      restartPolicy: OnFailure
+      containers:
+        - name: noop
+          image: alpine:3.19
+          imagePullPolicy: IfNotPresent
+          command: ["sh", "-c", "echo Init done. Schema will be created by hive-metastore pod on first start."]
+          resources:
+            requests:
+              cpu: 50m
+              memory: 32Mi
+            limits:
+              cpu: 100m
+              memory: 64Mi
+
+
+
+
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: hive-metastore
+  namespace: {{ .Release.Namespace }}
+  labels:
+    app.kubernetes.io/name: hive-metastore
+    app.kubernetes.io/instance: {{ .Release.Name }}
+    app.kubernetes.io/component: metastore
+spec:
+  serviceName: hive-metastore
+  replicas: 1
+  podManagementPolicy: Parallel
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: hive-metastore
+      app.kubernetes.io/instance: {{ .Release.Name }}
+      app.kubernetes.io/component: metastore
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: hive-metastore
+        app.kubernetes.io/instance: {{ .Release.Name }}
+        app.kubernetes.io/component: metastore
+    spec:
+      {{- with $hive.affinity }}
+      affinity:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      containers:
+        - name: hive-metastore
+          image: "{{ $hive.image.repository }}:{{ $hive.image.tag }}"
+          imagePullPolicy: {{ $hive.image.pullPolicy }}
+          command: ["/bin/bash", "-c"]
+          args:
+            - |
+              set +e
+              export HADOOP_HOME=/opt/hadoop
+              export JAVA_HOME=/usr/local/openjdk-8
+              export HADOOP_OPTS="${HADOOP_OPTS} -Xmx{{ index .Values "hive-metastore" "heap" }}"
+              echo "Running schema-tool init..."
+              /opt/hive/bin/schematool -dbType postgres -initSchema 2>&1 | tail -10
+              INIT_RC=$?
+              if [ $INIT_RC -ne 0 ]; then
+                echo "schematool exit $INIT_RC, trying upgrade..."
+                /opt/hive/bin/schematool -dbType postgres -upgradeSchema 2>&1 | tail -10
+              fi
+              echo "Starting Hive Metastore..."
+              exec /opt/hive/bin/hive --service metastore
+          ports:
+            - name: thrift
+              containerPort: 9083
+              protocol: TCP
+            - name: web
+              containerPort: 10002
+              protocol: TCP
+          env:
+            - name: HADOOP_HOME
+              value: /opt/hadoop
+            - name: HIVE_CONF_DIR
+              value: /opt/hive/conf
+            - name: HIVE_DB_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: hive-metastore-db-secret
+                  key: HIVE_DB_PASSWORD
+          volumeMounts:
+            - name: hive-config
+              mountPath: /opt/hive/conf/hive-site.xml
+              subPath: HIVE_SITE_XML
+            - name: hive-log4j
+              mountPath: /opt/hive/conf/hive-log4j2.properties
+              subPath: hive-log4j2.properties
+            {{- if $hive.persistence.enabled }}
+            - name: metastore-data
+              mountPath: /opt/hive/metastore_db
+            {{- end }}
+          livenessProbe:
+            tcpSocket:
+              port: 9083
+            initialDelaySeconds: 120
+            periodSeconds: 30
+            failureThreshold: 6
+          readinessProbe:
+            tcpSocket:
+              port: 9083
+            initialDelaySeconds: 60
+            periodSeconds: 15
+            failureThreshold: 6
+          resources:
+            {{- toYaml $hive.resources | nindent 12 }}
+      volumes:
+        - name: hive-config
+          configMap:
+            name: hive-metastore-config
+        - name: hive-log4j
+          configMap:
+            name: hive-metastore-log4j
+  {{- if $hive.persistence.enabled }}
+  volumeClaimTemplates:
+    - metadata:
+        name: metastore-data
+      spec:
+        accessModes:
+          - ReadWriteOnce
+        storageClassName: {{ $hive.persistence.storageClass }}
+        resources:
+          requests:
+            storage: {{ $hive.persistence.size }}
+  {{- end }}
+
+{{- end }}

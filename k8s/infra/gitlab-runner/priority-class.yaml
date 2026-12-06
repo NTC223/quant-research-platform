@@ -1,0 +1,8 @@
+apiVersion: scheduling.k8s.io/v1
+kind: PriorityClass
+metadata:
+  name: ci-low
+value: -100
+preemptionPolicy: Never
+globalDefault: false
+description: "Pod job CI (GitLab Runner) — evict trước mọi workload khác, không preempt."

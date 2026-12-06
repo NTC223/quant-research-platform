@@ -1,0 +1,22 @@
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: airflow-keycloak
+  namespace: airflow
+spec:
+  refreshInterval: 1h
+  secretStoreRef:
+    kind: ClusterSecretStore
+    name: vault
+  target:
+    name: airflow-keycloak
+    creationPolicy: Owner
+  data:
+    - secretKey: AIRFLOW__KEYCLOAK_AUTH_MANAGER__CLIENT_SECRET
+      remoteRef:
+        key: auth/keycloak-airflow-clients
+        property: AIRFLOW_CLIENT_SECRET
+    - secretKey: AIRFLOW_API_CLIENT_SECRET
+      remoteRef:
+        key: auth/keycloak-airflow-clients
+        property: AIRFLOW_CLIENT_SECRET

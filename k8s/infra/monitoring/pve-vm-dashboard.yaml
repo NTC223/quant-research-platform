@@ -1,0 +1,456 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: pve-vm-memory-dashboard
+  namespace: monitoring
+  labels:
+    grafana_dashboard: "1"
+data:
+  pve-vm-memory.json: |
+    {
+      "uid": "pve-vm-memory",
+      "title": "Proxmox — RAM thật của 11 VM và thin pool",
+      "tags": [
+        "proxmox",
+        "hạ tầng"
+      ],
+      "timezone": "browser",
+      "schemaVersion": 39,
+      "version": 1,
+      "refresh": "1m",
+      "time": {
+        "from": "now-6h",
+        "to": "now"
+      },
+      "panels": [
+        {
+          "id": 1,
+          "type": "bargauge",
+          "title": "RAM còn dùng được trong VM (phần trăm, đã loại cache)",
+          "gridPos": {
+            "h": 9,
+            "w": 12,
+            "x": 0,
+            "y": 0
+          },
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              },
+              "expr": "100 * pve_vm_memory_available_bytes{job=\"pve-host-node-exporter\"} / pve_vm_memory_total_bytes{job=\"pve-host-node-exporter\"}",
+              "legendFormat": "{{name}}",
+              "instant": true
+            }
+          ],
+          "options": {
+            "orientation": "horizontal",
+            "displayMode": "gradient",
+            "showUnfilled": true,
+            "reduceOptions": {
+              "calcs": [
+                "lastNotNull"
+              ]
+            }
+          },
+          "fieldConfig": {
+            "defaults": {
+              "unit": "percent",
+              "min": 0,
+              "max": 100,
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [
+                  {
+                    "color": "red",
+                    "value": null
+                  },
+                  {
+                    "color": "orange",
+                    "value": 10
+                  },
+                  {
+                    "color": "green",
+                    "value": 20
+                  }
+                ]
+              }
+            },
+            "overrides": []
+          },
+          "description": "MemAvailable / MemTotal trong từng VM (QEMU balloon). Khác thanh 'Memory usage' của giao diện Proxmox: thanh đó coi cache của Linux là đã dùng nên master-1/Rancher/GitLab luôn ~85-90%. Đỏ <10%, cam <20%."
+        },
+        {
+          "id": 2,
+          "type": "table",
+          "title": "Chi tiết RAM từng VM (GiB)",
+          "gridPos": {
+            "h": 9,
+            "w": 12,
+            "x": 12,
+            "y": 0
+          },
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              },
+              "expr": "pve_vm_memory_total_bytes{job=\"pve-host-node-exporter\"} / 1024^3",
+              "legendFormat": "",
+              "format": "table",
+              "instant": true
+            },
+            {
+              "refId": "B",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              },
+              "expr": "pve_vm_memory_available_bytes{job=\"pve-host-node-exporter\"} / 1024^3",
+              "legendFormat": "",
+              "format": "table",
+              "instant": true
+            },
+            {
+              "refId": "C",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              },
+              "expr": "pve_vm_memory_cache_bytes{job=\"pve-host-node-exporter\"} / 1024^3",
+              "legendFormat": "",
+              "format": "table",
+              "instant": true
+            },
+            {
+              "refId": "D",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              },
+              "expr": "(pve_vm_memory_total_bytes{job=\"pve-host-node-exporter\"} - pve_vm_memory_available_bytes{job=\"pve-host-node-exporter\"}) / 1024^3",
+              "legendFormat": "",
+              "format": "table",
+              "instant": true
+            }
+          ],
+          "transformations": [
+            {
+              "id": "merge",
+              "options": {}
+            },
+            {
+              "id": "organize",
+              "options": {
+                "excludeByName": {
+                  "Time": true,
+                  "job": true,
+                  "instance": true,
+                  "endpoint": true,
+                  "namespace": true,
+                  "service": true,
+                  "container": true,
+                  "pod": true
+                },
+                "renameByName": {
+                  "vmid": "VMID",
+                  "name": "VM",
+                  "Value #A": "Tổng",
+                  "Value #B": "Còn dùng được",
+                  "Value #C": "Cache",
+                  "Value #D": "Đang dùng thật"
+                }
+              }
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "none",
+              "decimals": 1
+            },
+            "overrides": []
+          },
+          "options": {
+            "showHeader": true,
+            "sortBy": [
+              {
+                "displayName": "VMID",
+                "desc": false
+              }
+            ]
+          }
+        },
+        {
+          "id": 3,
+          "type": "timeseries",
+          "title": "RAM còn dùng được theo thời gian (phần trăm)",
+          "gridPos": {
+            "h": 8,
+            "w": 12,
+            "x": 0,
+            "y": 9
+          },
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              },
+              "expr": "100 * pve_vm_memory_available_bytes{job=\"pve-host-node-exporter\"} / pve_vm_memory_total_bytes{job=\"pve-host-node-exporter\"}",
+              "legendFormat": "{{name}}"
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "percent",
+              "min": 0,
+              "max": 100
+            },
+            "overrides": []
+          },
+          "options": {
+            "legend": {
+              "displayMode": "table",
+              "placement": "right",
+              "calcs": [
+                "lastNotNull",
+                "min"
+              ]
+            }
+          }
+        },
+        {
+          "id": 4,
+          "type": "timeseries",
+          "title": "RAM đang dùng thật theo thời gian (GiB, không tính cache)",
+          "gridPos": {
+            "h": 8,
+            "w": 12,
+            "x": 12,
+            "y": 9
+          },
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              },
+              "expr": "(pve_vm_memory_total_bytes{job=\"pve-host-node-exporter\"} - pve_vm_memory_available_bytes{job=\"pve-host-node-exporter\"}) / 1024^3",
+              "legendFormat": "{{name}}"
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "none",
+              "decimals": 1,
+              "min": 0
+            },
+            "overrides": []
+          },
+          "options": {
+            "legend": {
+              "displayMode": "table",
+              "placement": "right",
+              "calcs": [
+                "lastNotNull",
+                "max"
+              ]
+            }
+          }
+        },
+        {
+          "id": 5,
+          "type": "gauge",
+          "title": "Thin pool pve/data đã dùng (phần trăm)",
+          "gridPos": {
+            "h": 7,
+            "w": 8,
+            "x": 0,
+            "y": 17
+          },
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              },
+              "expr": "pve_thinpool_data_percent{job=\"pve-host-node-exporter\"}",
+              "legendFormat": "{{pool}}",
+              "instant": true
+            }
+          ],
+          "options": {
+            "reduceOptions": {
+              "calcs": [
+                "lastNotNull"
+              ]
+            }
+          },
+          "fieldConfig": {
+            "defaults": {
+              "unit": "percent",
+              "min": 0,
+              "max": 100,
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [
+                  {
+                    "color": "green",
+                    "value": null
+                  },
+                  {
+                    "color": "orange",
+                    "value": 85
+                  },
+                  {
+                    "color": "red",
+                    "value": 95
+                  }
+                ]
+              }
+            },
+            "overrides": []
+          },
+          "description": "Ngưỡng trùng cảnh báo Grafana: PveThinPoolHigh >85%, PveThinPoolCritical >95%. Pool đầy là hỏng cả 11 VM cùng lúc."
+        },
+        {
+          "id": 6,
+          "type": "stat",
+          "title": "Đĩa khai báo / dung lượng pool (phần trăm, >100 = cấp thừa)",
+          "gridPos": {
+            "h": 7,
+            "w": 8,
+            "x": 8,
+            "y": 17
+          },
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              },
+              "expr": "100 * pve_thinpool_provisioned_bytes{job=\"pve-host-node-exporter\"} / pve_thinpool_size_bytes{job=\"pve-host-node-exporter\"}",
+              "legendFormat": "{{pool}}",
+              "instant": true
+            }
+          ],
+          "options": {
+            "reduceOptions": {
+              "calcs": [
+                "lastNotNull"
+              ]
+            },
+            "colorMode": "value"
+          },
+          "fieldConfig": {
+            "defaults": {
+              "unit": "percent",
+              "decimals": 0,
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [
+                  {
+                    "color": "green",
+                    "value": null
+                  },
+                  {
+                    "color": "orange",
+                    "value": 150
+                  }
+                ]
+              }
+            },
+            "overrides": []
+          },
+          "description": "Con số này đã gồm 4 snapshot pre-jammy. Nếu chỉ tính đĩa VM thì khoảng 119%."
+        },
+        {
+          "id": 7,
+          "type": "stat",
+          "title": "Số VM báo được RAM (phải là 11)",
+          "gridPos": {
+            "h": 7,
+            "w": 8,
+            "x": 16,
+            "y": 17
+          },
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              },
+              "expr": "pve_vm_stats_vms{job=\"pve-host-node-exporter\"}",
+              "legendFormat": "VM",
+              "instant": true
+            }
+          ],
+          "options": {
+            "reduceOptions": {
+              "calcs": [
+                "lastNotNull"
+              ]
+            },
+            "colorMode": "background"
+          },
+          "fieldConfig": {
+            "defaults": {
+              "unit": "none",
+              "decimals": 0,
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [
+                  {
+                    "color": "red",
+                    "value": null
+                  },
+                  {
+                    "color": "green",
+                    "value": 11
+                  }
+                ]
+              }
+            },
+            "overrides": []
+          },
+          "description": "Nhỏ hơn 11: có VM chưa bật balloon (sau khi khởi động lại) hoặc QMP bận. Số liệu do pve_textfile_exporter.py ghi mỗi phút."
+        }
+      ]
+    }

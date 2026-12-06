@@ -1,0 +1,711 @@
+nameOverride: ""
+fullnameOverride: ""
+ingress:
+  frontendHost: alpha.sunstack.org
+  oauth2ProxyGate: true
+rbac:
+  enabled: true
+  serviceaccount:
+    create: true
+    name: alpha-sa
+  role:
+    enabled: true
+    name: alpha-role
+    rules:
+      - apiGroups: [""]
+        resources: ["configmaps", "secrets"]
+        verbs: ["get", "list", "watch"]
+      - apiGroups: [""]
+        resources: ["services"]
+        verbs: ["get", "list"]
+  rolebinding:
+    enabled: true
+    name: alpha-rolebinding
+    subjects:
+      - kind: ServiceAccount
+        name: alpha-sa
+        namespace: platform
+api:
+  enabled: true
+  name: api
+  replicaCount: 2
+  revisionHistoryLimit: 3
+  image:
+    repository: 192.168.145.90:5000/alpha-platform/api
+    tag: latest
+    pullPolicy: IfNotPresent
+  container:
+    port: 8000
+    portName: http
+  service:
+    enabled: true
+    type: ClusterIP
+    port: 8000
+    internalTrafficPolicy: Cluster
+    ipFamilyPolicy: SingleStack
+  secret:
+    enabled: true
+    existingSecret: ""
+    stringData:
+      API_ENVIRONMENT: production
+      API_IS_PRODUCTION: "true"
+      API_DATABASE_URL: postgresql+asyncpg://alpha:alpha_password@postgres-service.platform.svc.cluster.local:5432/alpha_app
+      API_DATABASE_URL_SYNC: postgresql://alpha:alpha_password@postgres-service.platform.svc.cluster.local:5432/alpha_app
+      API_REDIS_URL: redis://redis.platform.svc.cluster.local:6379/0
+      API_KAFKA_BOOTSTRAP_SERVERS: my-cluster-kafka-bootstrap.data.svc.cluster.local:9092
+      API_KAFKA_TOPIC_JOBS_CREATED: simulation.jobs.created
+      API_KAFKA_TOPIC_JOBS_PROGRESS: simulation.jobs.progress
+      API_S3_ENDPOINT: http://alpha-data-minio.data.svc.cluster.local:9000
+      API_S3_ACCESS_KEY: alpha_minio
+      API_S3_SECRET_KEY: alpha_minio_password
+      API_KEYCLOAK_URL: https://auth.sunstack.org
+      API_KEYCLOAK_INTERNAL_BASE_URL: http://alpha-auth-keycloak.auth.svc.cluster.local
+      API_KEYCLOAK_HTTP_RELATIVE_PATH: ""
+      API_KEYCLOAK_REALM: data-platform
+      API_KEYCLOAK_ISSUER: https://auth.sunstack.org/realms/data-platform
+      API_KEYCLOAK_JWKS_URL: http://alpha-auth-keycloak.auth.svc.cluster.local/realms/data-platform/protocol/openid-connect/certs
+      API_KAFKA_TOPIC_JOBS_COMPLETED: simulation.jobs.completed
+      API_KAFKA_TOPIC_JOBS_FAILED: simulation.jobs.failed
+      API_PG_HOST: postgres-service.platform.svc.cluster.local
+      API_PG_PORT: "5432"
+      API_PG_DATABASE: alpha_app
+      API_PG_USER: alpha
+  kafkaSasl:
+    enabled: true
+    securityProtocol: SASL_PLAINTEXT
+    mechanism: SCRAM-SHA-512
+    username: alpha-api-user
+    passwordSecret:
+      namespace: data
+      name: alpha-api-user
+      key: password
+  configmap:
+    enabled: true
+    data:
+      API_HOST: "0.0.0.0"
+      API_PORT: "8000"
+      CORS_ORIGINS: ~placeholder_rendered_in_template~
+      LOG_LEVEL: info
+      API_DB_PREFLIGHT_WAIT: "true"
+  ingress:
+    enabled: false
+    className: nginx
+    host: ""
+    annotations: {}
+    path: /
+    pathType: Prefix
+  frontendPathIngress:
+    enabled: true
+    name: api-via-frontend-ingress
+    path: /api
+    annotations:
+      nginx.ingress.kubernetes.io/auth-url: http://alpha-auth-oauth2proxy.auth.svc.cluster.local:4180/oauth2/auth
+      nginx.ingress.kubernetes.io/auth-signin: https://alpha.sunstack.org/oauth2/start?rd=$escaped_request_uri
+      nginx.ingress.kubernetes.io/auth-response-headers: X-Auth-Request-Access-Token,X-Auth-Request-User,X-Auth-Request-Email
+      nginx.ingress.kubernetes.io/proxy-buffer-size: "16k"
+  strategy:
+    type: RollingUpdate
+    maxSurge: 1
+    maxUnavailable: 0
+  resources:
+    requests:
+      cpu: 50m
+      memory: 96Mi
+    limits:
+      cpu: 500m
+      memory: 512Mi
+  startupProbe:
+    enabled: true
+    httpGet:
+      path: /api/v1/health
+      port: 8000
+    periodSeconds: 5
+    failureThreshold: 30
+  readinessProbe:
+    enabled: true
+    httpGet:
+      path: /api/v1/health
+      port: 8000
+    initialDelaySeconds: 5
+    periodSeconds: 10
+    failureThreshold: 3
+  livenessProbe:
+    enabled: true
+    httpGet:
+      path: /api/v1/health
+      port: 8000
+    initialDelaySeconds: 15
+    periodSeconds: 20
+    failureThreshold: 3
+worker:
+  enabled: true
+  name: worker
+  replicaCount: 2
+  revisionHistoryLimit: 3
+  image:
+    repository: 192.168.145.90:5000/alpha-platform/worker
+    tag: latest
+    pullPolicy: IfNotPresent
+  configmap:
+    enabled: true
+    data:
+      APP_ENV: production
+      DATABASE_URL: postgresql://alpha:alpha_password@postgres-service.platform.svc.cluster.local:5432/alpha_app
+      REDIS_URL: redis://redis.platform.svc.cluster.local:6379/0?health_check_interval=30&socket_keepalive=true
+      KAFKA_BOOTSTRAP_SERVERS: my-cluster-kafka-bootstrap.data.svc.cluster.local:9092
+      KAFKA_CONSUMER_GROUP: simulation-workers
+      KAFKA_TOPIC_JOBS_CREATED: simulation.jobs.created
+      KAFKA_TOPIC_JOBS_PROGRESS: simulation.jobs.progress
+      KAFKA_TOPIC_JOBS_COMPLETED: simulation.jobs.completed
+      KAFKA_TOPIC_JOBS_FAILED: simulation.jobs.failed
+      KAFKA_TOPIC_SUBMISSION_JOBS: submission.jobs
+      KAFKA_TOPIC_SELF_CORRELATION_JOBS: simulation.self_correlation.jobs
+      KAFKA_TOPIC_SUBMISSION_DONE: submission.done
+      AWS_ACCESS_KEY_ID: alpha_minio
+      AWS_SECRET_ACCESS_KEY: alpha_minio_password
+      AWS_ENDPOINT_URL: http://alpha-data-minio.data.svc.cluster.local:9000
+      AWS_REGION: us-east-1
+      PYICEBERG_CATALOG__DEFAULT__TYPE: hive
+      PYICEBERG_CATALOG__DEFAULT__URI: thrift://hive-metastore.data.svc.cluster.local:9083
+      PYICEBERG_CATALOG__DEFAULT__S3__ENDPOINT: http://alpha-data-minio.data.svc.cluster.local:9000
+      PYICEBERG_CATALOG__DEFAULT__S3__REGION: us-east-1
+      LOG_LEVEL: INFO
+      SIMULATION_TIMEOUT_SECONDS: "600"
+      WORKER_DRAIN_SECONDS: "840"
+  secret:
+    enabled: true
+    existingSecret: ""
+    stringData:
+      POSTGRES_PASSWORD: alpha_password
+  kafkaSasl:
+    enabled: true
+    securityProtocol: SASL_PLAINTEXT
+    mechanism: SCRAM-SHA-512
+    username: alpha-worker-user
+    passwordSecret:
+      namespace: data
+      name: alpha-worker-user
+      key: password
+  strategy:
+    type: RollingUpdate
+    maxSurge: 0
+    maxUnavailable: 1
+  resources:
+    requests:
+      cpu: 250m
+      memory: 4096Mi
+    limits:
+      cpu: 8
+      memory: 16384Mi
+  spreadAcrossNodes: true
+  terminationGracePeriodSeconds: 900
+  keda:
+    enabled: true
+    minReplicaCount: 2
+    maxReplicaCount: 3
+    pollingInterval: 15
+    scaleDownStabilizationSeconds: 300
+    query: "select count(*) from research.alpha_runs where status in ('queued','running') and created_at > now() - interval '45 minutes'"
+    targetQueryValue: "1"
+    postgres:
+      host: postgres-service.platform.svc.cluster.local
+      port: "5432"
+      dbName: alpha_app
+      userName: keda_reader
+      sslmode: disable
+    secretName: alpha-worker-keda-pg
+  readinessProbe:
+    enabled: true
+    exec:
+      command: ["python", "-c", "import socket; socket.gethostname()"]
+    initialDelaySeconds: 10
+    periodSeconds: 15
+    failureThreshold: 3
+  livenessProbe:
+    enabled: false
+    initialDelaySeconds: 30
+    periodSeconds: 60
+    failureThreshold: 3
+frontend:
+  enabled: true
+  name: frontend
+  replicaCount: 2
+  revisionHistoryLimit: 3
+  image:
+    repository: 192.168.145.90:5000/alpha-platform/web
+    tag: latest
+    pullPolicy: IfNotPresent
+  container:
+    port: 3000
+    portName: http
+  service:
+    enabled: true
+    type: ClusterIP
+    port: 3000
+    internalTrafficPolicy: Cluster
+    ipFamilyPolicy: SingleStack
+  secret:
+    enabled: true
+    existingSecret: ""
+    stringData:
+      VITE_API_URL: ~placeholder_rendered_in_template~
+  configmap:
+    enabled: true
+    data:
+      PUBLIC_URL: /
+  ingress:
+    enabled: true
+    className: nginx
+    host: alpha.sunstack.org
+    annotations:
+      nginx.ingress.kubernetes.io/auth-url: http://alpha-auth-oauth2proxy.auth.svc.cluster.local:4180/oauth2/auth
+      nginx.ingress.kubernetes.io/auth-signin: https://alpha.sunstack.org/oauth2/start?rd=$escaped_request_uri
+      nginx.ingress.kubernetes.io/proxy-buffer-size: "16k"
+    path: /
+    pathType: Prefix
+  adminDenyIngress:
+    enabled: true
+    name: admin-deny-ingress
+    paths:
+      - /admin
+      - /api/v1/admin
+  strategy:
+    type: RollingUpdate
+    maxSurge: 1
+    maxUnavailable: 0
+  resources:
+    requests:
+      cpu: 50m
+      memory: 64Mi
+    limits:
+      cpu: 200m
+      memory: 256Mi
+  readinessProbe:
+    enabled: true
+    httpGet:
+      path: /
+      port: 3000
+    initialDelaySeconds: 5
+    periodSeconds: 10
+    failureThreshold: 3
+  startupProbe:
+    enabled: true
+    httpGet:
+      path: /
+      port: 3000
+    periodSeconds: 5
+    failureThreshold: 30
+  livenessProbe:
+    enabled: true
+    httpGet:
+      path: /
+      port: 3000
+    initialDelaySeconds: 15
+    periodSeconds: 20
+    failureThreshold: 3
+database:
+  enabled: true
+  name: postgres
+  backup:
+    enabled: true
+    hookTimeout: 30m
+    dumpSizeLimit: 2Gi
+  image:
+    repository: postgres
+    tag: "16"
+    pullPolicy: IfNotPresent
+  schemaGate:
+    enabled: true
+    timeoutSeconds: 120
+    requiredTables:
+      - research.alpha
+      - research.alpha_tag
+      - research.alpha_runs
+      - research.alpha_health
+      - research.run_result
+      - research.self_correlation_check
+      - research.alpha_submission
+      - pool.member
+      - pool.night
+      - pool.alpha_target
+      - pool.alpha_ranking
+      - pool.alpha_tracking
+    requiredColumns:
+      - research.alpha_health.cpu_seconds
+      - research.alpha_health.wall_seconds
+      - research.alpha_health.worker_id
+      - research.alpha_health.outcome
+      - community.posts.pin_order
+      - community.topics.hidden_at
+      - auth.web_staff.id
+      - research.alpha_submission.os_deferred_since
+      - pool.mega_alpha_input.os_run_id
+  service:
+    name: postgres-service
+    port: 5432
+  securityContext:
+    enabled: true
+    fsGroup: 1000
+  secret:
+    enabled: true
+    existingSecret: ""
+    name: postgres-secret
+    stringData:
+      POSTGRES_USER: alpha
+      POSTGRES_PASSWORD: alpha_password
+      POSTGRES_DB: alpha_app
+      PGDATA: /var/lib/postgresql/data/pgdata
+  pvc:
+    enabled: true
+    name: postgres-pvc
+    storageClassName: nfs-storage
+    accessModes:
+      - ReadWriteOnce
+    storage: 5Gi
+  pv:
+    enabled: true
+    name: postgres-pv
+    capacity: 5Gi
+    reclaimPolicy: Retain
+    storageClassName: nfs-storage
+    accessModes:
+      - ReadWriteOnce
+    nfs:
+      enabled: true
+      server: 192.168.145.103
+      path: /devops/postgres
+      mountOptions:
+        - nfsvers=4.1
+    hostPath:
+      enabled: false
+      path: /tmp/postgres-pv
+      type: Directory
+  volumeMountPath: /var/lib/postgresql/data
+  maxConnections: 200
+  resources:
+    requests:
+      cpu: 61m
+      memory: 224Mi
+    limits:
+      memory: 448Mi
+  affinity:
+    nodeAffinity:
+      requiredDuringSchedulingIgnoredDuringExecution:
+        nodeSelectorTerms:
+          - matchExpressions:
+              - key: alpha.sunstack.org/site
+                operator: NotIn
+                values: [remote]
+  priorityClassName: alpha-critical
+  init:
+    enabled: true
+    checkEnabled: true
+    checkBackoffLimit: 60
+  readinessProbe:
+    enabled: true
+    exec:
+      command: ["pg_isready", "-U", "alpha", "-d", "alpha_app"]
+    initialDelaySeconds: 10
+    periodSeconds: 10
+    failureThreshold: 6
+redis:
+  enabled: true
+  name: redis
+  priorityClassName: alpha-critical
+  image:
+    repository: redis
+    tag: "7-alpine"
+    pullPolicy: IfNotPresent
+  service:
+    name: redis
+    port: 6379
+  configmap:
+    enabled: true
+    data:
+      maxmemory: 256mb
+      maxmemory-policy: allkeys-lru
+      save: ""
+  pvc:
+    enabled: true
+    name: redis-pvc
+    storageClassName: nfs-storage
+    accessModes:
+      - ReadWriteOnce
+    storage: 3Gi
+  pv:
+    enabled: true
+    name: redis-pv
+    capacity: 3Gi
+    reclaimPolicy: Retain
+    storageClassName: nfs-storage
+    accessModes:
+      - ReadWriteOnce
+    nfs:
+      enabled: true
+      server: 192.168.145.103
+      path: /devops/redis-0
+      mountOptions:
+        - nfsvers=4.1
+rbac:
+  enabled: true
+  serviceaccount:
+    enabled: true
+    name: alpha-sa
+  role:
+    enabled: true
+    name: alpha-role
+    rules:
+      - apiGroups: [""]
+        resources: ["configmaps", "secrets"]
+        verbs: ["get", "list", "watch"]
+      - apiGroups: [""]
+        resources: ["services"]
+        verbs: ["get", "list"]
+  rolebinding:
+    enabled: true
+    name: alpha-rolebinding
+    subjects:
+      - kind: ServiceAccount
+        name: alpha-sa
+        namespace: platform
+apiInternal:
+  enabled: true
+  replicaCount: 1
+  resources:
+    requests:
+      cpu: 50m
+      memory: 96Mi
+    limits:
+      cpu: 500m
+      memory: 512Mi
+  ingress:
+    className: nginx
+    host: portal.sunstack.org
+    authUrl: http://iam.portal.svc.cluster.local:8000/authn
+    authSignin: https://portal.sunstack.org/oauth2/start?rd=$scheme://$host$escaped_request_uri
+    authResponseHeaders: X-Auth-Request-User,X-Auth-Request-Email,X-Auth-Request-Preferred-Username,X-Auth-Request-Groups
+    proxyBufferSize: 16k
+
+networkPolicies:
+  enabled: true
+  defaultDeny:
+    enabled: true
+    name: default-deny
+    policyTypes:
+      - Ingress
+  allowIngress:
+    enabled: true
+    name: allow-ingress-to-frontend
+    podSelector:
+      labels:
+        app.kubernetes.io/name: frontend
+        app.kubernetes.io/instance: alpha-platform
+    ingress:
+      - from:
+          - namespaceSelector:
+              matchLabels:
+                kubernetes.io/metadata.name: ingress-nginx
+            podSelector:
+              matchLabels:
+                app.kubernetes.io/name: ingress-nginx
+          - namespaceSelector:
+              matchLabels:
+                kubernetes.io/metadata.name: auth
+            podSelector:
+              matchLabels:
+                app.kubernetes.io/name: oauth2proxy
+        ports:
+          - protocol: TCP
+            port: 3000
+  allowIngressApi:
+    enabled: true
+    name: allow-ingress-to-api
+    podSelector:
+      labels:
+        app.kubernetes.io/name: api
+        app.kubernetes.io/instance: alpha-platform
+    ingress:
+      - from:
+          - namespaceSelector:
+              matchLabels:
+                kubernetes.io/metadata.name: ingress-nginx
+            podSelector:
+              matchLabels:
+                app.kubernetes.io/name: ingress-nginx
+        ports:
+          - protocol: TCP
+            port: 8000
+  allowFrontendToApi:
+    enabled: true
+    name: allow-fe-api
+    podSelector:
+      labels:
+        app.kubernetes.io/name: api
+    ingress:
+      - from:
+          - podSelector:
+              matchLabels:
+                app.kubernetes.io/name: frontend
+        ports:
+          - protocol: TCP
+            port: 8000
+  allowApiToDatabase:
+    enabled: true
+    name: allow-api-db
+    podSelector:
+      labels:
+        app.kubernetes.io/name: postgres
+    ingress:
+      - from:
+          - podSelector:
+              matchExpressions:
+                - key: app.kubernetes.io/name
+                  operator: In
+                  values: [api, api-internal, worker]
+          - podSelector:
+              matchLabels:
+                app.kubernetes.io/component: database-init
+          - namespaceSelector:
+              matchLabels:
+                kubernetes.io/metadata.name: airflow
+          - namespaceSelector:
+              matchLabels:
+                kubernetes.io/metadata.name: superset
+          - namespaceSelector:
+              matchLabels:
+                kubernetes.io/metadata.name: auth
+            podSelector:
+              matchLabels:
+                app.kubernetes.io/name: keycloak
+          - namespaceSelector:
+              matchLabels:
+                kubernetes.io/metadata.name: data
+            podSelector:
+              matchLabels:
+                app.kubernetes.io/name: hive-metastore
+          - namespaceSelector:
+              matchLabels:
+                kubernetes.io/metadata.name: data
+            podSelector:
+              matchLabels:
+                app.kubernetes.io/name: spark-master
+          - namespaceSelector:
+              matchLabels:
+                kubernetes.io/metadata.name: portal
+            podSelector:
+              matchLabels:
+                app.kubernetes.io/name: iam
+          - namespaceSelector:
+              matchLabels:
+                kubernetes.io/metadata.name: keda
+            podSelector:
+              matchLabels:
+                app.kubernetes.io/name: keda-operator
+        ports:
+          - protocol: TCP
+            port: 5432
+  allowApiToRedis:
+    enabled: true
+    name: allow-api-redis
+    podSelector:
+      labels:
+        app.kubernetes.io/name: redis
+    ingress:
+      - from:
+          - podSelector:
+              matchExpressions:
+                - key: app.kubernetes.io/name
+                  operator: In
+                  values: [api, worker]
+          - namespaceSelector:
+              matchLabels:
+                kubernetes.io/metadata.name: airflow
+          - namespaceSelector:
+              matchLabels:
+                kubernetes.io/metadata.name: auth
+            podSelector:
+              matchLabels:
+                app.kubernetes.io/name: oauth2proxy
+          - namespaceSelector:
+              matchLabels:
+                kubernetes.io/metadata.name: auth
+            podSelector:
+              matchLabels:
+                app.kubernetes.io/name: oauth2proxyinternal
+          - namespaceSelector:
+              matchLabels:
+                kubernetes.io/metadata.name: superset
+        ports:
+          - protocol: TCP
+            port: 6379
+  allowWorkerEgress:
+    enabled: true
+    name: allow-worker-egress
+    egress:
+      - namespace: kube-system
+        ports:
+          - protocol: UDP
+            port: 53
+          - protocol: TCP
+            port: 53
+      - namespace: platform
+        ports:
+          - protocol: TCP
+            port: 5432
+          - protocol: TCP
+            port: 6379
+      - namespace: data
+        ports:
+          - protocol: TCP
+            port: 9092
+          - protocol: TCP
+            port: 9091
+          - protocol: TCP
+            port: 9090
+          - protocol: TCP
+            port: 8443
+      - namespace: data
+        ports:
+          - protocol: TCP
+            port: 9000
+          - protocol: TCP
+            port: 9083
+  allowFrontendEgress:
+    enabled: true
+    name: allow-frontend-egress
+    egress:
+      - to:
+          - namespaceSelector:
+              matchLabels:
+                kubernetes.io/metadata.name: kube-system
+        ports:
+          - protocol: UDP
+            port: 53
+          - protocol: TCP
+            port: 53
+      - to:
+          - podSelector:
+              matchLabels:
+                app.kubernetes.io/name: api
+        ports:
+          - protocol: TCP
+            port: 8000
+hpa:
+  api:
+    enabled: false
+    minReplicas: 2
+    maxReplicas: 10
+    targetCPUUtilizationPercentage: 70
+  frontend:
+    enabled: false
+    minReplicas: 2
+    maxReplicas: 10
+    targetCPUUtilizationPercentage: 70
+configsConfigmap:
+  enabled: true
+  sourceDir: files/configs
+
+externalSecrets:
+  enabled: false
+  storeName: vault
+  refreshInterval: 1h

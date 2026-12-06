@@ -1,0 +1,426 @@
+global:
+  security:
+    allowInsecureImages: true
+
+keycloak:
+  enabled: true
+
+  networkPolicy:
+    enabled: false
+
+  image:
+    registry: ""
+    repository: 192.168.145.90:5000/docker.io/bitnamilegacy/keycloak
+    tag: "26.3.3-debian-12-r0"
+    pullPolicy: IfNotPresent
+
+  keycloakConfigCli:
+    image:
+      registry: ""
+      repository: 192.168.145.90:5000/quay.io/adorsys/keycloak-config-cli
+      tag: "6.5.1-26"
+      pullPolicy: IfNotPresent
+    enabled: true
+    existingConfigmap: keycloak-realm-config
+    extraEnvVars:
+      - name: IMPORT_VARSUBSTITUTION_ENABLED
+        value: "true"
+      - name: PORTAL_CLIENT_SECRET
+        valueFrom:
+          secretKeyRef:
+            name: keycloak-internal-clients
+            key: PORTAL_CLIENT_SECRET
+      - name: IAM_ADMIN_CLIENT_SECRET
+        valueFrom:
+          secretKeyRef:
+            name: keycloak-internal-clients
+            key: IAM_ADMIN_CLIENT_SECRET
+      - name: AIRFLOW_CLIENT_SECRET
+        valueFrom:
+          secretKeyRef:
+            name: keycloak-airflow-clients
+            key: AIRFLOW_CLIENT_SECRET
+      - name: AIRFLOW_PIPELINE_CLIENT_SECRET
+        valueFrom:
+          secretKeyRef:
+            name: keycloak-airflow-clients
+            key: AIRFLOW_PIPELINE_CLIENT_SECRET
+      - name: ALPHA_WEB_CLIENT_SECRET
+        valueFrom:
+          secretKeyRef:
+            name: oauth2-proxy-client-secret
+            key: client-secret
+      - name: GRAFANA_CLIENT_SECRET
+        valueFrom:
+          secretKeyRef:
+            name: keycloak-service-clients
+            key: GRAFANA_CLIENT_SECRET
+      - name: MINIO_CLIENT_SECRET
+        valueFrom:
+          secretKeyRef:
+            name: keycloak-service-clients
+            key: MINIO_CLIENT_SECRET
+      - name: VAULT_CLIENT_SECRET
+        valueFrom:
+          secretKeyRef:
+            name: keycloak-service-clients
+            key: VAULT_CLIENT_SECRET
+      - name: SUPERSET_CLIENT_SECRET
+        valueFrom:
+          secretKeyRef:
+            name: keycloak-service-clients
+            key: SUPERSET_CLIENT_SECRET
+      - name: IMPORT_MANAGED_GROUP
+        value: "no-delete"
+      - name: IMPORT_MANAGED_CLIENT_AUTHORIZATION_POLICIES
+        value: "no-delete"
+    extraEnvVarsSecret: keycloak-smtp
+    args:
+      - "-jar"
+      - "/app/keycloak-config-cli.jar"
+
+  initContainers:
+    - name: install-theme-brain
+      image: 192.168.145.90:5000/docker.io/bitnamilegacy/keycloak:26.3.3-debian-12-r0
+      imagePullPolicy: IfNotPresent
+      command:
+        - /bin/sh
+        - -c
+        - tar xf /theme-src/brain.tar -C /themes
+      securityContext:
+        runAsUser: 1000
+        runAsNonRoot: true
+        readOnlyRootFilesystem: true
+        allowPrivilegeEscalation: false
+        capabilities:
+          drop: ["ALL"]
+      volumeMounts:
+        - name: theme-brain-src
+          mountPath: /theme-src
+          readOnly: true
+        - name: empty-dir
+          mountPath: /themes
+          subPath: app-themes-dir
+  extraVolumes:
+    - name: theme-brain-src
+      configMap:
+        name: keycloak-theme-brain
+
+  replicaCount: 1
+
+  priorityClassName: alpha-critical
+  tolerations:
+    - key: alpha.sunstack.org/site
+      operator: Equal
+      value: remote
+      effect: NoSchedule
+  affinity:
+    nodeAffinity:
+      requiredDuringSchedulingIgnoredDuringExecution:
+        nodeSelectorTerms:
+          - matchExpressions:
+              - key: alpha.sunstack.org/site
+                operator: NotIn
+                values: [remote]
+          - matchExpressions:
+              - key: alpha.sunstack.org/offload
+                operator: In
+                values: ["true"]
+      preferredDuringSchedulingIgnoredDuringExecution:
+        - weight: 100
+          preference:
+            matchExpressions:
+              - key: alpha.sunstack.org/site
+                operator: In
+                values: [lan]
+
+  tls:
+    enabled: false
+
+  proxyHeaders: "xforwarded"
+
+  command: ""
+  args: []
+  production: true
+  extraStartupArgs: "--import-realm"
+
+  provisioning:
+    enabled: true
+  existingKeycloakRealmSecret: ""
+
+  postgresql:
+    enabled: false
+
+  externalDatabase:
+    enabled: true
+    host: postgres-service.platform.svc.cluster.local
+    port: 5432
+    database: alpha_app
+    schema: keycloak
+    user: alpha
+    password: alpha_password
+
+  ingress:
+    enabled: false
+    ingressClassName: nginx
+    hostname: keycloak.sunstack.org
+    path: /
+    annotations:
+      nginx.ingress.kubernetes.io/proxy-buffer-size: "128k"
+
+  resources:
+    requests:
+      cpu: 50m
+      memory: 576Mi
+    limits:
+      cpu: 1000m
+      memory: 1024Mi
+  extraEnvVars:
+    - name: JAVA_OPTS_KC_HEAP
+      value: "-Xms256m -Xmx512m"
+    - name: KC_HOSTNAME
+      value: "https://auth.sunstack.org"
+    - name: KC_HOSTNAME_ADMIN
+      value: "https://keycloak.sunstack.org"
+    - name: KC_HOSTNAME_BACKCHANNEL_DYNAMIC
+      value: "true"
+
+  startupProbe:
+    enabled: true
+    httpGet:
+      path: /
+      port: http
+    periodSeconds: 10
+    timeoutSeconds: 5
+    failureThreshold: 30
+
+  livenessProbe:
+    enabled: true
+    tcpSocket:
+      port: http
+    periodSeconds: 20
+    timeoutSeconds: 5
+    failureThreshold: 3
+  readinessProbe:
+    enabled: true
+    initialDelaySeconds: 5
+    periodSeconds: 10
+
+  service:
+    type: ClusterIP
+    httpPort: 8080
+
+  containerSecurityContext:
+    enabled: true
+    runAsUser: 1000
+    runAsNonRoot: true
+
+oauth2proxy:
+  enabled: true
+
+  image:
+    registry: 192.168.145.90:5000
+    repository: quay.io/oauth2-proxy/oauth2-proxy
+    tag: "v7.6.0"
+    pullPolicy: IfNotPresent
+
+  replicaCount: 2
+
+  priorityClassName: alpha-critical
+
+  secret:
+    enabled: true
+    existingSecret: ""
+    name: oauth2-proxy-client-secret
+    stringData:
+      client-id: alpha-web
+      client-secret: alpha-web-secret
+      cookie-secret: "0123456789abcdef0123456789abcdef"
+
+  config:
+    provider: keycloak-oidc
+    clientID: alpha-web
+    existingSecret: oauth2-proxy-client-secret
+    cookieSecret: ""
+
+    oidcIssuerUrl: https://auth.sunstack.org/realms/data-platform
+
+    upstreams:
+      - http://frontend-service.platform.svc.cluster.local:3000/
+
+    emailDomains: "*"
+
+    configFile: |
+      provider = "keycloak-oidc"
+      oidc_issuer_url = "https://auth.sunstack.org/realms/data-platform"
+      skip_oidc_discovery = true
+      login_url = "https://auth.sunstack.org/realms/data-platform/protocol/openid-connect/auth"
+      redeem_url = "http://alpha-auth-keycloak.auth.svc.cluster.local/realms/data-platform/protocol/openid-connect/token"
+      oidc_jwks_url = "http://alpha-auth-keycloak.auth.svc.cluster.local/realms/data-platform/protocol/openid-connect/certs"
+      backend_logout_url = "http://alpha-auth-keycloak.auth.svc.cluster.local/realms/data-platform/protocol/openid-connect/logout?id_token_hint={id_token}"
+      redirect_url = "https://alpha.sunstack.org/oauth2/callback"
+      cookie_domains = ["alpha.sunstack.org"]
+      cookie_secure = true
+      cookie_expire = "24h"
+      cookie_refresh = "2m"
+      set_xauthrequest = true
+      pass_access_token = true
+      session_store_type = "redis"
+      redis_connection_url = "redis://redis.platform.svc.cluster.local:6379/2"
+      skip_auth_routes = ["^/health$", "^/healthz$", "^/ready$", "^/favicon\\.ico$"]
+      upstreams = ["http://frontend-service.platform.svc.cluster.local:3000/"]
+      email_domains = ["*"]
+
+  extraEnv:
+    - name: OAUTH2_PROXY_PROVIDER
+      value: keycloak-oidc
+    - name: OAUTH2_PROXY_OIDC_ISSUER_URL
+      value: https://auth.sunstack.org/realms/data-platform
+    - &caCertFile
+      name: SSL_CERT_FILE
+      value: /etc/ssl/ca-patched/ca-certificates.crt
+    - &caCertDir
+      name: SSL_CERT_DIR
+      value: /etc/ssl/ca-patched
+  extraVolumes: &caBundleVolumes
+    - name: ca-bundle-patched
+      configMap:
+        name: ca-bundle-patched
+  extraVolumeMounts: &caBundleMounts
+    - name: ca-bundle-patched
+      mountPath: /etc/ssl/ca-patched
+      readOnly: true
+
+  extraInitContainers: &waitForRedis
+    - name: wait-for-redis
+      image: 192.168.145.90:5000/docker.io/alpine/k8s:1.30.14
+      imagePullPolicy: IfNotPresent
+      command:
+        - /bin/sh
+        - -c
+        - until nc -z -w 2 redis.platform.svc.cluster.local 6379; do echo "chua toi duoc redis, thu lai sau 2s"; sleep 2; done
+      securityContext:
+        runAsUser: 65534
+        runAsNonRoot: true
+        readOnlyRootFilesystem: true
+        allowPrivilegeEscalation: false
+        capabilities:
+          drop: ["ALL"]
+      resources:
+        requests:
+          cpu: 10m
+          memory: 16Mi
+        limits:
+          cpu: 100m
+          memory: 32Mi
+
+  ingress:
+    enabled: true
+    className: nginx
+    hosts:
+      - alpha.sunstack.org
+    path: /oauth2
+    pathType: Prefix
+    annotations:
+      nginx.ingress.kubernetes.io/proxy-buffer-size: "128k"
+
+  service:
+    type: ClusterIP
+    portNumber: 4180
+
+  resources:
+    requests:
+      cpu: 50m
+      memory: 64Mi
+    limits:
+      cpu: 200m
+      memory: 128Mi
+
+oauth2proxyinternal:
+  enabled: true
+
+  image:
+    registry: 192.168.145.90:5000
+    repository: quay.io/oauth2-proxy/oauth2-proxy
+    tag: "v7.6.0"
+    pullPolicy: IfNotPresent
+
+  replicaCount: 2
+
+  priorityClassName: alpha-critical
+
+  secret:
+    enabled: false
+
+  config:
+    provider: keycloak-oidc
+    clientID: portal
+    existingSecret: oauth2-proxy-internal
+    cookieSecret: ""
+    oidcIssuerUrl: https://login.sunstack.org/realms/internal
+    upstreams:
+      - static://202
+    emailDomains: "*"
+
+    configFile: |
+      provider = "keycloak-oidc"
+      oidc_issuer_url = "https://login.sunstack.org/realms/internal"
+      skip_oidc_discovery = true
+      login_url = "https://login.sunstack.org/realms/internal/protocol/openid-connect/auth"
+      redeem_url = "http://alpha-auth-keycloak.auth.svc.cluster.local/realms/internal/protocol/openid-connect/token"
+      oidc_jwks_url = "http://alpha-auth-keycloak.auth.svc.cluster.local/realms/internal/protocol/openid-connect/certs"
+      redirect_url = "https://portal.sunstack.org/oauth2/callback"
+      cookie_name = "_sunstack_internal"
+      cookie_domains = [".sunstack.org"]
+      whitelist_domains = [".sunstack.org"]
+      cookie_secure = true
+      cookie_samesite = "lax"
+      cookie_expire = "12h"
+      cookie_refresh = "1m"
+      set_xauthrequest = true
+      pass_access_token = false
+      oidc_email_claim = "email"
+      session_store_type = "redis"
+      redis_connection_url = "redis://redis.platform.svc.cluster.local:6379/3"
+      skip_auth_routes = ["^/health$", "^/healthz$", "^/ready$", "^/favicon\\.ico$"]
+      upstreams = ["static://202"]
+      email_domains = ["*"]
+
+  extraEnv:
+    - name: OAUTH2_PROXY_PROVIDER
+      value: keycloak-oidc
+    - name: OAUTH2_PROXY_OIDC_ISSUER_URL
+      value: https://login.sunstack.org/realms/internal
+    - *caCertFile
+    - *caCertDir
+  extraVolumes: *caBundleVolumes
+  extraVolumeMounts: *caBundleMounts
+
+  extraInitContainers: *waitForRedis
+
+  ingress:
+    enabled: true
+    className: nginx
+    hosts:
+      - portal.sunstack.org
+    path: /oauth2
+    pathType: Prefix
+    annotations:
+      nginx.ingress.kubernetes.io/proxy-buffer-size: "128k"
+
+  service:
+    type: ClusterIP
+    portNumber: 4180
+
+  resources:
+    requests:
+      cpu: 50m
+      memory: 64Mi
+    limits:
+      cpu: 200m
+      memory: 128Mi
+
+externalSecrets:
+  enabled: false
+  storeName: vault
+  refreshInterval: 1h

@@ -1,0 +1,45 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: __NAME__
+  namespace: airflow
+  labels:
+    app.kubernetes.io/name: dbt-runner
+spec:
+  backoffLimit: 0
+  ttlSecondsAfterFinished: 3600
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: dbt-runner
+    spec:
+      restartPolicy: Never
+      imagePullSecrets:
+        - name: regcred
+      containers:
+        - name: dbt
+          image: 192.168.145.90:5000/alpha-lakehouse/airflow-k8s:3.3.1-python3.11
+          imagePullPolicy: Always
+          resources:
+            requests:
+              cpu: 250m
+              memory: 512Mi
+            limits:
+              cpu: "1"
+              memory: 1Gi
+          envFrom:
+            - secretRef:
+                name: airflow-runtime-env
+          env:
+            - name: DBT_ARGS_B64
+              value: "__CMD_B64__"
+            - name: DBT_PROFILES_DIR
+              value: /workspace/analytics/dbt
+            - name: DBT_TARGET_PATH
+              value: /tmp/dbt-target
+            - name: DBT_LOG_PATH
+              value: /tmp/dbt-logs
+          command:
+            - bash
+            - -c
+            - cd /workspace/analytics/dbt && python3 -c "import os, base64, shlex, subprocess, sys; sys.exit(subprocess.run(['dbt'] + shlex.split(base64.b64decode(os.environ['DBT_ARGS_B64']).decode())).returncode)"

@@ -1,0 +1,61 @@
+externalSecrets:
+  enabled: false
+
+ingress:
+  frontendHost: alpha.preprod.local
+  oauth2ProxyGate: false
+
+hpa:
+  api:
+    enabled: false
+  frontend:
+    enabled: false
+
+api:
+  replicaCount: 1
+  kafkaSasl:
+    enabled: false
+  secret:
+    stringData:
+      API_DATABASE_URL: postgresql+asyncpg://alpha:preprod_test_pw@postgres-service.platform.svc.cluster.local:5432/alpha_app
+      API_DATABASE_URL_SYNC: postgresql://alpha:preprod_test_pw@postgres-service.platform.svc.cluster.local:5432/alpha_app
+      API_KEYCLOAK_JWKS_URL: https://auth.sunstack.org/realms/data-platform/protocol/openid-connect/certs
+
+worker:
+  enabled: false
+  replicaCount: 1
+  keda:
+    enabled: false
+  kafkaSasl:
+    enabled: false
+  configmap:
+    data:
+      DATABASE_URL: postgresql://alpha:preprod_test_pw@postgres-service.platform.svc.cluster.local:5432/alpha_app
+  secret:
+    stringData:
+      POSTGRES_PASSWORD: preprod_test_pw
+
+frontend:
+  replicaCount: 1
+  ingress:
+    host: alpha.preprod.local
+
+database:
+  priorityClassName: ""
+  secret:
+    stringData:
+      POSTGRES_PASSWORD: preprod_test_pw
+  pvc:
+    storageClassName: local-path
+  pv:
+    enabled: false
+
+redis:
+  priorityClassName: ""
+  pvc:
+    storageClassName: local-path
+  pv:
+    enabled: false
+
+apiInternal:
+  enabled: false

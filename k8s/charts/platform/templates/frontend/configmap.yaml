@@ -1,0 +1,15 @@
+{{- if .Values.frontend.enabled }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "platform.frontend.configmapName" . }}
+  namespace: {{ include "platform.namespace" . }}
+  labels:
+    {{- include "platform.frontend.labels" . | nindent 4 }}
+{{- if .Values.frontend.configmap.enabled }}
+data:
+{{- range $key, $value := .Values.frontend.configmap.data }}
+  {{ $key }}: {{ $value | quote }}
+{{- end }}
+{{- end }}
+{{- end }}

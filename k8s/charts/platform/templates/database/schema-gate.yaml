@@ -1,0 +1,80 @@
+{{- if and .Values.database.enabled .Values.database.schemaGate.enabled -}}
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: {{ include "platform.database.statefulsetName" . }}-schema-gate
+  namespace: {{ include "platform.namespace" . }}
+  labels:
+    {{- include "platform.database.labels" . | nindent 4 }}
+    app.kubernetes.io/component: database-init
+  annotations:
+    "helm.sh/hook": pre-upgrade
+    "helm.sh/hook-weight": "-5"
+    "helm.sh/hook-delete-policy": before-hook-creation,hook-succeeded
+spec:
+  backoffLimit: 0
+  activeDeadlineSeconds: {{ .Values.database.schemaGate.timeoutSeconds }}
+  template:
+    metadata:
+      labels:
+        {{- include "platform.database.labels" . | nindent 8 }}
+        app.kubernetes.io/component: database-init
+    spec:
+      restartPolicy: Never
+      containers:
+        - name: gate
+          image: "{{ .Values.database.image.repository }}:{{ .Values.database.image.tag }}"
+          imagePullPolicy: IfNotPresent
+          {{- if .Values.database.secret.enabled }}
+          envFrom:
+            - secretRef:
+                name: {{ .Values.database.secret.existingSecret | default .Values.database.secret.name }}
+                optional: false
+          {{- end }}
+          env:
+            - name: REQUIRED_TABLES
+              value: {{ join " " .Values.database.schemaGate.requiredTables | quote }}
+            - name: REQUIRED_COLUMNS
+              value: {{ join " " .Values.database.schemaGate.requiredColumns | quote }}
+          command:
+            - /bin/sh
+            - -c
+            - |
+              export PGHOST="${POSTGRES_HOST:-postgres-service.{{ include "platform.namespace" . }}.svc.cluster.local}"
+              export PGPORT="${POSTGRES_PORT:-5432}"
+              export PGUSER="${POSTGRES_USER:-alpha}"
+              export PGPASSWORD="${POSTGRES_PASSWORD:-alpha_password}"
+              export PGDATABASE="${POSTGRES_DB:-alpha_app}"
+              set -eu
+              for i in $(seq 1 30); do
+                pg_isready -h "${PGHOST}" -p "${PGPORT}" -U "${PGUSER}" -d "${PGDATABASE}" >/dev/null 2>&1 && break
+                sleep 2
+              done
+              missing=""
+              for t in ${REQUIRED_TABLES}; do
+                ok=$(psql -tAc "select to_regclass('${t}') is not null")
+                [ "${ok}" = "t" ] || missing="${missing} ${t}"
+              done
+              missing_cols=""
+              for c in ${REQUIRED_COLUMNS}; do
+                s=$(echo "${c}" | cut -d. -f1); t=$(echo "${c}" | cut -d. -f2); col=$(echo "${c}" | cut -d. -f3)
+                ok=$(psql -tAc "select exists (select 1 from information_schema.columns where table_schema='${s}' and table_name='${t}' and column_name='${col}')")
+                [ "${ok}" = "t" ] || missing_cols="${missing_cols} ${c}"
+              done
+              if [ -n "${missing}" ]; then
+                echo "[schema-gate] FATAL: DB ${PGDATABASE} thiếu bảng:${missing}" >&2
+              fi
+              if [ -n "${missing_cols}" ]; then
+                echo "[schema-gate] FATAL: DB ${PGDATABASE} thiếu cột:${missing_cols}" >&2
+              fi
+              if [ -n "${missing}" ]; then
+                echo "[schema-gate] Image trong chart này đòi schema v2. Áp infra/postgres/migrations/2026-11-10-v2-*.sql" >&2
+                echo "[schema-gate] rồi 2026-11-11-v2-11 lên DB trước, hoặc deploy lại bản chart/image cũ." >&2
+                exit 1
+              fi
+              if [ -n "${missing_cols}" ]; then
+                echo "[schema-gate] Đủ bảng v2 nhưng thiếu cột: mỗi cột trên là cột mốc của một migration trong infra/postgres/migrations/ (xem comment requiredColumns ở values.yaml); áp migration đó lên DB." >&2
+                exit 1
+              fi
+              echo "[schema-gate] OK: đủ bảng yêu cầu"
+{{- end }}

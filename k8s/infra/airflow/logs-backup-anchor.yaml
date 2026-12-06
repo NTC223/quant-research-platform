@@ -1,0 +1,40 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: airflow-logs-backup-anchor
+  namespace: airflow
+  labels:
+    app.kubernetes.io/name: airflow-logs-backup-anchor
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: airflow-logs-backup-anchor
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: airflow-logs-backup-anchor
+      annotations:
+        backup.velero.io/backup-volumes: logs
+    spec:
+      nodeSelector:
+        alpha.sunstack.org/site: lan
+      imagePullSecrets:
+        - name: regcred
+      automountServiceAccountToken: false
+      containers:
+        - name: anchor
+          image: 192.168.145.90:5000/docker.io/alpine/k8s:1.30.14
+          command: ["sleep", "infinity"]
+          resources:
+            requests: {cpu: 1m, memory: 8Mi}
+            limits: {memory: 32Mi}
+          volumeMounts:
+            - name: logs
+              mountPath: /opt/airflow/logs
+              readOnly: true
+      volumes:
+        - name: logs
+          persistentVolumeClaim:
+            claimName: airflow-logs
+            readOnly: true

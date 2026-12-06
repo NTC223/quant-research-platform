@@ -1,0 +1,294 @@
+defaultAirflowRepository: 192.168.145.90:5000/alpha-lakehouse/airflow-k8s
+defaultAirflowTag: "3.3.1-python3.11"
+images:
+  airflow:
+    repository: 192.168.145.90:5000/alpha-lakehouse/airflow-k8s
+    tag: "3.3.1-python3.11-f61b4b6a"
+    pullPolicy: Always
+  flower:
+    pullPolicy: Always
+
+airflowVersion: "3.3.1"
+
+postgresql:
+  enabled: false
+
+redis:
+  enabled: false
+
+data:
+  metadataConnection:
+    user: alpha
+    pass: alpha_password
+    protocol: postgresql
+    host: postgres-service.platform.svc.cluster.local
+    port: 5432
+    db: alpha_airflow
+    sslmode: disable
+
+  resultBackendConnection:
+    user: alpha
+    pass: alpha_password
+    protocol: postgresql
+    host: postgres-service.platform.svc.cluster.local
+    port: 5432
+    db: alpha_airflow
+    sslmode: disable
+
+  brokerUrl: redis://redis.platform.svc.cluster.local:6379/1
+
+fernetKeySecretName: airflow-fernet-key
+apiSecretKeySecretName: airflow-api-secret
+jwtSecretName: airflow-jwt-secret
+
+config:
+  core:
+    auth_manager: airflow.providers.keycloak.auth_manager.keycloak_auth_manager.KeycloakAuthManager
+    dags_are_paused_at_creation: "True"
+    load_examples: "False"
+  api:
+    base_url: https://airflow.sunstack.org
+  keycloak_auth_manager:
+    server_url: https://login.sunstack.org
+    realm: internal
+    client_id: airflow
+    cache_ttl_seconds: "30"
+
+executor: CeleryExecutor
+
+triggerer:
+  resources:
+    requests:
+      cpu: 50m
+      memory: 288Mi
+    limits:
+      cpu: 1000m
+      memory: 576Mi
+  logGroomerSidecar:
+    resources:
+      requests:
+        cpu: 10m
+        memory: 64Mi
+      limits:
+        memory: 128Mi
+  persistence:
+    enabled: false
+  tolerations: &offloadTolerations
+    - key: alpha.sunstack.org/site
+      operator: Equal
+      value: remote
+      effect: NoSchedule
+  affinity: &lanFirstAffinity
+    nodeAffinity:
+      requiredDuringSchedulingIgnoredDuringExecution:
+        nodeSelectorTerms:
+          - matchExpressions:
+              - key: alpha.sunstack.org/site
+                operator: NotIn
+                values: [remote]
+          - matchExpressions:
+              - key: alpha.sunstack.org/offload
+                operator: In
+                values: ["true"]
+      preferredDuringSchedulingIgnoredDuringExecution:
+        - weight: 100
+          preference:
+            matchExpressions:
+              - key: alpha.sunstack.org/site
+                operator: In
+                values: [lan]
+
+workers:
+  replicas: 1
+  persistence:
+    enabled: false
+  extraVolumes:
+    - name: airflow-run-manifests
+      persistentVolumeClaim:
+        claimName: airflow-run-manifests
+  extraVolumeMounts:
+    - name: airflow-run-manifests
+      mountPath: /workspace/artifacts/run-manifests
+  resources:
+    requests:
+      cpu: 50m
+      memory: 704Mi
+    limits:
+      cpu: 1000m
+      memory: 2048Mi
+  tolerations:
+    - key: alpha.sunstack.org/site
+      operator: Equal
+      value: remote
+      effect: NoSchedule
+  affinity:
+    nodeAffinity:
+      preferredDuringSchedulingIgnoredDuringExecution:
+        - weight: 100
+          preference:
+            matchExpressions:
+              - key: alpha.sunstack.org/site
+                operator: In
+                values: [remote]
+    podAntiAffinity:
+      preferredDuringSchedulingIgnoredDuringExecution:
+        - weight: 100
+          podAffinityTerm:
+            labelSelector:
+              matchLabels:
+                component: worker
+            topologyKey: kubernetes.io/hostname
+
+webserver:
+  resources:
+    requests:
+      cpu: 100m
+      memory: 256Mi
+    limits:
+      cpu: 500m
+      memory: 1Gi
+
+apiServer:
+  hostAliases:
+    - ip: "10.105.71.187"
+      hostnames:
+        - login.sunstack.org
+  resources:
+    requests:
+      cpu: 50m
+      memory: 320Mi
+    limits:
+      memory: 640Mi
+  tolerations: *offloadTolerations
+  affinity: *lanFirstAffinity
+
+scheduler:
+  resources:
+    requests:
+      cpu: 89m
+      memory: 256Mi
+    limits:
+      cpu: 1000m
+      memory: 512Mi
+  logGroomerSidecar:
+    resources:
+      requests:
+        cpu: 10m
+        memory: 64Mi
+      limits:
+        memory: 128Mi
+  tolerations: *offloadTolerations
+  affinity: *lanFirstAffinity
+
+dagProcessor:
+  resources:
+    requests:
+      cpu: 151m
+      memory: 256Mi
+    limits:
+      cpu: 500m
+      memory: 576Mi
+  logGroomerSidecar:
+    resources:
+      requests:
+        cpu: 10m
+        memory: 64Mi
+      limits:
+        memory: 128Mi
+  tolerations: *offloadTolerations
+  affinity: *lanFirstAffinity
+
+flower:
+  enabled: true
+  resources:
+    requests:
+      cpu: 50m
+      memory: 224Mi
+    limits:
+      cpu: 200m
+      memory: 448Mi
+  tolerations: *offloadTolerations
+  affinity: *lanFirstAffinity
+
+statsd:
+  enabled: false
+
+pgbouncer:
+  enabled: false
+
+createUserJob:
+  enabled: false
+  serviceAccount:
+    create: false
+
+migrateDatabaseJob:
+  useHelmHooks: false
+
+
+extraEnvFrom: |
+  - secretRef:
+      name: airflow-runtime-env
+  - secretRef:
+      name: airflow-keycloak
+
+extraEnv: |
+  - name: LAKEHOUSE_POWER_ENABLED
+    value: "1"
+  - name: SPARK_EXEC_PREFIX
+    value: "kubectl exec -n data spark-master-0 -c spark-master --"
+  - name: AWS_ENDPOINT_URL
+    value: "http://minio:9000"
+  - name: AWS_REGION
+    value: "us-east-1"
+  - name: TRINO_HOST
+    value: "trino"
+  - name: TRINO_PORT
+    value: "8080"
+  - name: TRINO_USER
+    value: "alpha"
+  - name: TRINO_CATALOG
+    value: "lakehouse"
+  - name: TRINO_SCHEMA
+    value: "dbt_dev"
+  - name: DBT_PROFILES_DIR
+    value: "/workspace/analytics/dbt"
+  - name: DBT_TARGET_PATH
+    value: "/tmp/dbt-target"
+  - name: DBT_LOG_PATH
+    value: "/tmp/dbt-logs"
+  - name: RUN_MANIFEST_ROOT
+    value: "/workspace/artifacts/run-manifests"
+  - name: PYICEBERG_CATALOG__DEFAULT__TYPE
+    value: "hive"
+  - name: PYICEBERG_CATALOG__DEFAULT__URI
+    value: "thrift://hive-metastore:9083"
+  - name: PYICEBERG_CATALOG__DEFAULT__S3__ENDPOINT
+    value: "http://minio:9000"
+  - name: AIRFLOW__SMTP__SMTP_STARTTLS
+    value: "True"
+  - name: AIRFLOW__SMTP__SMTP_SSL
+    value: "False"
+
+ports:
+  flowerUI: 5555
+  airflowUI: 8080
+
+ingress:
+  web:
+    enabled: false
+    ingressClassName: nginx
+    path: "/"
+    pathType: Prefix
+    hosts:
+      - airflow.alpha.local
+    annotations:
+      nginx.ingress.kubernetes.io/proxy-body-size: "10m"
+      nginx.ingress.kubernetes.io/proxy-read-timeout: "120"
+
+networkPolicies:
+  enabled: false
+
+logs:
+  persistence:
+    enabled: true
+    existingClaim: airflow-logs

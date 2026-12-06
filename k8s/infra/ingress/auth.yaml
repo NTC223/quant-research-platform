@@ -1,0 +1,76 @@
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: keycloak-ingress
+  namespace: auth
+  annotations:
+    nginx.ingress.kubernetes.io/auth-url: "http://iam.portal.svc.cluster.local:8000/authz?action=keycloak:Admin"
+    nginx.ingress.kubernetes.io/auth-signin: "https://portal.sunstack.org/gate?rd=$scheme://$host$escaped_request_uri"
+    nginx.ingress.kubernetes.io/auth-cache-key: "$http_cookie$host"
+    nginx.ingress.kubernetes.io/auth-cache-duration: "200 202 30s"
+    nginx.ingress.kubernetes.io/auth-response-headers: X-Auth-Request-User,X-Auth-Request-Email
+spec:
+  ingressClassName: nginx
+  rules:
+    - host: keycloak.sunstack.org
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: alpha-auth-keycloak
+                port:
+                  number: 80
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: keycloak-public-ingress
+  namespace: auth
+spec:
+  ingressClassName: nginx
+  rules:
+    - host: auth.sunstack.org
+      http:
+        paths:
+          - path: /realms/data-platform/
+            pathType: Prefix
+            backend:
+              service:
+                name: alpha-auth-keycloak
+                port:
+                  number: 80
+          - path: /resources/
+            pathType: Prefix
+            backend:
+              service:
+                name: alpha-auth-keycloak
+                port:
+                  number: 80
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: keycloak-login-ingress
+  namespace: auth
+spec:
+  ingressClassName: nginx
+  rules:
+    - host: login.sunstack.org
+      http:
+        paths:
+          - path: /realms/internal/
+            pathType: Prefix
+            backend:
+              service:
+                name: alpha-auth-keycloak
+                port:
+                  number: 80
+          - path: /resources/
+            pathType: Prefix
+            backend:
+              service:
+                name: alpha-auth-keycloak
+                port:
+                  number: 80

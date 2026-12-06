@@ -1,0 +1,491 @@
+# Default values for strimzi-kafka-operator.
+
+# Default replicas for the cluster operator
+replicas: 1
+
+# Contains `.Release.Namespace` by default
+watchNamespaces: []
+watchAnyNamespace: false
+
+defaultImageRegistry: quay.io
+defaultImageRepository: strimzi
+defaultImageTag: 1.2.0
+
+image:
+  registry: ""
+  repository: ""
+  name: operator
+  tag: ""
+  # imagePullSecrets:
+  #   - name: secretname
+logVolume: co-config-volume
+logConfigMap: strimzi-cluster-operator
+logConfiguration: ""
+logLevel: ${env:STRIMZI_LOG_LEVEL:-INFO}
+fullReconciliationIntervalMs: 120000
+operationTimeoutMs: 300000
+kubernetesServiceDnsDomain: cluster.local
+featureGates: ""
+tmpDirSizeLimit: 1Mi
+
+# Example on how to configure extraEnvs
+# extraEnvs:
+#   - name: JAVA_OPTS
+#     value: "-Xms256m -Xmx256m"
+
+extraEnvs: []
+
+tolerations: []
+topologySpreadConstraints: []
+affinity: {}
+annotations: {}
+labels: {}
+nodeSelector: {}
+deploymentAnnotations: {}
+deploymentLabels: {}
+deploymentStrategy: {}
+priorityClassName: ""
+
+hostUsers: NULL
+enableServiceLinks: NULL
+podSecurityContext: {}
+securityContext:
+  # Specifies container security context. Defaults to a security context that matches the Restricted Kubernetes
+  # Pod Security Standard (https://kubernetes.io/docs/concepts/security/pod-security-standards/).
+  allowPrivilegeEscalation: false
+  runAsNonRoot: true
+  readOnlyRootFilesystem: true
+  capabilities:
+    drop:
+      - ALL
+  seccompProfile:
+    type: RuntimeDefault
+rbac:
+  create: yes
+serviceAccountCreate: yes
+serviceAccount: strimzi-cluster-operator
+
+leaderElection:
+  enable: true
+
+# https://kubernetes.io/docs/tasks/run-application/configure-pdb/
+podDisruptionBudget:
+  enabled: false
+  # The PDB definition three attributes to control the availability requirements:
+  # minAvailable or maxUnavailable (mutually exclusive).
+  # unhealthyPodEvictionPolicy
+  #
+  # Field maxUnavailable tells how many pods can be down and minAvailable tells how many pods must be running in a cluster.
+
+  # The pdb template will check values according to below order
+  #
+  #  {{- if .Values.podDisruptionBudget.minAvailable }}
+  #     minAvailable: {{ .Values.podDisruptionBudget.minAvailable }}
+  #  {{- end  }}
+  #  {{- if .Values.podDisruptionBudget.maxUnavailable }}
+  #     maxUnavailable: {{ .Values.podDisruptionBudget.maxUnavailable }}
+  #  {{- end }}
+  #
+  # If both values are set, the template will use the first one and ignore the second one. currently by default minAvailable is set to 1
+  minAvailable: 1
+  maxUnavailable:
+  unhealthyPodEvictionPolicy: IfHealthyBudget
+
+operatorNetworkPolicy:
+  # If enabled, this will generate a networkPolicy for the strimzi-operator.
+  # This flag DOES NOT control operator generated networkPolicies!
+  # This flag ONLY controls access for the strimzi-operator deployment.
+  enabled: false
+  # For ingress we permit access to the metrics endpoint
+  ingress:
+  - ports:
+    - protocol: TCP
+      port: http
+  # The operator must communicate with DNS, the Kubernetes API server,
+  # and all managed Kafka components.
+  #
+  # The operands use numerous ports that differ per component and may exist in
+  # "arbitrary" namespaces. This makes a generic egress NetworkPolicy
+  # impractical to define. Thus we set `{}` an unrestrictred value.
+  #
+  # Any meaningful network restrictions must be defined per cluster,
+  # with a full knowledge of the Kafka topology and port configuration.
+  egress:
+  - {}
+
+# If you are using the grafana dashboard sidecar,
+# you can import some default dashboards here
+dashboards:
+  enabled: false
+  namespace: ~
+  label: grafana_dashboard # this is the default value from the grafana chart
+  labelValue: "1" # this is the default value from the grafana chart
+  annotations: {}
+  extraLabels: {}
+
+# ──────────────────────────────────────────────────────────────
+# Alpha Lakehouse Platform — Kafka broker / topic / user values
+# ──────────────────────────────────────────────────────────────
+# Triggers rendering of Kafka CR + topic + user templates.
+kafka:
+  enabled: true
+
+  # Kubernetes namespace where the operator watches (must match
+  # .Release.Namespace of this chart install).  Overriding this is
+  # only needed for multi-tenant or restricted environments.
+  namespace: kafka
+
+  # Name of the Kafka cluster CR.
+  clusterName: my-cluster
+
+  # Render selector — dev -> 110-Kafka-dev.yaml, prod -> 120-Kafka-prod.yaml
+  profile: dev
+
+  # ── Dev profile ─────────────────────────────────────────────
+  dev:
+    replicas: 1
+    image: ""
+    storage:
+      size: 10Gi
+      class: standard
+    resources:
+      requests:
+        memory: 2Gi
+        cpu: 500m
+      limits:
+        memory: 4Gi
+        cpu: 2000m
+    jvmOptions:
+      xms: 1024m
+      xmx: 2048m
+      extraArgs: []
+    listeners:
+      - name: plain
+        port: 9092
+        type: internal
+        tls: false
+      - name: external
+        port: 9094
+        type: nodeport
+        tls: false
+        configuration:
+          bootstrap:
+            nodePort: 32100
+    config:
+      numPartitions: 1
+      defaultReplicationFactor: 1
+      minInsyncReplicas: 1
+      offsetsTopicReplicationFactor: 1
+      transactionStateLogReplicationFactor: 1
+      transactionStateLogMinIsr: 1
+      logRetentionHours: 168
+      logRetentionBytes: -1
+      logCleanupPolicy: delete
+      # producer, không lz4 (2026-11-02): worker/API không có thư viện lz4, broker nén lại thì worker chết UnsupportedCodecError ở job đầu tiên.
+      compressionType: producer
+      autoCreateTopicsEnable: "true"
+    storageClass: standard
+
+  # ── Prod profile ────────────────────────────────────────────
+  prod:
+    replicas: 3
+    image: ""
+    storage:
+      size: 50Gi
+      class: gp3
+    resources:
+      requests:
+        memory: 4Gi
+        cpu: 1000m
+      limits:
+        memory: 8Gi
+        cpu: 4000m
+    jvmOptions:
+      xms: 2g
+      xmx: 4g
+      extraArgs:
+        - "-XX:+UseG1GC"
+        - "-XX:MaxGCPauseMillis=20"
+    listeners:
+      - name: plain
+        port: 9092
+        type: internal
+        tls: false
+      - name: tls
+        port: 9093
+        type: internal
+        tls: true
+        authentication:
+          type: tls
+      - name: external
+        port: 9094
+        type: loadbalancer
+        tls: false
+        configuration:
+          bootstrap:
+            annotations:
+              service.beta.kubernetes.io/aws-load-balancer-type: nlb
+    config:
+      numPartitions: 3
+      defaultReplicationFactor: 3
+      minInsyncReplicas: 2
+      offsetsTopicReplicationFactor: 3
+      transactionStateLogReplicationFactor: 3
+      transactionStateLogMinIsr: 2
+      logRetentionHours: 168
+      logRetentionBytes: -1
+      logCleanupPolicy: delete
+      # producer, không lz4 (2026-11-02): worker/API không có thư viện lz4, broker nén lại thì worker chết UnsupportedCodecError ở job đầu tiên.
+      compressionType: producer
+      autoCreateTopicsEnable: "false"
+    storageClass: gp3
+    nodeSelector:
+      nodegroup-role: data
+    tolerations:
+      - key: nodegroup
+        operator: Equal
+        value: data
+        effect: NoSchedule
+
+  # ── Topics ─────────────────────────────────────────────────
+  topics:
+    enabled: true
+    # 9 topics total: 6 from infra/strimzi/ + 3 discovered in code.
+    # Strimzi does NOT auto-create topics — without these CRs the
+    # workers crash with UnknownTopicOrPartitionError on cold start.
+    list:
+      - name: simulation.jobs.created
+        partitions: 8
+        replicas: 3
+        config:
+          retention.ms: 604800000
+          cleanup.policy: delete
+      - name: simulation.jobs.progress
+        partitions: 8
+        replicas: 3
+        config:
+          retention.ms: 604800000
+          cleanup.policy: delete
+          flush.messages: 1000
+          flush.ms: 10000
+      - name: simulation.jobs.completed
+        partitions: 8
+        replicas: 3
+        config:
+          retention.ms: 604800000
+          cleanup.policy: delete
+      - name: simulation.jobs.failed
+        partitions: 8
+        replicas: 3
+        config:
+          retention.ms: 2592000000   # 30 days — keep failures longer for debug
+          cleanup.policy: delete
+      - name: market.data.ingest
+        partitions: 16
+        replicas: 3
+        config:
+          retention.ms: 604800000
+          cleanup.policy: delete
+          flush.messages: 5000
+          flush.ms: 5000
+          compression.type: lz4
+      - name: alpha.metrics
+        partitions: 4
+        replicas: 3
+        config:
+          retention.ms: 2592000000   # 30 days
+          cleanup.policy: delete
+      - name: submission.jobs
+        partitions: 4
+        replicas: 3
+        config:
+          retention.ms: 604800000
+          cleanup.policy: delete
+      - name: simulation.self_correlation.jobs
+        partitions: 4
+        replicas: 3
+        config:
+          retention.ms: 604800000
+          cleanup.policy: delete
+      - name: submission.done
+        partitions: 4
+        replicas: 3
+        config:
+          retention.ms: 604800000
+          cleanup.policy: delete
+
+  # ── Users ──────────────────────────────────────────────────
+  users:
+    enabled: true
+    list:
+      - name: alpha-api-user
+        authentication:
+          type: scram-sha-512
+        authorization:
+          type: simple
+          acls:
+            - resource: {type: topic, name: simulation.jobs.created}
+              operation: Write
+            - resource: {type: topic, name: simulation.jobs.progress}
+              operation: Write
+            - resource: {type: topic, name: simulation.jobs.completed}
+              operation: Write
+            - resource: {type: topic, name: simulation.jobs.failed}
+              operation: Write
+            - resource: {type: topic, name: submission.jobs}
+              operation: Write
+            - resource: {type: topic, name: simulation.self_correlation.jobs}
+              operation: Write
+            - resource: {type: topic, name: submission.done}
+              operation: Read
+            - resource: {type: topic, name: simulation.jobs.progress}
+              operation: Read
+            - resource: {type: topic, name: simulation.jobs.completed}
+              operation: Read
+            - resource: {type: topic, name: "*"}
+              operation: Describe
+            - resource: {type: group, name: "*"}
+              operation: All
+
+      - name: alpha-worker-user
+        authentication:
+          type: scram-sha-512
+        authorization:
+          type: simple
+          acls:
+            - resource: {type: topic, name: simulation.jobs.created}
+              operation: Read
+            - resource: {type: topic, name: submission.jobs}
+              operation: Read
+            - resource: {type: topic, name: simulation.self_correlation.jobs}
+              operation: Read
+            - resource: {type: topic, name: simulation.jobs.progress}
+              operation: Write
+            - resource: {type: topic, name: simulation.jobs.completed}
+              operation: Write
+            - resource: {type: topic, name: simulation.jobs.failed}
+              operation: Write
+            - resource: {type: topic, name: submission.done}
+              operation: Write
+            - resource: {type: topic, name: alpha.metrics}
+              operation: Write
+            - resource: {type: topic, name: "simulation.jobs.*"}
+              operation: Read
+            - resource: {type: topic, name: "*"}
+              operation: Describe
+            - resource: {type: group, name: simulation-workers}
+              operation: All
+
+      - name: alpha-metrics-user
+        authentication:
+          type: scram-sha-512
+        authorization:
+          type: simple
+          acls:
+            - resource: {type: topic, name: "*"}
+              operation: Read
+            - resource: {type: topic, name: "*"}
+              operation: Describe
+            - resource: {type: group, name: "*"}
+              operation: Describe
+
+# Docker images that operator uses to provision various components of Strimzi.
+# To use your own registry or repository, define them for each component below or generally via defaultImageRegistry and defaultImageRepository above
+kafka:
+  image:
+    registry: ""
+    repository: ""
+    name: kafka
+    tagPrefix: ""
+kafkaConnect:
+  image:
+    registry: ""
+    repository: ""
+    name: kafka
+    tagPrefix: ""
+topicOperator:
+  image:
+    registry: ""
+    repository: ""
+    name: operator
+    tag: ""
+userOperator:
+  image:
+    registry:
+    repository:
+    name: operator
+    tag: ""
+kafkaInit:
+  image:
+    registry: ""
+    repository: ""
+    name: operator
+    tag: ""
+kafkaBridge:
+  image:
+    registry: ""
+    repository:
+    name: kafka-bridge
+    tag: 1.1.0
+kafkaExporter:
+  image:
+    registry: ""
+    repository: ""
+    name: kafka
+    tagPrefix: ""
+kafkaMirrorMaker2:
+  image:
+    registry: ""
+    repository: ""
+    name: kafka
+    tagPrefix: ""
+cruiseControl:
+  image:
+    registry: ""
+    repository: ""
+    name: kafka
+    tagPrefix: ""
+kanikoExecutor:
+  image:
+    registry: ""
+    repository: ""
+    name: kaniko-executor
+    tag: ""
+buildah:
+  image:
+    registry: ""
+    repository: ""
+    name: buildah
+    tag: ""
+mavenBuilder:
+  image:
+    registry: ""
+    repository: ""
+    name: maven-builder
+    tag: ""
+resources:
+  limits:
+    memory: 384Mi
+    cpu: 1000m
+  requests:
+    memory: 384Mi
+    cpu: 200m
+livenessProbe:
+  initialDelaySeconds: 10
+  periodSeconds: 30
+readinessProbe:
+  initialDelaySeconds: 10
+  periodSeconds: 30
+
+createGlobalResources: true
+# Create clusterroles that extend existing clusterroles to interact with strimzi crds
+# Ref: https://kubernetes.io/docs/reference/access-authn-authz/rbac/#aggregated-clusterroles
+createAggregateRoles: false
+# Override the exclude pattern for exclude some labels
+labelsExclusionPattern: ""
+# Controls whether Strimzi generates network policy resources (By default true)
+generateNetworkPolicy: true
+# Override the value for Connect build timeout
+connectBuildTimeoutMs: 300000
+# Controls whether Strimzi generates pod disruption budget resources (By default true)
+generatePodDisruptionBudget: true

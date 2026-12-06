@@ -1,0 +1,11 @@
+[Unit]
+Description=Chạy gluster-textfile-exporter mỗi phút
+
+[Timer]
+OnBootSec=60
+OnUnitActiveSec=60
+RandomizedDelaySec=20
+AccuracySec=1
+
+[Install]
+WantedBy=timers.target

@@ -1,0 +1,38 @@
+apiVersion: v2
+name: data
+description: |
+  Data-tier Helm chart (namespace `data`) — minio + kafka (Strimzi) +
+  hive-metastore (raw manifests) + trino + spark.
+type: application
+
+version: 0.1.0
+appVersion: "1.0.0"
+
+keywords:
+  - kubernetes
+  - alpha-lakehouse
+  - data
+  - minio
+  - kafka
+  - trino
+  - spark
+  - hive-metastore
+
+dependencies:
+  - name: minio
+    version: "5.4.0"
+    repository: "file://charts/minio"
+    condition: minio.enabled
+  - name: strimzi-kafka-operator
+    version: "1.2.0"
+    repository: "file://charts/strimzi-kafka-operator"
+    condition: strimzi.enabled
+    alias: strimzi
+  - name: trino
+    version: "1.42.2"
+    repository: "file://charts/trino"
+    condition: trino.enabled
+  - name: spark-operator
+    version: "2.5.2"
+    repository: "file://charts/spark-operator"
+    condition: spark.enabled

@@ -1,0 +1,147 @@
+{{- if .Values.api.enabled }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "platform.api.deploymentName" . }}
+  namespace: {{ include "platform.namespace" . }}
+  labels:
+    {{- include "platform.api.labels" . | nindent 4 }}
+spec:
+  replicas: {{ .Values.api.replicaCount }}
+  revisionHistoryLimit: {{ .Values.api.revisionHistoryLimit }}
+  selector:
+    matchLabels:
+      {{- include "platform.api.selectorLabels" . | nindent 6 }}
+  strategy:
+    type: {{ .Values.api.strategy.type }}
+    {{- if eq .Values.api.strategy.type "RollingUpdate" }}
+    rollingUpdate:
+      maxSurge: {{ .Values.api.strategy.maxSurge }}
+      maxUnavailable: {{ .Values.api.strategy.maxUnavailable }}
+    {{- end }}
+  template:
+    metadata:
+      labels:
+        {{- include "platform.api.selectorLabels" . | nindent 8 }}
+      {{- if .Values.configsConfigmap.enabled }}
+      annotations:
+        checksum/configs: {{ include (print $.Template.BasePath "/configs-configmap.yaml") . | sha256sum }}
+      {{- end }}
+    spec:
+      serviceAccountName: {{ include "platform.serviceAccountName" . }}
+      {{- if .Values.database.init.checkEnabled }}
+      initContainers:
+        - name: wait-for-research
+          image: "{{ .Values.database.image.repository }}:{{ .Values.database.image.tag }}"
+          imagePullPolicy: IfNotPresent
+          envFrom:
+            - secretRef:
+                name: {{ .Values.database.secret.existingSecret | default .Values.database.secret.name }}
+                optional: false
+          command:
+            - /bin/sh
+            - -ec
+            - |
+              export PGUSER="${POSTGRES_USER:-alpha}"
+              export PGPASSWORD="${POSTGRES_PASSWORD:-alpha_password}"
+              export PGDATABASE="${POSTGRES_DB:-alpha_app}"
+              echo "[wait-for-research] checking schema 'research' in ${PGDATABASE}..."
+              for i in $(seq 1 {{ .Values.database.init.checkBackoffLimit }}); do
+                TABLE_COUNT=$(psql -tAc \
+                  "SELECT count(*) FROM information_schema.tables WHERE table_schema='research';" \
+                  -h postgres-service.{{ include "platform.namespace" . }}.svc.cluster.local -p 5432 \
+                  2>/dev/null | tr -dc '0-9')
+                [ -n "${TABLE_COUNT}" ] || TABLE_COUNT=0
+                MARKER=$(psql -tAc \
+                  "SELECT to_regclass('research.alpha_runs') IS NOT NULL;" \
+                  -h postgres-service.{{ include "platform.namespace" . }}.svc.cluster.local -p 5432 \
+                  2>/dev/null | tr -d '[:space:]')
+                echo "[wait-for-research] attempt ${i}/${{ .Values.database.init.checkBackoffLimit }}: ${TABLE_COUNT} tables in research, marker research.alpha_runs=${MARKER:-?}"
+                if [ "${MARKER}" = "t" ] || [ "${TABLE_COUNT}" -ge 24 ]; then
+                  echo "[wait-for-research] schema ready with ${TABLE_COUNT} tables"
+                  exit 0
+                fi
+                sleep 2
+              done
+              echo "[wait-for-research] FATAL: table 'research.alpha_runs' never appeared after $(( {{ .Values.database.init.checkBackoffLimit }} * 2 ))s"
+              echo "[wait-for-research] hint: check init-job pod logs: kubectl logs -n {{ include "platform.namespace" . }} -l app.kubernetes.io/component=database-init"
+              exit 1
+      {{- end }}
+      containers:
+        - image: "{{ .Values.api.image.repository }}:{{ .Values.api.image.tag | default .Chart.AppVersion }}"
+          imagePullPolicy: {{ .Values.api.image.pullPolicy }}
+          name: {{ .Values.api.name }}
+          ports:
+            - containerPort: {{ .Values.api.container.port }}
+              name: {{ .Values.api.container.portName }}
+              protocol: TCP
+          {{- $secretEnv := false }}
+          {{- if .Values.api.secret.enabled }}
+            {{- if or .Values.api.secret.existingSecret .Values.api.secret.stringData }}
+              {{- $secretEnv = true }}
+            {{- end }}
+          {{- end }}
+          {{- $configEnv := .Values.api.configmap.enabled }}
+          {{- if or $secretEnv $configEnv }}
+          envFrom:
+            {{- if $secretEnv }}
+            - secretRef:
+                name: {{ .Values.api.secret.existingSecret | default (include "platform.api.secretName" .) }}
+                optional: false
+            {{- end }}
+            {{- if $configEnv }}
+            - configMapRef:
+                name: {{ include "platform.api.configmapName" . }}
+                optional: false
+            {{- end }}
+          {{- end }}
+          env:
+            - name: FIELDS_CONFIG_DIR
+              value: /configs/fields
+            - name: UNIVERSES_CONFIG_DIR
+              value: /configs/universes
+            - name: CHALLENGE_CONFIG_DIR
+              value: /configs/challenge
+          resources:
+            {{- toYaml .Values.api.resources | nindent 12 }}
+          {{- if .Values.api.startupProbe.enabled }}
+          startupProbe:
+            httpGet:
+              path: {{ .Values.api.startupProbe.httpGet.path }}
+              port: {{ .Values.api.startupProbe.httpGet.port }}
+            periodSeconds: {{ .Values.api.startupProbe.periodSeconds }}
+            failureThreshold: {{ .Values.api.startupProbe.failureThreshold }}
+          {{- end }}
+          {{- if .Values.api.readinessProbe.enabled }}
+          readinessProbe:
+            httpGet:
+              path: {{ .Values.api.readinessProbe.httpGet.path }}
+              port: {{ .Values.api.readinessProbe.httpGet.port }}
+            initialDelaySeconds: {{ .Values.api.readinessProbe.initialDelaySeconds }}
+            periodSeconds: {{ .Values.api.readinessProbe.periodSeconds }}
+            failureThreshold: {{ .Values.api.readinessProbe.failureThreshold }}
+          {{- end }}
+          {{- if .Values.api.livenessProbe.enabled }}
+          livenessProbe:
+            httpGet:
+              path: {{ .Values.api.livenessProbe.httpGet.path }}
+              port: {{ .Values.api.livenessProbe.httpGet.port }}
+            initialDelaySeconds: {{ .Values.api.livenessProbe.initialDelaySeconds }}
+            periodSeconds: {{ .Values.api.livenessProbe.periodSeconds }}
+            failureThreshold: {{ .Values.api.livenessProbe.failureThreshold }}
+          {{- end }}
+          {{- if .Values.configsConfigmap.enabled }}
+          volumeMounts:
+            - name: alpha-configs
+              mountPath: /configs
+              readOnly: true
+          {{- end }}
+      {{- if .Values.configsConfigmap.enabled }}
+      volumes:
+        - name: alpha-configs
+          configMap:
+            name: {{ include "platform.configs.configmapName" . }}
+            items:
+              {{- include "platform.configs.items" . | nindent 14 }}
+      {{- end }}
+{{- end }}

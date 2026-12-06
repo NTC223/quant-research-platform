@@ -1,0 +1,23 @@
+{{- if and .Values.networkPolicies.enabled .Values.networkPolicies.allowFrontendEgress.enabled }}
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ .Values.networkPolicies.allowFrontendEgress.name }}
+  namespace: {{ include "platform.namespace" . }}
+spec:
+  podSelector:
+    matchLabels:
+      {{- include "platform.frontend.selectorLabels" . | nindent 6 }}
+  policyTypes:
+    - Egress
+  egress:
+    {{- range .Values.networkPolicies.allowFrontendEgress.egress }}
+    - to:
+        {{- toYaml .to | nindent 8 }}
+      ports:
+        {{- range .ports }}
+        - protocol: {{ .protocol | default "TCP" }}
+          port: {{ .port }}
+        {{- end }}
+    {{- end }}
+{{- end }}

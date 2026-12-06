@@ -1,0 +1,17 @@
+{{- if and .Values.hpa.api.enabled .Values.api.enabled }}
+apiVersion: autoscaling/v1
+kind: HorizontalPodAutoscaler
+metadata:
+  name: api-autoscaling
+  namespace: {{ include "platform.namespace" . }}
+  labels:
+    {{- include "platform.api.labels" . | nindent 4 }}
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: {{ include "platform.api.deploymentName" . }}
+  minReplicas: {{ .Values.hpa.api.minReplicas }}
+  maxReplicas: {{ .Values.hpa.api.maxReplicas }}
+  targetCPUUtilizationPercentage: {{ .Values.hpa.api.targetCPUUtilizationPercentage }}
+{{- end }}

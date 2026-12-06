@@ -1,0 +1,36 @@
+upstream my_servers {
+    server 192.168.145.95:30080;
+    server 192.168.145.96:30080;
+    server 192.168.145.97:30080;
+}
+
+map $http_upgrade $connection_upgrade {
+    default upgrade;
+    ''      close;
+}
+
+server {
+    listen 80 default_server;
+    server_name alpha.api.com.vn alpha.fe.com.vn
+                alpha.airflow.com.vn alpha.flower.com.vn
+                alpha.minio.com.vn alpha.keycloak.com.vn
+                alpha.spark.com.vn alpha.trino.com.vn alpha.vault.com.vn;
+
+    proxy_buffer_size 16k;
+    proxy_buffers 8 16k;
+    proxy_busy_buffers_size 32k;
+
+    client_max_body_size 0;
+
+    location / {
+        proxy_pass http://my_servers;
+        proxy_redirect off;
+        proxy_http_version 1.1;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection $connection_upgrade;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+    }
+}

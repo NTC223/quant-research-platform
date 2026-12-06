@@ -1,0 +1,21 @@
+apiVersion: v2
+name: portal
+description: |
+  Portal nội bộ (namespace `portal`) — spec 2026-10-09-internal-iam-portal-design §5:
+    - `iam`    : API quản trị người dùng/nhóm/policy + endpoint `/authz` (đích `auth-url` của ingress-nginx), 2 replica
+    - `portal` : web Next.js (trang chủ ô service theo quyền + trang IAM), 1 replica
+  Ingress `portal.sunstack.org`: `/` -> portal, `/api/iam` -> iam. `/oauth2` do chart auth (oauth2-proxy-internal)
+  giữ; `login.sunstack.org` là Ingress raw ở k8s/infra/ingress/auth.yaml (cùng ns với Keycloak).
+type: application
+
+version: 0.1.0
+appVersion: "1.0.0"
+
+keywords:
+  - kubernetes
+  - alpha-lakehouse
+  - portal
+  - iam
+
+maintainers:
+  - name: Bui Thai Sy

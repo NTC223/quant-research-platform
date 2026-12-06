@@ -1,0 +1,15 @@
+{{- if .Values.networkPolicies.enabled }}
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-ingress-to-api
+  namespace: {{ include "platform.namespace" . }}
+spec:
+  podSelector:
+    matchLabels:
+      {{- include "platform.api.selectorLabels" . | nindent 6 }}
+  policyTypes:
+    - Ingress
+  ingress:
+    {{- toYaml .Values.networkPolicies.allowIngressApi.ingress | nindent 4 }}
+{{- end }}

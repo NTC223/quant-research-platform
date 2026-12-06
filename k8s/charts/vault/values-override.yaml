@@ -1,0 +1,111 @@
+global:
+  imagePullSecrets:
+    - name: regcred
+
+injector:
+  enabled: false
+
+server:
+  image:
+    repository: "192.168.145.90:5000/hashicorp/vault"
+    tag: "2.0.4"
+    pullPolicy: IfNotPresent
+
+  hostAliases:
+    - ip: "10.105.71.187"
+      hostnames:
+        - login.sunstack.org
+
+  standalone:
+    enabled: true
+    config: |-
+      ui = true
+      disable_mlock = true
+
+      listener "tcp" {
+        tls_disable = 1
+        address = "[::]:8200"
+        cluster_address = "[::]:8201"
+      }
+
+      storage "raft" {
+        path = "/vault/data"
+      }
+
+  ha:
+    enabled: false
+
+  dataStorage:
+    enabled: true
+    size: 1Gi
+    storageClass: "nfs-storage"
+
+  auditStorage:
+    enabled: false
+
+  priorityClassName: alpha-critical
+
+  resources:
+    requests:
+      cpu: 50m
+      memory: 224Mi
+    limits:
+      cpu: 500m
+      memory: 448Mi
+
+  annotations:
+    backup.velero.io/backup-volumes: raftsnap
+    pre.hook.backup.velero.io/container: vault
+    pre.hook.backup.velero.io/on-error: Fail
+    pre.hook.backup.velero.io/timeout: 5m
+    pre.hook.backup.velero.io/command: '["/bin/sh","-c","set -eu; VAULT_TOKEN=\"$(cat /vault/backup-token/token)\"; export VAULT_TOKEN; vault token renew >/dev/null; vault operator raft snapshot save /backup/raftsnap/vault.snap.tmp; mv /backup/raftsnap/vault.snap.tmp /backup/raftsnap/vault.snap"]'
+  volumes:
+    - name: raftsnap
+      emptyDir:
+        sizeLimit: 512Mi
+    - name: vault-snapshot-token
+      secret:
+        secretName: vault-snapshot-token
+        optional: true
+  volumeMounts:
+    - name: raftsnap
+      mountPath: /backup/raftsnap
+    - name: vault-snapshot-token
+      mountPath: /vault/backup-token
+      readOnly: true
+
+  extraContainers:
+    - name: auto-unseal
+      image: "192.168.145.90:5000/hashicorp/vault:2.0.4"
+      imagePullPolicy: IfNotPresent
+      env:
+        - name: VAULT_ADDR
+          value: "http://127.0.0.1:8200"
+        - name: UNSEAL_KEY
+          valueFrom:
+            secretKeyRef:
+              name: vault-unseal-key
+              key: key
+              optional: true
+      resources:
+        requests:
+          cpu: 11m
+          memory: 64Mi
+        limits:
+          cpu: 50m
+          memory: 128Mi
+      command:
+        - "/bin/sh"
+        - "-c"
+      args:
+        - |
+          while true; do
+            vault status >/dev/null 2>&1; rc=$?
+            if [ "$rc" -eq 2 ] && [ -n "$UNSEAL_KEY" ]; then
+              printf '%s' "$UNSEAL_KEY" | vault write -format=json sys/unseal key=- >/dev/null 2>&1 || true
+            fi
+            sleep 10
+          done
+
+ui:
+  enabled: true

@@ -1,0 +1,6 @@
+airflow airflow-runtime-env airflow/airflow-runtime-env yes deployment/alpha-airflow-scheduler,deployment/alpha-airflow-dag-processor,deployment/alpha-airflow-triggerer,deployment/alpha-airflow-worker,deployment/alpha-airflow-api-server
+airflow airflow-fernet-key airflow/airflow-fernet-key yes -
+airflow airflow-api-secret airflow/airflow-api-secret yes -
+airflow airflow-jwt-secret airflow/airflow-jwt-secret yes -
+data alpha-ui-basic-auth shared/alpha-ui-basic-auth yes -
+airflow alpha-ui-basic-auth shared/alpha-ui-basic-auth no -

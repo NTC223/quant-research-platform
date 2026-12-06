@@ -1,0 +1,173 @@
+superset:
+  fullnameOverride: superset
+
+  image:
+    repository: 192.168.145.90:5000/alpha-lakehouse/superset
+    tag: "6.1.0-1"
+    pullPolicy: IfNotPresent
+  imagePullSecrets:
+    - name: regcred
+
+  runAsUser: 1000
+
+  secretEnv:
+    create: false
+  envFromSecret: superset-env
+
+  postgresql:
+    enabled: false
+  redis:
+    enabled: false
+
+  cache:
+    cacheDb: 4
+    celeryDb: 4
+
+  supersetWorker:
+    replicas:
+      enabled: true
+      replicaCount: 0
+  supersetCeleryBeat:
+    enabled: false
+  supersetCeleryFlower:
+    enabled: false
+  supersetWebsockets:
+    enabled: false
+  supersetMcp:
+    enabled: false
+
+  supersetNode:
+    replicas:
+      enabled: true
+      replicaCount: 1
+    resources:
+      requests:
+        cpu: 250m
+        memory: 1Gi
+      limits:
+        memory: 2Gi
+    env:
+      GUNICORN_TIMEOUT: "300"
+
+  hostAliases:
+    - ip: "10.105.71.187"
+      hostnames:
+        - login.sunstack.org
+
+  extraVolumes:
+    - name: bootstrap
+      configMap:
+        name: "{{ .Release.Name }}-bootstrap"
+        items:
+          - {key: bootstrap.py, path: bootstrap.py}
+          - {key: dataset_spec.py, path: dataset_spec.py}
+          - {key: dashboard_spec.py, path: dashboard_spec.py}
+          - {key: acceptance.py, path: acceptance.py}
+          - {key: datasets.yaml, path: datasets.yaml}
+          - {key: dashboards.yaml, path: dashboards.yaml}
+          - {key: ds_alpaca_daily_bar.sql, path: datasets/ds_alpaca_daily_bar.sql}
+          - {key: ds_balance_sheet_annual.sql, path: datasets/ds_balance_sheet_annual.sql}
+          - {key: ds_balance_sheet_quarterly.sql, path: datasets/ds_balance_sheet_quarterly.sql}
+          - {key: ds_cash_dividend.sql, path: datasets/ds_cash_dividend.sql}
+          - {key: ds_cash_flow_annual.sql, path: datasets/ds_cash_flow_annual.sql}
+          - {key: ds_cash_flow_quarterly.sql, path: datasets/ds_cash_flow_quarterly.sql}
+          - {key: ds_daily_price.sql, path: datasets/ds_daily_price.sql}
+          - {key: ds_delisting.sql, path: datasets/ds_delisting.sql}
+          - {key: ds_earnings_announcement.sql, path: datasets/ds_earnings_announcement.sql}
+          - {key: ds_income_statement_annual.sql, path: datasets/ds_income_statement_annual.sql}
+          - {key: ds_income_statement_quarterly.sql, path: datasets/ds_income_statement_quarterly.sql}
+          - {key: ds_index_membership.sql, path: datasets/ds_index_membership.sql}
+          - {key: ds_insider_transaction.sql, path: datasets/ds_insider_transaction.sql}
+          - {key: ds_institutional_holding_summary.sql, path: datasets/ds_institutional_holding_summary.sql}
+          - {key: ds_ipo_event.sql, path: datasets/ds_ipo_event.sql}
+          - {key: ds_macro_observation.sql, path: datasets/ds_macro_observation.sql}
+          - {key: ds_material_event.sql, path: datasets/ds_material_event.sql}
+          - {key: ds_merger_acquisition.sql, path: datasets/ds_merger_acquisition.sql}
+          - {key: ds_price_vendor_compare.sql, path: datasets/ds_price_vendor_compare.sql}
+          - {key: ds_share_count.sql, path: datasets/ds_share_count.sql}
+          - {key: ds_spinoff.sql, path: datasets/ds_spinoff.sql}
+          - {key: ds_stock_split.sql, path: datasets/ds_stock_split.sql}
+          - {key: ds_symbol_change.sql, path: datasets/ds_symbol_change.sql}
+          - {key: ds_valuation_metric.sql, path: datasets/ds_valuation_metric.sql}
+          - {key: ds_valuation_sector.sql, path: datasets/ds_valuation_sector.sql}
+          - {key: ds_vendor_financial_metric_annual.sql, path: datasets/ds_vendor_financial_metric_annual.sql}
+          - {key: ds_vendor_financial_metric_quarterly.sql, path: datasets/ds_vendor_financial_metric_quarterly.sql}
+  extraVolumeMounts:
+    - name: bootstrap
+      mountPath: /app/bootstrap
+      readOnly: true
+
+  init:
+    enabled: true
+    createAdmin: false
+    loadExamples: false
+    command:
+      - "/bin/sh"
+      - "-c"
+      - ". {{ .Values.configMountPath }}/superset_bootstrap.sh; set -eu; superset db upgrade && superset init && /app/.venv/bin/python /app/bootstrap/bootstrap.py"
+    additionalPodSpec:
+      activeDeadlineSeconds: 1200
+    resources:
+      requests:
+        cpu: 250m
+        memory: 1Gi
+      limits:
+        memory: 2Gi
+
+  config:
+    SQLLAB_ASYNC_TIME_LIMIT_SEC: 300
+
+  configOverrides:
+    auth_keycloak: |
+      from flask_appbuilder.security.manager import AUTH_OAUTH
+
+      AUTH_TYPE = AUTH_OAUTH
+      OAUTH_PROVIDERS = [
+          {
+              "name": "keycloak",
+              "icon": "fa-key",
+              "token_key": "access_token",
+              "remote_app": {
+                  "client_id": "superset",
+                  "client_secret": os.environ["OAUTH_CLIENT_SECRET"],
+                  "client_kwargs": {"scope": "openid profile email", "code_challenge_method": "S256"},
+                  "server_metadata_url": "https://login.sunstack.org/realms/internal/.well-known/openid-configuration",
+                  "api_base_url": "https://login.sunstack.org/realms/internal/protocol/",
+                  "authorize_url": "https://login.sunstack.org/realms/internal/protocol/openid-connect/auth",
+                  "access_token_url": "https://login.sunstack.org/realms/internal/protocol/openid-connect/token",
+              },
+          }
+      ]
+      AUTH_ROLES_MAPPING = {
+          "superset-viewer": ["Gamma", "bi_reader"],
+          "superset-editor": ["Alpha", "sql_lab", "bi_reader"],
+          "superset-admin": ["Admin"],
+      }
+      AUTH_ROLES_SYNC_AT_LOGIN = True
+      AUTH_USER_REGISTRATION = True
+      AUTH_USER_REGISTRATION_ROLE = "Public"
+      PUBLIC_ROLE_LIKE = None
+      ENABLE_PROXY_FIX = True
+    redis_db4: |
+      RESULTS_BACKEND = RedisCache(
+          host=env("REDIS_HOST"),
+          port=int(env("REDIS_PORT", "6379")),
+          db=4,
+          key_prefix="superset_results",
+      )
+      GLOBAL_ASYNC_QUERIES_CACHE_BACKEND = dict(
+          GLOBAL_ASYNC_QUERIES_CACHE_BACKEND,
+          CACHE_REDIS_HOST=env("REDIS_HOST"),
+          CACHE_REDIS_PORT=int(env("REDIS_PORT", "6379")),
+          CACHE_REDIS_DB=4,
+      )
+      GLOBAL_ASYNC_QUERIES_RESULTS_BACKEND = dict(
+          GLOBAL_ASYNC_QUERIES_RESULTS_BACKEND,
+          host=env("REDIS_HOST"),
+          port=int(env("REDIS_PORT", "6379")),
+          db=4,
+      )
+      RATELIMIT_STORAGE_URI = CACHE_REDIS_URL
+    timeouts: |
+      SQLLAB_TIMEOUT = 300
+      SUPERSET_WEBSERVER_TIMEOUT = 300
