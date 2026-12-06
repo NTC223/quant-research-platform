@@ -1,0 +1,178 @@
+version: 2
+
+seeds:
+  - name: seed_iso_4217_currency
+    description: >
+      Dimension tiền tệ tĩnh theo ISO 4217. Thay cho việc bootstrap từ
+      std_ip_legal_entity -- bootstrap khiến FK không thể đỏ (cùng một cột
+      ở hai đầu), tức nó không kiểm chứng được gì.
+      Seed được mở rộng đầy đủ: seed lớn hơn chỉ làm FK dễ qua hơn, không
+      bao giờ làm nó đỏ; dòng thiếu mới là thứ gây vỡ.
+    config:
+      schema: "{{ var('env_standardize') }}"
+    columns:
+      - name: currency_code
+        data_tests: [not_null, unique]
+      - name: currency_name
+        data_tests: [not_null]
+      - name: minor_unit
+        data_tests: [not_null]
+
+  - name: seed_iso_3166_country
+    description: >
+      Dimension quốc gia tĩnh theo ISO 3166-1 alpha-2. Lý do như trên.
+      Seed được mở rộng đầy đủ: seed lớn hơn chỉ làm FK dễ qua hơn, không
+      bao giờ làm nó đỏ; dòng thiếu mới là thứ gây vỡ.
+      Mô tả dùng dấu nháy đơn kiểu chữ U+2019 (’ ) để an toàn với dbt-spark INSERT VALUES.
+    config:
+      schema: "{{ var('env_standardize') }}"
+    columns:
+      - name: country_code
+        data_tests: [not_null, unique]
+      - name: country_name
+        data_tests: [not_null]
+      - name: region
+        data_tests: [not_null]
+
+  - name: seed_sic_code
+    description: >
+      Dimension phân ngành SIC tĩnh (SEC). Thay cho việc suy ngược
+      sic_description/sic_group từ std_ip_legal_entity, vốn là phụ thuộc
+      bắc cầu và làm hai bảng tham chiếu vòng tròn lẫn nhau.
+      Seed được mở rộng đầy đủ: seed lớn hơn chỉ làm FK dễ qua hơn, không
+      bao giờ làm nó đỏ; dòng thiếu mới là thứ gây vỡ.
+      Mô tả dùng dấu nháy đơn kiểu chữ U+2019 (’ ) để an toàn với dbt-spark INSERT VALUES.
+    config:
+      schema: "{{ var('env_standardize') }}"
+    columns:
+      - name: sic_code
+        data_tests: [not_null, unique]
+      - name: sic_description
+        data_tests: [not_null]
+      - name: sic_group
+        data_tests: [not_null]
+
+  - name: seed_sec_transaction_code
+    description: >
+      Mã giao dịch của Form 3 / 4 / 5 theo hướng dẫn chung của SEC (20 mã). Danh mục tĩnh: nguồn
+      Sharadar chỉ mang mã một chữ cái trong insiders.transactioncode (18 mã có mặt, đo
+      2026-10-07), không mang mô tả. Seed lớn hơn tập đã thấy chỉ làm FK dễ qua hơn; mã thiếu mới
+      là thứ gây vỡ.
+    config:
+      schema: "{{ var('env_standardize') }}"
+    columns:
+      - name: transaction_code
+        data_tests: [not_null, unique]
+      - name: description
+        data_tests: [not_null]
+      - name: category
+        data_tests:
+          - not_null
+          - accepted_values:
+              values: ['general', 'rule_16b_3', 'derivative', 'other_exempt', 'other']
+
+  - name: seed_macro_series
+    description: >
+      Danh mục 24 series FRED của runtime set fred_macro_series (spec
+      2026-10-05-sharadar-standardize §8). Mỗi dòng mang tên field trong catalog, tần suất, đơn
+      vị và ba thuộc tính quyết định cách neo PIT: revisable (series có bị cơ quan thống kê sửa
+      số hay không), publication_lag_days (độ trễ công bố p90 đo 2026-10-08, tính từ ngày quan
+      sát; chỉ cho series revisable) và first_vintage_date. first_vintage_date CHỈ được điền khi
+      raw có quan sát nạp bù trước vintage đầu của series (đo 2026-10-08: A191RL1Q225SBEA và
+      DTWEXBGS); trống nghĩa là không có lịch sử nạp bù trong raw. Singular test
+      assert_macro_backfill_is_declared giữ cho hai điều đó khớp dữ liệu.
+    config:
+      schema: "{{ var('env_standardize') }}"
+      column_types:
+        series_id: string
+        field_name: string
+        frequency: string
+        unit: string
+        tenor: string
+        revisable: boolean
+        publication_lag_days: int
+        first_vintage_date: date
+        publication_calendar: string
+        publication_day_offset: int
+        publication_time_et: string
+        stale_after_days: int
+    columns:
+      - name: series_id
+        data_tests: [not_null, unique]
+      - name: field_name
+        data_tests: [not_null, unique]
+      - name: frequency
+        data_tests:
+          - not_null
+          - accepted_values:
+              values: ['daily', 'weekly', 'monthly', 'quarterly']
+      - name: unit
+        data_tests: [not_null]
+      - name: tenor
+        data_tests:
+          - accepted_values:
+              values: ['month_1', 'month_3', 'year_2', 'year_5', 'year_10', 'year_30']
+      - name: revisable
+        data_tests: [not_null]
+      - name: publication_lag_days
+      - name: first_vintage_date
+      - name: publication_calendar
+        data_tests:
+          - not_null
+          - accepted_values:
+              values: ['NYSE', 'FED', 'SIFMA']
+      - name: publication_day_offset
+        data_tests:
+          - accepted_values:
+              values: [0, 1]
+      - name: publication_time_et
+        data_tests:
+          - not_null
+      - name: stale_after_days
+
+  - name: seed_sec_8k_item
+    description: >
+      Danh mục mục 8-K của SEC (spec §8.2, D-8.2).
+      event_code là mã theo quy ước Sharadar (bỏ dấu chấm, ví dụ 22 = 2.02).
+      Các mã 34, 35, 37 là mã Sharadar có thật trong std_ev_material_event nhưng không thuộc
+      bảng mục 8-K SEC, tạm gán item_number = 'n/a' và mô tả chờ nạp bảng EVENTCODES của Sharadar.
+    config:
+      schema: "{{ var('env_standardize') }}"
+      column_types:
+        event_code: int
+        item_number: string
+        item_name: string
+    columns:
+      - name: event_code
+        data_tests: [not_null, unique]
+      - name: item_number
+        data_tests: [not_null, unique]
+      - name: item_name
+        data_tests: [not_null]
+
+  - name: seed_market_calendar
+    description: >
+      Lịch thị trường tĩnh chứa ngày đóng cửa vào thứ Hai–thứ Sáu của NYSE, FED và SIFMA
+      giai đoạn 1990–(năm sinh + 2). Cuối tuần luôn nghỉ, không ghi vào seed.
+      Nguồn sinh từ scripts/dev/gen_market_calendars.py (thư viện pandas_market_calendars
+      cho NYSE/SIFMAUS, quy tắc ngày lễ liên bang cho FED).
+    config:
+      schema: "{{ var('env_standardize') }}"
+      column_types:
+        calendar: string
+        closed_date: date
+    columns:
+      - name: calendar
+        description: Mã lịch thị trường ('NYSE', 'FED', 'SIFMA').
+        data_tests:
+          - not_null
+          - accepted_values:
+              values: ['NYSE', 'FED', 'SIFMA']
+      - name: closed_date
+        description: Ngày nghỉ rơi vào ngày trong tuần (thứ Hai–thứ Sáu).
+        data_tests:
+          - not_null
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns: [calendar, closed_date]
+

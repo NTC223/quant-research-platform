@@ -1,0 +1,172 @@
+unit_tests:
+  - name: fam_ttm_periodic_contiguity_window_cuts
+    description: >
+      Task C1 (Spec 2026-11-18 §4, Báo cáo §5.7): kiểm tra tính liên tục của cửa sổ TTM/avg/p4.
+      Các ca có bước ngoài [84, 119] ngày phải cắt cửa sổ dẫn đến NULL;
+      các ca lịch đặc thù hợp lệ (12-12-12-16, 53 tuần, 52 tuần, cùng pha) phải giữ nguyên.
+    model: __fam_ttm_periodic
+    given:
+      - input: ref('__fam_statement_periodic')
+        rows:
+          - {
+              security_id: S_MISSING_Q2, period_end_date: 2020-03-31, period: Q1, known_from: 2020-05-15,
+              revenue: 100.0, cost_of_revenue: 0.0, gross_profit: 0.0, operating_income: 0.0, interest_expense: 0.0,
+              income_before_tax: 0.0, income_tax_expense: 0.0, ebitda: 0.0, net_income_consolidated: 0.0,
+              net_income_common: 0.0, eps_diluted_adj: 0.0, shares_diluted_adj: 0.0, total_assets: 1000.0,
+              current_liabilities: 0.0, equity_parent: 0.0, cash_and_equivalents: 0.0, investments_current: 0.0,
+              inventory: 0.0, receivables: 0.0, payables: 0.0, property_plant_equipment_net: 0.0,
+              debt_current: 0.0, debt_non_current: 0.0, operating_cash_flow: 0.0, capital_expenditure: 0.0
+            }
+          - {security_id: S_MISSING_Q2, period_end_date: 2020-09-30, period: Q3, known_from: 2020-11-15, revenue: 100.0, total_assets: 1000.0}
+          - {security_id: S_MISSING_Q2, period_end_date: 2020-12-31, period: Q4, known_from: 2021-03-15, revenue: 100.0, total_assets: 1000.0}
+          - {security_id: S_MISSING_Q2, period_end_date: 2021-03-31, period: Q1, known_from: 2021-05-15, revenue: 100.0, total_assets: 1000.0}
+
+          - {security_id: S_SEMIANNUAL, period_end_date: 2020-06-30, period: Q2, known_from: 2020-08-15, revenue: 100.0, total_assets: 1000.0}
+          - {security_id: S_SEMIANNUAL, period_end_date: 2020-12-31, period: Q4, known_from: 2021-03-15, revenue: 100.0, total_assets: 1000.0}
+          - {security_id: S_SEMIANNUAL, period_end_date: 2021-06-30, period: Q2, known_from: 2021-08-15, revenue: 100.0, total_assets: 1000.0}
+          - {security_id: S_SEMIANNUAL, period_end_date: 2021-12-31, period: Q4, known_from: 2022-03-15, revenue: 100.0, total_assets: 1000.0}
+          - {security_id: S_SEMIANNUAL, period_end_date: 2022-06-30, period: Q2, known_from: 2022-08-15, revenue: 100.0, total_assets: 1000.0}
+
+          - {security_id: S_TRANSITION_61, period_end_date: 2020-03-31, period: Q1, known_from: 2020-05-15, revenue: 100.0, total_assets: 1000.0}
+          - {security_id: S_TRANSITION_61, period_end_date: 2020-06-30, period: Q2, known_from: 2020-08-15, revenue: 100.0, total_assets: 1000.0}
+          - {security_id: S_TRANSITION_61, period_end_date: 2020-08-31, period: Q3, known_from: 2020-10-15, revenue: 100.0, total_assets: 1000.0}
+          - {security_id: S_TRANSITION_61, period_end_date: 2020-11-30, period: Q4, known_from: 2021-01-15, revenue: 100.0, total_assets: 1000.0}
+          - {security_id: S_TRANSITION_61, period_end_date: 2021-02-28, period: Q1, known_from: 2021-04-15, revenue: 100.0, total_assets: 1000.0}
+
+          - {security_id: S_DUP_18, period_end_date: 2020-03-13, period: Q1, known_from: 2020-03-14, revenue: 100.0, total_assets: 1000.0}
+          - {security_id: S_DUP_18, period_end_date: 2020-03-31, period: Q1, known_from: 2020-05-01, revenue: 100.0, total_assets: 1000.0}
+          - {security_id: S_DUP_18, period_end_date: 2020-06-30, period: Q2, known_from: 2020-08-15, revenue: 100.0, total_assets: 1000.0}
+          - {security_id: S_DUP_18, period_end_date: 2020-09-30, period: Q3, known_from: 2020-11-15, revenue: 100.0, total_assets: 1000.0}
+
+          - {security_id: S_PROSPECTUS, period_end_date: 2019-12-31, period: Q4, known_from: 2020-01-10, revenue: 100.0, total_assets: 1000.0}
+          - {security_id: S_PROSPECTUS, period_end_date: 2020-06-30, period: Q2, known_from: 2020-08-15, revenue: 100.0, total_assets: 1000.0}
+          - {security_id: S_PROSPECTUS, period_end_date: 2020-09-30, period: Q3, known_from: 2020-11-15, revenue: 100.0, total_assets: 1000.0}
+          - {security_id: S_PROSPECTUS, period_end_date: 2020-12-31, period: Q4, known_from: 2021-03-15, revenue: 100.0, total_assets: 1000.0}
+
+          - {security_id: S_CAL_12_12_12_16, period_end_date: 2019-11-30, period: Q4, known_from: 2020-01-15, revenue: 100.0, total_assets: 1000.0}
+          - {security_id: S_CAL_12_12_12_16, period_end_date: 2020-03-21, period: Q1, known_from: 2020-04-15, revenue: 100.0, total_assets: 1000.0}
+          - {security_id: S_CAL_12_12_12_16, period_end_date: 2020-06-13, period: Q2, known_from: 2020-07-15, revenue: 100.0, total_assets: 1000.0}
+          - {security_id: S_CAL_12_12_12_16, period_end_date: 2020-09-05, period: Q3, known_from: 2020-10-15, revenue: 100.0, total_assets: 1000.0}
+          - {security_id: S_CAL_12_12_12_16, period_end_date: 2020-11-28, period: Q4, known_from: 2021-01-15, revenue: 100.0, total_assets: 1000.0}
+
+          - {security_id: S_53_WEEK, period_end_date: 2019-12-07, period: Q4, known_from: 2020-01-15, revenue: 100.0, total_assets: 1000.0}
+          - {security_id: S_53_WEEK, period_end_date: 2020-02-29, period: Q1, known_from: 2020-04-15, revenue: 100.0, total_assets: 1000.0}
+          - {security_id: S_53_WEEK, period_end_date: 2020-05-23, period: Q2, known_from: 2020-07-15, revenue: 100.0, total_assets: 1000.0}
+          - {security_id: S_53_WEEK, period_end_date: 2020-08-15, period: Q3, known_from: 2020-09-15, revenue: 100.0, total_assets: 1000.0}
+          - {security_id: S_53_WEEK, period_end_date: 2020-12-12, period: Q4, known_from: 2021-01-15, revenue: 100.0, total_assets: 1000.0}
+
+          - {security_id: S_MONTH_TO_52WK, period_end_date: 2020-09-30, period: Q4, known_from: 2020-11-15, revenue: 100.0, total_assets: 1000.0}
+          - {security_id: S_MONTH_TO_52WK, period_end_date: 2020-12-27, period: Q1, known_from: 2021-02-15, revenue: 100.0, total_assets: 1000.0}
+          - {security_id: S_MONTH_TO_52WK, period_end_date: 2021-03-28, period: Q2, known_from: 2021-05-15, revenue: 100.0, total_assets: 1000.0}
+          - {security_id: S_MONTH_TO_52WK, period_end_date: 2021-06-27, period: Q3, known_from: 2021-08-15, revenue: 100.0, total_assets: 1000.0}
+          - {security_id: S_MONTH_TO_52WK, period_end_date: 2021-09-26, period: Q4, known_from: 2021-11-15, revenue: 100.0, total_assets: 1000.0}
+
+          - {security_id: S_SAME_PHASE, period_end_date: 2020-03-31, period: Q1, known_from: 2020-05-15, revenue: 100.0, total_assets: 1000.0}
+          - {security_id: S_SAME_PHASE, period_end_date: 2020-06-30, period: Q2, known_from: 2020-08-15, revenue: 100.0, total_assets: 1000.0}
+          - {security_id: S_SAME_PHASE, period_end_date: 2020-09-30, period: Q3, known_from: 2020-11-15, revenue: 100.0, total_assets: 1000.0}
+          - {security_id: S_SAME_PHASE, period_end_date: 2020-12-31, period: Q4, known_from: 2021-03-15, revenue: 100.0, total_assets: 1000.0}
+          - {security_id: S_SAME_PHASE, period_end_date: 2021-03-31, period: Q1, known_from: 2021-05-15, revenue: 100.0, total_assets: 1000.0}
+
+    expect:
+      rows:
+        - {security_id: S_MISSING_Q2, period_end_date: 2020-03-31, revenue_ttm: null, avg_total_assets: null, total_assets_p4: null}
+        - {security_id: S_MISSING_Q2, period_end_date: 2020-09-30, revenue_ttm: null, avg_total_assets: null, total_assets_p4: null}
+        - {security_id: S_MISSING_Q2, period_end_date: 2020-12-31, revenue_ttm: null, avg_total_assets: null, total_assets_p4: null}
+        - {security_id: S_MISSING_Q2, period_end_date: 2021-03-31, revenue_ttm: null, avg_total_assets: null, total_assets_p4: null}
+
+        - {security_id: S_SEMIANNUAL, period_end_date: 2020-06-30, revenue_ttm: null, avg_total_assets: null, total_assets_p4: null}
+        - {security_id: S_SEMIANNUAL, period_end_date: 2020-12-31, revenue_ttm: null, avg_total_assets: null, total_assets_p4: null}
+        - {security_id: S_SEMIANNUAL, period_end_date: 2021-06-30, revenue_ttm: null, avg_total_assets: null, total_assets_p4: null}
+        - {security_id: S_SEMIANNUAL, period_end_date: 2021-12-31, revenue_ttm: null, avg_total_assets: null, total_assets_p4: null}
+        - {security_id: S_SEMIANNUAL, period_end_date: 2022-06-30, revenue_ttm: null, avg_total_assets: null, total_assets_p4: null}
+
+        - {security_id: S_TRANSITION_61, period_end_date: 2020-03-31, revenue_ttm: null, avg_total_assets: null, total_assets_p4: null}
+        - {security_id: S_TRANSITION_61, period_end_date: 2020-06-30, revenue_ttm: null, avg_total_assets: null, total_assets_p4: null}
+        - {security_id: S_TRANSITION_61, period_end_date: 2020-08-31, revenue_ttm: null, avg_total_assets: null, total_assets_p4: null}
+        - {security_id: S_TRANSITION_61, period_end_date: 2020-11-30, revenue_ttm: null, avg_total_assets: null, total_assets_p4: null}
+        - {security_id: S_TRANSITION_61, period_end_date: 2021-02-28, revenue_ttm: null, avg_total_assets: null, total_assets_p4: null}
+
+        - {security_id: S_DUP_18, period_end_date: 2020-03-13, revenue_ttm: null, avg_total_assets: null, total_assets_p4: null}
+        - {security_id: S_DUP_18, period_end_date: 2020-03-31, revenue_ttm: null, avg_total_assets: null, total_assets_p4: null}
+        - {security_id: S_DUP_18, period_end_date: 2020-06-30, revenue_ttm: null, avg_total_assets: null, total_assets_p4: null}
+        - {security_id: S_DUP_18, period_end_date: 2020-09-30, revenue_ttm: null, avg_total_assets: null, total_assets_p4: null}
+
+        - {security_id: S_PROSPECTUS, period_end_date: 2019-12-31, revenue_ttm: null, avg_total_assets: null, total_assets_p4: null}
+        - {security_id: S_PROSPECTUS, period_end_date: 2020-06-30, revenue_ttm: null, avg_total_assets: null, total_assets_p4: null}
+        - {security_id: S_PROSPECTUS, period_end_date: 2020-09-30, revenue_ttm: null, avg_total_assets: null, total_assets_p4: null}
+        - {security_id: S_PROSPECTUS, period_end_date: 2020-12-31, revenue_ttm: null, avg_total_assets: null, total_assets_p4: null}
+
+        - {security_id: S_CAL_12_12_12_16, period_end_date: 2019-11-30, revenue_ttm: null, avg_total_assets: null, total_assets_p4: null}
+        - {security_id: S_CAL_12_12_12_16, period_end_date: 2020-03-21, revenue_ttm: null, avg_total_assets: null, total_assets_p4: null}
+        - {security_id: S_CAL_12_12_12_16, period_end_date: 2020-06-13, revenue_ttm: null, avg_total_assets: null, total_assets_p4: null}
+        - {security_id: S_CAL_12_12_12_16, period_end_date: 2020-09-05, revenue_ttm: 400.0, avg_total_assets: null, total_assets_p4: null}
+        - {security_id: S_CAL_12_12_12_16, period_end_date: 2020-11-28, revenue_ttm: 400.0, avg_total_assets: 1000.0, total_assets_p4: 1000.0}
+
+        - {security_id: S_53_WEEK, period_end_date: 2019-12-07, revenue_ttm: null, avg_total_assets: null, total_assets_p4: null}
+        - {security_id: S_53_WEEK, period_end_date: 2020-02-29, revenue_ttm: null, avg_total_assets: null, total_assets_p4: null}
+        - {security_id: S_53_WEEK, period_end_date: 2020-05-23, revenue_ttm: null, avg_total_assets: null, total_assets_p4: null}
+        - {security_id: S_53_WEEK, period_end_date: 2020-08-15, revenue_ttm: 400.0, avg_total_assets: null, total_assets_p4: null}
+        - {security_id: S_53_WEEK, period_end_date: 2020-12-12, revenue_ttm: 400.0, avg_total_assets: 1000.0, total_assets_p4: 1000.0}
+
+        - {security_id: S_MONTH_TO_52WK, period_end_date: 2020-09-30, revenue_ttm: null, avg_total_assets: null, total_assets_p4: null}
+        - {security_id: S_MONTH_TO_52WK, period_end_date: 2020-12-27, revenue_ttm: null, avg_total_assets: null, total_assets_p4: null}
+        - {security_id: S_MONTH_TO_52WK, period_end_date: 2021-03-28, revenue_ttm: null, avg_total_assets: null, total_assets_p4: null}
+        - {security_id: S_MONTH_TO_52WK, period_end_date: 2021-06-27, revenue_ttm: 400.0, avg_total_assets: null, total_assets_p4: null}
+        - {security_id: S_MONTH_TO_52WK, period_end_date: 2021-09-26, revenue_ttm: 400.0, avg_total_assets: 1000.0, total_assets_p4: 1000.0}
+
+        - {security_id: S_SAME_PHASE, period_end_date: 2020-03-31, revenue_ttm: null, avg_total_assets: null, total_assets_p4: null}
+        - {security_id: S_SAME_PHASE, period_end_date: 2020-06-30, revenue_ttm: null, avg_total_assets: null, total_assets_p4: null}
+        - {security_id: S_SAME_PHASE, period_end_date: 2020-09-30, revenue_ttm: null, avg_total_assets: null, total_assets_p4: null}
+        - {security_id: S_SAME_PHASE, period_end_date: 2020-12-31, revenue_ttm: 400.0, avg_total_assets: null, total_assets_p4: null}
+        - {security_id: S_SAME_PHASE, period_end_date: 2021-03-31, revenue_ttm: 400.0, avg_total_assets: 1000.0, total_assets_p4: 1000.0}
+
+  - name: fam_ttm_periodic_late_filing
+    description: >
+      Ca 10: S_LATE_FILING - Q2 nộp muộn (2021-04-15), tại 2021-03-15 chưa biết Q2 -> NULL;
+      tại 2021-04-15 đủ 4 quý -> có giá trị (Review Focus 2).
+    model: __fam_ttm_periodic
+    given:
+      - input: ref('__fam_statement_periodic')
+        rows:
+          - {
+              security_id: S_LATE_FILING, period_end_date: 2019-12-31, period: Q4, known_from: 2020-03-15,
+              revenue: 100.0, cost_of_revenue: 0.0, gross_profit: 0.0, operating_income: 0.0, interest_expense: 0.0,
+              income_before_tax: 0.0, income_tax_expense: 0.0, ebitda: 0.0, net_income_consolidated: 0.0,
+              net_income_common: 0.0, eps_diluted_adj: 0.0, shares_diluted_adj: 0.0, total_assets: 1000.0,
+              current_liabilities: 0.0, equity_parent: 0.0, cash_and_equivalents: 0.0, investments_current: 0.0,
+              inventory: 0.0, receivables: 0.0, payables: 0.0, property_plant_equipment_net: 0.0,
+              debt_current: 0.0, debt_non_current: 0.0, operating_cash_flow: 0.0, capital_expenditure: 0.0
+            }
+          - {security_id: S_LATE_FILING, period_end_date: 2020-03-31, period: Q1, known_from: 2020-05-15, revenue: 100.0, total_assets: 1000.0}
+          - {security_id: S_LATE_FILING, period_end_date: 2020-06-30, period: Q2, known_from: 2021-04-15, revenue: 100.0, total_assets: 1000.0}
+          - {security_id: S_LATE_FILING, period_end_date: 2020-09-30, period: Q3, known_from: 2020-11-15, revenue: 100.0, total_assets: 1000.0}
+          - {security_id: S_LATE_FILING, period_end_date: 2020-12-31, period: Q4, known_from: 2021-03-15, revenue: 100.0, total_assets: 1000.0}
+    expect:
+      rows:
+        - {security_id: S_LATE_FILING, period_end_date: 2019-12-31, known_from: 2020-03-15, revenue_ttm: null, avg_total_assets: null, total_assets_p4: null}
+        - {security_id: S_LATE_FILING, period_end_date: 2020-03-31, known_from: 2020-05-15, revenue_ttm: null, avg_total_assets: null, total_assets_p4: null}
+        - {security_id: S_LATE_FILING, period_end_date: 2020-06-30, known_from: 2021-04-15, revenue_ttm: null, avg_total_assets: null, total_assets_p4: null}
+        - {security_id: S_LATE_FILING, period_end_date: 2020-09-30, known_from: 2020-11-15, revenue_ttm: null, avg_total_assets: null, total_assets_p4: null}
+        - {security_id: S_LATE_FILING, period_end_date: 2020-09-30, known_from: 2021-04-15, revenue_ttm: 400.0, avg_total_assets: null, total_assets_p4: null}
+        - {security_id: S_LATE_FILING, period_end_date: 2020-12-31, known_from: 2021-03-15, revenue_ttm: null, avg_total_assets: null, total_assets_p4: null}
+        - {security_id: S_LATE_FILING, period_end_date: 2020-12-31, known_from: 2021-04-15, revenue_ttm: 400.0, avg_total_assets: 1000.0, total_assets_p4: 1000.0}
+
+  - name: fam_ttm_periodic_single_period
+    description: >
+      Ca 11: S_SINGLE_PERIOD - công ty mới chỉ có 1 kỳ duy nhất (Review Focus 5).
+    model: __fam_ttm_periodic
+    given:
+      - input: ref('__fam_statement_periodic')
+        rows:
+          - {
+              security_id: S_SINGLE_PERIOD, period_end_date: 2020-03-31, period: Q1, known_from: 2020-05-15,
+              revenue: 100.0, cost_of_revenue: 0.0, gross_profit: 0.0, operating_income: 0.0, interest_expense: 0.0,
+              income_before_tax: 0.0, income_tax_expense: 0.0, ebitda: 0.0, net_income_consolidated: 0.0,
+              net_income_common: 0.0, eps_diluted_adj: 0.0, shares_diluted_adj: 0.0, total_assets: 1000.0,
+              current_liabilities: 0.0, equity_parent: 0.0, cash_and_equivalents: 50.0, investments_current: 0.0,
+              inventory: 0.0, receivables: 0.0, payables: 0.0, property_plant_equipment_net: 0.0,
+              debt_current: 0.0, debt_non_current: 0.0, operating_cash_flow: 0.0, capital_expenditure: 0.0
+            }
+    expect:
+      rows:
+        - {security_id: S_SINGLE_PERIOD, period_end_date: 2020-03-31, revenue_ttm: null, avg_total_assets: null, total_assets_p4: null, revenue_p0: 100.0, cash_only: 50.0}

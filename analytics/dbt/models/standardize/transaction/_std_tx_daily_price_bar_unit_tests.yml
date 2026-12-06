@@ -1,0 +1,173 @@
+unit_tests:
+  - name: price_bar_volume_correction_generates_two_versions
+    description: >
+      Task B5 Step 2: phiên 2026-10-06 giao ở R0 volume 1.000, giao lại ở R1 volume 1.200
+      (nhà cung cấp sửa volume, trong cửa sổ) -> hai phiên bản, known_from bản đầu = 2026-10-06
+      (least(trade_date, valid_from_run)), bản sau = 2026-10-07 (R1).
+    model: std_tx_daily_price_bar
+    overrides:
+      macros:
+        is_incremental: false
+    given:
+      - input: source('raw', 'raw_sharadar_stocks')
+        format: sql
+        rows: |
+          select cast(100 as bigint) as permaticker, 'AAPL' as ticker, date '2026-10-06' as date,
+                 cast(150.0 as double) as split_adj_open, cast(155.0 as double) as split_adj_high,
+                 cast(149.0 as double) as split_adj_low, cast(152.0 as double) as split_adj_close,
+                 cast(152.0 as double) as raw_close, cast(152.0 as double) as close,
+                 cast(1000.0 as double) as split_adj_volume,
+                 date '2026-10-06' as valid_from_run, date '2026-10-07' as valid_to_run,
+                 'backfill' as load_mode, date '2026-10-06' as origin_date,
+                 timestamp '2026-10-06 20:00:00' as requested_at, 'k1' as landing_key
+          union all
+          select cast(100 as bigint) as permaticker, 'AAPL' as ticker, date '2026-10-06' as date,
+                 cast(150.0 as double) as split_adj_open, cast(155.0 as double) as split_adj_high,
+                 cast(149.0 as double) as split_adj_low, cast(152.0 as double) as split_adj_close,
+                 cast(152.0 as double) as raw_close, cast(152.0 as double) as close,
+                 cast(1200.0 as double) as split_adj_volume,
+                 date '2026-10-07' as valid_from_run, cast(null as date) as valid_to_run,
+                 'incremental' as load_mode, date '2026-10-06' as origin_date,
+                 timestamp '2026-10-07 20:00:00' as requested_at, 'k2' as landing_key
+      - input: source('raw', 'raw_sharadar_funds')
+        format: sql
+        rows: |
+          select cast(null as bigint) as permaticker, cast(null as string) as ticker,
+                 cast(null as date) as date, cast(null as double) as split_adj_open,
+                 cast(null as double) as split_adj_high, cast(null as double) as split_adj_low,
+                 cast(null as double) as split_adj_close, cast(null as double) as raw_close,
+                 cast(null as double) as close, cast(null as double) as split_adj_volume,
+                 cast(null as date) as valid_from_run, cast(null as date) as valid_to_run,
+                 cast(null as string) as load_mode, cast(null as date) as origin_date,
+                 cast(null as timestamp) as requested_at, cast(null as string) as landing_key
+          where 1 = 0
+      - input: source('raw', 'raw_sharadar_tickers')
+        rows:
+          - {source_table: SEP, permaticker: 100, ticker: AAPL, currency: USD, valid_from_run: 2026-10-06, valid_to_run: null}
+      - input: ref('std_pd_security_identifier')
+        rows:
+          - {scheme: sharadar_permaticker, identifier_value: '100', security_id: S100}
+      - input: ref('std_pd_security')
+        rows:
+          - {security_id: S100, cik: '100'}
+      - input: ref('std_cm_session_calendar')
+        rows:
+          - {calendar_date: 2026-10-05, is_session: true}
+          - {calendar_date: 2026-10-06, is_session: true}
+          - {calendar_date: 2026-10-07, is_session: true}
+    expect:
+      rows:
+        - {security_id: S100, trade_date: 2026-10-06, raw_volume: 1000, known_from: 2026-10-06, known_from_basis: business_date}
+        - {security_id: S100, trade_date: 2026-10-06, raw_volume: 1200, known_from: 2026-10-07, known_from_basis: system_time}
+
+  - name: price_bar_non_universe_security_is_kept
+    description: >
+      Standardize giữ đủ raw (spec 2026-10-28 §7): thanh giá của chứng khoán không thoả
+      luật universe (ví dụ ADR hay SIC bị loại) vẫn có dòng ở expect, không bị lọc ở standardize.
+    model: std_tx_daily_price_bar
+    overrides:
+      macros:
+        is_incremental: false
+    given:
+      - input: source('raw', 'raw_sharadar_stocks')
+        format: sql
+        rows: |
+          select cast(200 as bigint) as permaticker, 'BABA' as ticker, date '2026-10-06' as date,
+                 cast(80.0 as double) as split_adj_open, cast(82.0 as double) as split_adj_high,
+                 cast(79.0 as double) as split_adj_low, cast(81.0 as double) as split_adj_close,
+                 cast(81.0 as double) as raw_close, cast(81.0 as double) as close,
+                 cast(50000.0 as double) as split_adj_volume,
+                 date '2026-10-06' as valid_from_run, cast(null as date) as valid_to_run,
+                 'backfill' as load_mode, date '2026-10-06' as origin_date,
+                 timestamp '2026-10-06 20:00:00' as requested_at, 'k3' as landing_key
+      - input: source('raw', 'raw_sharadar_funds')
+        format: sql
+        rows: |
+          select cast(null as bigint) as permaticker, cast(null as string) as ticker,
+                 cast(null as date) as date, cast(null as double) as split_adj_open,
+                 cast(null as double) as split_adj_high, cast(null as double) as split_adj_low,
+                 cast(null as double) as split_adj_close, cast(null as double) as raw_close,
+                 cast(null as double) as close, cast(null as double) as split_adj_volume,
+                 cast(null as date) as valid_from_run, cast(null as date) as valid_to_run,
+                 cast(null as string) as load_mode, cast(null as date) as origin_date,
+                 cast(null as timestamp) as requested_at, cast(null as string) as landing_key
+          where 1 = 0
+      - input: source('raw', 'raw_sharadar_tickers')
+        rows:
+          - {source_table: SEP, permaticker: 200, ticker: BABA, currency: USD, valid_from_run: 2026-10-06, valid_to_run: null}
+      - input: ref('std_pd_security_identifier')
+        rows:
+          - {scheme: sharadar_permaticker, identifier_value: '200', security_id: S200}
+      - input: ref('std_pd_security')
+        rows:
+          - {security_id: S200, cik: '200'}
+      - input: ref('std_cm_session_calendar')
+        rows:
+          - {calendar_date: 2026-10-05, is_session: true}
+          - {calendar_date: 2026-10-06, is_session: true}
+          - {calendar_date: 2026-10-07, is_session: true}
+    expect:
+      rows:
+        - {security_id: S200, trade_date: 2026-10-06, raw_volume: 50000, known_from: 2026-10-06, known_from_basis: business_date}
+
+  - name: price_bar_fund_row_from_raw_sharadar_funds_is_included
+    description: >
+      Task 5 Step 2: Dòng quỹ (SPY) từ raw_sharadar_funds được đưa vào std_tx_daily_price_bar.
+      raw_volume tính từ split_adj_volume ra đúng giá trị cũ.
+      Do vendor_adjusted_close bị loại khỏi fingerprint_excluded_cols, bitemporal_version_chain
+      không sinh phiên bản mới cho lần đổi close của vendor -> expect MỘT dòng,
+      known_from của phiên bản đầu (2026-09-17), raw_open = split_adj_open (không split).
+    model: std_tx_daily_price_bar
+    overrides:
+      macros:
+        is_incremental: false
+    given:
+      - input: source('raw', 'raw_sharadar_stocks')
+        format: sql
+        rows: |
+          select cast(null as bigint) as permaticker, cast(null as string) as ticker,
+                 cast(null as date) as date, cast(null as double) as split_adj_open,
+                 cast(null as double) as split_adj_high, cast(null as double) as split_adj_low,
+                 cast(null as double) as split_adj_close, cast(null as double) as raw_close,
+                 cast(null as double) as close, cast(null as double) as split_adj_volume,
+                 cast(null as date) as valid_from_run, cast(null as date) as valid_to_run,
+                 cast(null as string) as load_mode, cast(null as date) as origin_date,
+                 cast(null as timestamp) as requested_at, cast(null as string) as landing_key
+          where 1 = 0
+      - input: source('raw', 'raw_sharadar_funds')
+        format: sql
+        rows: |
+          select cast(118691 as bigint) as permaticker, 'SPY' as ticker, date '2026-09-17' as date,
+                 cast(560.0 as double) as split_adj_open, cast(565.0 as double) as split_adj_high,
+                 cast(559.0 as double) as split_adj_low, cast(562.0 as double) as split_adj_close,
+                 cast(562.0 as double) as raw_close, cast(659.1 as double) as close,
+                 cast(1000000.0 as double) as split_adj_volume,
+                 date '2026-09-17' as valid_from_run, date '2026-09-25' as valid_to_run,
+                 'backfill' as load_mode, date '2026-09-17' as origin_date,
+                 timestamp '2026-09-17 20:00:00' as requested_at, 'k1' as landing_key
+          union all
+          select cast(118691 as bigint) as permaticker, 'SPY' as ticker, date '2026-09-17' as date,
+                 cast(560.0 as double) as split_adj_open, cast(565.0 as double) as split_adj_high,
+                 cast(559.0 as double) as split_adj_low, cast(562.0 as double) as split_adj_close,
+                 cast(562.0 as double) as raw_close, cast(657.2 as double) as close,
+                 cast(1000000.0 as double) as split_adj_volume,
+                 date '2026-09-25' as valid_from_run, cast(null as date) as valid_to_run,
+                 'incremental' as load_mode, date '2026-09-17' as origin_date,
+                 timestamp '2026-09-25 20:00:00' as requested_at, 'k2' as landing_key
+      - input: source('raw', 'raw_sharadar_tickers')
+        rows:
+          - {source_table: SFP, permaticker: 118691, ticker: SPY, currency: USD, valid_from_run: 2026-09-17, valid_to_run: null}
+      - input: ref('std_pd_security_identifier')
+        rows:
+          - {scheme: sharadar_permaticker, identifier_value: '118691', security_id: S118691}
+      - input: ref('std_pd_security')
+        rows:
+          - {security_id: S118691, cik: 'NOCIK-S118691'}
+      - input: ref('std_cm_session_calendar')
+        rows:
+          - {calendar_date: 2026-09-16, is_session: true}
+          - {calendar_date: 2026-09-17, is_session: true}
+          - {calendar_date: 2026-09-18, is_session: true}
+    expect:
+      rows:
+        - {security_id: S118691, trade_date: 2026-09-17, raw_open: 560.0, raw_high: 565.0, raw_low: 559.0, raw_close: 562.0, raw_volume: 1000000, known_from: 2026-09-17, known_from_basis: business_date}

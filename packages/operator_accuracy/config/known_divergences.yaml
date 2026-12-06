@@ -1,0 +1,327 @@
+divergences:
+  - operator: ts_arg_max
+    source: bottleneck
+    case_id: "*"
+    category: quy_uoc_thu_vien
+    reason: "quy ước hoà: thư viện chọn lần xuất hiện khác engine/definition/numpy; WQ im lặng"
+    approved_by: "gate — chờ user xem"
+    date: 2026-09-25
+
+  - operator: ts_arg_max
+    source: talib
+    case_id: "*"
+    category: quy_uoc_thu_vien
+    reason: "quy ước hoà: thư viện chọn lần xuất hiện khác engine/definition/numpy; WQ im lặng"
+    approved_by: "gate — chờ user xem"
+    date: 2026-09-25
+
+  - operator: ts_arg_min
+    source: bottleneck
+    case_id: "*"
+    category: quy_uoc_thu_vien
+    reason: "quy ước hoà: thư viện chọn lần xuất hiện khác engine/definition/numpy; WQ im lặng"
+    approved_by: "gate — chờ user xem"
+    date: 2026-09-25
+
+  - operator: ts_arg_min
+    source: talib
+    case_id: "*"
+    category: quy_uoc_thu_vien
+    reason: "quy ước hoà: thư viện chọn lần xuất hiện khác engine/definition/numpy; WQ im lặng"
+    approved_by: "gate — chờ user xem"
+    date: 2026-09-25
+
+  - operator: ts_corr
+    source: talib
+    case_id: "*"
+    scenario: ties
+    category: quy_uoc_thu_vien
+    reason: "TA-Lib CORREL trả số hữu hạn khi phương sai cửa sổ = 0, engine NaN (quant-compute-engine.md:444); giống hệt ở mọi d, không riêng d=5 (rà soát 2026-09-29)"
+    approved_by: "gate — chờ user xem"
+    date: 2026-09-25
+
+  - operator: ts_covariance
+    source: "*"
+    case_id: "*"
+    scenario: ties
+    category: do_chinh_xac_engine
+    reason: "engine dùng E[xy]−E[x]E[y], trừ triệt tiêu khi cov≈0: lệch tuyệt đối ~2e-12 với |x|~1e2 (~1e-16 tương đối); giống hệt ở mọi d, không riêng d=5 (rà soát 2026-09-29)"
+    approved_by: "gate — chờ user xem"
+    date: 2026-09-25
+
+  - operator: scale
+    source: definition
+    case_id: scale
+    scenario: nan_block
+    category: do_chinh_xac_engine
+    reason: "tổng |x| gần 0 (không tuyệt đối 0) do thứ tự cộng khác nhau; sai số ~1e-17 = machine epsilon (V-20h, đo trên BRAIN 2026-09-28)"
+    approved_by: "V-20 BRAIN"
+    date: 2026-09-28
+
+  - operator: scale
+    source: numpy
+    case_id: scale
+    scenario: nan_block
+    category: do_chinh_xac_engine
+    reason: "tổng |x| gần 0 (không tuyệt đối 0) do thứ tự cộng khác nhau; sai số ~1e-17 = machine epsilon (V-20h, đo trên BRAIN 2026-09-28)"
+    approved_by: "V-20 BRAIN"
+    date: 2026-09-28
+
+  - operator: scale
+    source: pandas
+    case_id: scale
+    scenario: nan_block
+    category: do_chinh_xac_engine
+    reason: "tổng |x| gần 0 (không tuyệt đối 0) do thứ tự cộng khác nhau; sai số ~1e-17 = machine epsilon (V-20h, đo trên BRAIN 2026-09-28)"
+    approved_by: "V-20 BRAIN"
+    date: 2026-09-28
+
+  - operator: ts_delta
+    source: talib
+    case_id: "ts_delta[d=5]"
+    scenario: nan_sparse
+    category: quy_uoc_thu_vien
+    reason: "TA-Lib không tính qua NaN (InputPrep segment_nan_free) nên mặt nạ khác"
+    approved_by: "gate — chờ user xem"
+    date: 2026-09-25
+
+  - operator: ts_regression
+    source: talib
+    case_id: "*"
+    category: quy_uoc_thu_vien
+    reason: "thư viện chỉ tính trên cửa sổ đủ d điểm; WQ tính trên số cặp hợp lệ n<d (F-9)"
+    approved_by: "gate — chờ user xem"
+    date: 2026-09-25
+
+  - operator: ts_regression
+    source: qlib
+    case_id: "*"
+    category: quy_uoc_thu_vien
+    reason: "thư viện chỉ tính trên cửa sổ đủ d điểm; WQ tính trên số cặp hợp lệ n<d (F-9)"
+    approved_by: "gate — chờ user xem"
+    date: 2026-09-25
+
+  - operator: ts_regression
+    source: "*"
+    case_id: "ts_regression[d=20,rettype=6]"
+    scenario: constant
+    category: quy_uoc_thu_vien
+    reason: "y hằng trong cửa sổ (SST = 0): thư viện trả số, WQ trả NaN (V-11, đo trên BRAIN 2026-09-28)"
+    approved_by: "V-11 BRAIN"
+    date: 2026-09-28
+
+  - operator: ts_mean
+    source: numpy
+    case_id: "*"
+    category: quy_uoc_thu_vien
+    reason: "numpy propagate NaN cả cửa sổ; BRAIN bỏ qua NaN giữa cửa sổ (V-12a, đo 2026-09-28); giống hệt ở mọi d (rà soát 2026-09-29)"
+    approved_by: "V-12 BRAIN"
+    date: 2026-09-28
+
+  - operator: ts_mean
+    source: pandas
+    case_id: "*"
+    category: quy_uoc_thu_vien
+    reason: "pandas rolling(min_periods=d) propagate NaN cả cửa sổ; BRAIN bỏ qua NaN giữa cửa sổ (V-12a, đo 2026-09-28); giống hệt ở mọi d (rà soát 2026-09-29)"
+    approved_by: "V-12 BRAIN"
+    date: 2026-09-28
+
+  - operator: ts_mean
+    source: "*"
+    case_id: "*"
+    category: quy_uoc_thu_vien
+    reason: "bottleneck/qlib/talib cùng hạn chế NaN-giữa-cửa-sổ như numpy/pandas (V-12a) + sai số làm tròn thuật toán ~1e-15 -- xác nhận thực nghiệm 2026-09-29 qua results.csv (norm_max_err ở mức machine epsilon, lệch chỉ do mask_agreement<1)"
+    approved_by: "V-12 BRAIN (suy rộng, đo thực nghiệm 2026-09-29)"
+    date: 2026-09-29
+
+  - operator: ts_sum
+    source: numpy
+    case_id: "*"
+    category: quy_uoc_thu_vien
+    reason: "numpy propagate NaN cả cửa sổ; BRAIN bỏ qua NaN giữa cửa sổ (V-12b, đo 2026-09-28); giống hệt ở mọi d (rà soát 2026-09-29)"
+    approved_by: "V-12 BRAIN"
+    date: 2026-09-28
+
+  - operator: ts_sum
+    source: pandas
+    case_id: "*"
+    category: quy_uoc_thu_vien
+    reason: "pandas rolling(min_periods=d) propagate NaN cả cửa sổ; BRAIN bỏ qua NaN giữa cửa sổ (V-12b, đo 2026-09-28); giống hệt ở mọi d (rà soát 2026-09-29)"
+    approved_by: "V-12 BRAIN"
+    date: 2026-09-28
+
+  - operator: ts_sum
+    source: "*"
+    case_id: "*"
+    category: quy_uoc_thu_vien
+    reason: "bottleneck/qlib/talib cùng hạn chế NaN-giữa-cửa-sổ như numpy/pandas (V-12b) -- xác nhận thực nghiệm 2026-09-29 qua results.csv (norm_max_err ở mức machine epsilon, lệch chỉ do mask_agreement<1)"
+    approved_by: "V-12 BRAIN (suy rộng, đo thực nghiệm 2026-09-29)"
+    date: 2026-09-29
+
+  - operator: ts_std_dev
+    source: numpy
+    case_id: "*"
+    category: quy_uoc_thu_vien
+    reason: "numpy propagate NaN cả cửa sổ; BRAIN bỏ qua NaN giữa cửa sổ (V-12c, đo 2026-09-28); giống hệt ở mọi d (rà soát 2026-09-29)"
+    approved_by: "V-12 BRAIN"
+    date: 2026-09-28
+
+  - operator: ts_std_dev
+    source: pandas
+    case_id: "*"
+    category: quy_uoc_thu_vien
+    reason: "pandas rolling(min_periods=d) propagate NaN cả cửa sổ; BRAIN bỏ qua NaN giữa cửa sổ (V-12c, đo 2026-09-28); giống hệt ở mọi d (rà soát 2026-09-29)"
+    approved_by: "V-12 BRAIN"
+    date: 2026-09-28
+
+  - operator: ts_std_dev
+    source: "*"
+    case_id: "*"
+    category: quy_uoc_thu_vien
+    reason: "bottleneck/qlib/talib cùng hạn chế NaN-giữa-cửa-sổ (V-12c) + thuật toán std khác nhau (two-pass vs Welford) làm tròn khác tới ~1e-7 tuyệt đối -- xác nhận thực nghiệm 2026-09-29 qua results.csv"
+    approved_by: "V-12 BRAIN (suy rộng, đo thực nghiệm 2026-09-29)"
+    date: 2026-09-29
+
+  - operator: ts_zscore
+    source: pandas
+    case_id: "*"
+    category: quy_uoc_thu_vien
+    reason: "pandas propagate NaN cả cửa sổ; BRAIN bỏ qua NaN giữa cửa sổ (V-12d, đo 2026-09-28); giống hệt ở mọi d (rà soát 2026-09-29)"
+    approved_by: "V-12 BRAIN"
+    date: 2026-09-28
+
+  - operator: ts_zscore
+    source: bottleneck
+    case_id: "*"
+    category: quy_uoc_thu_vien
+    reason: "bottleneck cùng hạn chế NaN-giữa-cửa-sổ như pandas (V-12d) + sai số làm tròn thuật toán std tới ~1e-7 tuyệt đối -- xác nhận thực nghiệm 2026-09-29 qua results.csv"
+    approved_by: "V-12 BRAIN (suy rộng, đo thực nghiệm 2026-09-29)"
+    date: 2026-09-29
+
+  - operator: ts_scale
+    source: pandas
+    case_id: "*"
+    category: quy_uoc_thu_vien
+    reason: "pandas propagate NaN cả cửa sổ; BRAIN bỏ qua NaN giữa cửa sổ (V-12f, đo 2026-09-28); giống hệt ở mọi d (rà soát 2026-09-29)"
+    approved_by: "V-12 BRAIN"
+    date: 2026-09-28
+
+  - operator: ts_scale
+    source: "*"
+    case_id: "*"
+    category: quy_uoc_thu_vien
+    reason: "bottleneck/talib cùng hạn chế NaN-giữa-cửa-sổ như pandas (V-12f) -- xác nhận thực nghiệm 2026-09-29 qua results.csv (norm_max_err = 0, lệch hoàn toàn do mask_agreement<1)"
+    approved_by: "V-12 BRAIN (suy rộng, đo thực nghiệm 2026-09-29)"
+    date: 2026-09-29
+
+  - operator: ts_rank
+    source: pandas
+    case_id: "*"
+    category: quy_uoc_thu_vien
+    reason: "pandas rolling.apply propagate NaN cả cửa sổ; BRAIN bỏ qua NaN quá khứ trong cửa sổ (V-12g, đo 2026-09-28); giống hệt ở mọi d (rà soát 2026-09-29)"
+    approved_by: "V-12 BRAIN"
+    date: 2026-09-28
+
+  - operator: ts_rank
+    source: scipy
+    case_id: "*"
+    category: quy_uoc_thu_vien
+    reason: "scipy propagate NaN cả cửa sổ; BRAIN bỏ qua NaN quá khứ trong cửa sổ (V-12g, đo 2026-09-28); giống hệt ở mọi d (rà soát 2026-09-29)"
+    approved_by: "V-12 BRAIN"
+    date: 2026-09-28
+
+  - operator: ts_rank
+    source: "*"
+    case_id: "*"
+    category: quy_uoc_thu_vien
+    reason: "bottleneck/qlib cùng hạn chế NaN-giữa-cửa-sổ như pandas/scipy (V-12g) + sai số làm tròn ~1e-16..1e-17 (machine epsilon) trong cách tính hạng bách phân vị -- xác nhận thực nghiệm 2026-09-29 qua results.csv"
+    approved_by: "V-12 BRAIN (suy rộng, đo thực nghiệm 2026-09-29)"
+    date: 2026-09-29
+
+  - operator: ts_product
+    source: numpy
+    case_id: "*"
+    category: quy_uoc_thu_vien
+    reason: "numpy.prod propagate NaN cả cửa sổ; BRAIN bỏ qua NaN quá khứ trong cửa sổ (V-12e, đo 2026-09-28); giống hệt ở mọi d (rà soát 2026-09-29)"
+    approved_by: "V-12 BRAIN"
+    date: 2026-09-28
+
+  - operator: ts_arg_max
+    source: numpy
+    case_id: "*"
+    category: quy_uoc_thu_vien
+    reason: "numpy.argmax không có quy ước bỏ NaN quá khứ như BRAIN (V-12h, đo 2026-09-28); hiện tượng giống hệt ở mọi d, không riêng d=5 (mask_agreement khớp từng chữ số thập phân giữa các case_id)"
+    approved_by: "V-12 BRAIN"
+    date: 2026-09-28
+
+  - operator: ts_arg_min
+    source: numpy
+    case_id: "*"
+    category: quy_uoc_thu_vien
+    reason: "numpy.argmin không có quy ước bỏ NaN quá khứ như BRAIN (V-12i, đo 2026-09-28); hiện tượng giống hệt ở mọi d, không riêng d=5 (mask_agreement khớp từng chữ số thập phân giữa các case_id)"
+    approved_by: "V-12 BRAIN"
+    date: 2026-09-28
+
+  - operator: ts_arg_max
+    source: qlib
+    case_id: "*"
+    category: quy_uoc_thu_vien
+    reason: "Qlib IdxMax (rolling.apply trên pandas) cùng hạn chế như numpy.argmax: không có quy ước bỏ NaN quá khứ như BRAIN (V-12h) -- xác nhận thực nghiệm 2026-09-29: mask_agreement khớp numpy tới từng chữ số thập phân trên cùng kịch bản/case_id"
+    approved_by: "V-12 BRAIN (suy rộng từ numpy, đo thực nghiệm)"
+    date: 2026-09-29
+
+  - operator: ts_arg_min
+    source: qlib
+    case_id: "*"
+    category: quy_uoc_thu_vien
+    reason: "Qlib IdxMin (rolling.apply trên pandas) cùng hạn chế như numpy.argmin: không có quy ước bỏ NaN quá khứ như BRAIN (V-12i) -- xác nhận thực nghiệm 2026-09-29: mask_agreement khớp numpy tới từng chữ số thập phân trên cùng kịch bản/case_id"
+    approved_by: "V-12 BRAIN (suy rộng từ numpy, đo thực nghiệm)"
+    date: 2026-09-29
+
+  - operator: ts_corr
+    source: pandas
+    case_id: "*"
+    category: quy_uoc_thu_vien
+    reason: "pandas .rolling().corr() propagate NaN cả cửa sổ; BRAIN bỏ CẶP có vế NaN, tính trên cặp hợp lệ (V-12j, đo 2026-09-28); giống hệt ở mọi d (rà soát 2026-09-29)"
+    approved_by: "V-12 BRAIN"
+    date: 2026-09-28
+
+  - operator: ts_corr
+    source: scipy
+    case_id: "*"
+    category: quy_uoc_thu_vien
+    reason: "scipy.stats.pearsonr propagate NaN cả cửa sổ; BRAIN bỏ CẶP có vế NaN, tính trên cặp hợp lệ (V-12j, đo 2026-09-28); giống hệt ở mọi d (rà soát 2026-09-29)"
+    approved_by: "V-12 BRAIN"
+    date: 2026-09-28
+
+  - operator: ts_corr
+    source: "*"
+    case_id: "*"
+    category: quy_uoc_thu_vien
+    reason: "qlib/talib cùng hạn chế bỏ-CẶP-NaN như pandas/scipy (V-12j) + sai số làm tròn thuật toán tới ~1e-7 tuyệt đối -- xác nhận thực nghiệm 2026-09-29 qua results.csv (norm_max_err nhỏ, lệch chủ yếu do mask_agreement<1)"
+    approved_by: "V-12 BRAIN (suy rộng, đo thực nghiệm 2026-09-29)"
+    date: 2026-09-29
+
+  - operator: ts_covariance
+    source: numpy
+    case_id: "*"
+    category: quy_uoc_thu_vien
+    reason: "numpy không bỏ cặp NaN theo đúng quy ước BRAIN + không tự tách theo (date,symbol); ddof=1 đã khớp nhưng cách xử lý NaN khác (V-12k/V-22g, đo 2026-09-28); giống hệt ở mọi d (rà soát 2026-09-29)"
+    approved_by: "V-12/V-22 BRAIN"
+    date: 2026-09-28
+
+  - operator: ts_covariance
+    source: pandas
+    case_id: "*"
+    category: quy_uoc_thu_vien
+    reason: "pandas .rolling().cov() propagate NaN cả cửa sổ; BRAIN bỏ CẶP có vế NaN, tính trên cặp hợp lệ (V-12k/V-22g, đo 2026-09-28); giống hệt ở mọi d (rà soát 2026-09-29)"
+    approved_by: "V-12/V-22 BRAIN"
+    date: 2026-09-28
+
+  - operator: ts_covariance
+    source: qlib
+    case_id: "*"
+    category: quy_uoc_thu_vien
+    reason: "qlib cùng hạn chế bỏ-CẶP-NaN như numpy/pandas (V-12k/V-22g) -- xác nhận thực nghiệm 2026-09-29 qua results.csv (norm_max_err = 0, lệch hoàn toàn do mask_agreement<1)"
+    approved_by: "V-12/V-22 BRAIN (suy rộng, đo thực nghiệm 2026-09-29)"
+    date: 2026-09-29

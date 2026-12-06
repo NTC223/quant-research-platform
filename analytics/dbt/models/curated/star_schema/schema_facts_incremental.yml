@@ -1,0 +1,204 @@
+version: 2
+models:
+- name: curated_fact_daily_price
+  description: Fact thanh giá ngày từ vendor (Sharadar).
+  data_tests:
+  - dbt_utils.unique_combination_of_columns:
+      combination_of_columns:
+      - security_id
+      - trade_date
+      - known_from
+  - version_chain_well_formed:
+      business_key:
+      - security_id
+      - trade_date
+  - fact_dim_join_preserves_rows:
+      key_column: listing_key
+      dim_model: curated_dim_listing
+      dim_key: listing_key
+  - fact_dim_join_preserves_rows:
+      key_column: company_key
+      dim_model: curated_dim_company
+      dim_key: company_key
+  columns:
+  - name: security_id
+    data_tests:
+    - not_null
+    - relationships:
+        to: ref('curated_dim_security')
+        field: security_id
+  - name: listing_key
+    data_tests:
+    - relationships:
+        to: ref('curated_dim_listing')
+        field: listing_key
+  - name: company_key
+    data_tests:
+    - relationships:
+        to: ref('curated_dim_company')
+        field: company_key
+  - name: trade_date
+    description: curated_dim_date chỉ phủ cửa sổ giá của engine (từ ngày có giá đầu tiên); ngày sớm hơn không có hàng trong dim_date.
+    data_tests:
+    - not_null
+    - relationships:
+        to: ref('curated_dim_date')
+        field: date
+        where: "trade_date is not null and trade_date >= (select min(date) from {{ var('env_curated', 'curated') }}.curated_dim_date) and trade_date <= (select max(date) from {{ var('env_curated', 'curated') }}.curated_dim_date)"
+  - name: raw_open
+  - name: raw_high
+  - name: raw_low
+  - name: raw_close
+  - name: raw_volume
+  - name: vendor_adjusted_close
+    description: Biểu đồ giá dài hạn dùng vendor_adjusted_close (đã điều chỉnh chia tách và cổ tức, spec §8.3).
+  - name: known_from
+    data_tests:
+    - not_null
+  - name: loaded_at
+    data_tests:
+    - not_null
+  - name: known_to
+  - name: is_current
+    description: >
+      Q4: fact có phiên bản [known_from, known_to). Bộ lọc mặc định ở fact là is_current = true (phiên bản mới nhất ta biết, spec §3.1).
+    data_tests:
+    - not_null
+
+- name: curated_fact_alpaca_daily_bar
+  description: Fact thanh bar ngày Alpaca (SIP).
+  data_tests:
+  - dbt_utils.unique_combination_of_columns:
+      combination_of_columns:
+      - security_id
+      - trade_date
+      - known_from
+  - version_chain_well_formed:
+      business_key:
+      - security_id
+      - trade_date
+  - fact_dim_join_preserves_rows:
+      key_column: listing_key
+      dim_model: curated_dim_listing
+      dim_key: listing_key
+  - fact_dim_join_preserves_rows:
+      key_column: company_key
+      dim_model: curated_dim_company
+      dim_key: company_key
+  columns:
+  - name: security_id
+    data_tests:
+    - not_null
+    - relationships:
+        to: ref('curated_dim_security')
+        field: security_id
+  - name: listing_key
+    data_tests:
+    - relationships:
+        to: ref('curated_dim_listing')
+        field: listing_key
+  - name: company_key
+    data_tests:
+    - relationships:
+        to: ref('curated_dim_company')
+        field: company_key
+  - name: trade_date
+    description: curated_dim_date chỉ phủ cửa sổ giá của engine (từ ngày có giá đầu tiên); ngày sớm hơn không có hàng trong dim_date.
+    data_tests:
+    - not_null
+    - relationships:
+        to: ref('curated_dim_date')
+        field: date
+        where: "trade_date is not null and trade_date >= (select min(date) from {{ var('env_curated', 'curated') }}.curated_dim_date) and trade_date <= (select max(date) from {{ var('env_curated', 'curated') }}.curated_dim_date)"
+  - name: raw_open
+  - name: raw_high
+  - name: raw_low
+  - name: raw_close
+  - name: raw_volume
+  - name: raw_vwap
+  - name: trade_count
+  - name: known_from
+    data_tests:
+    - not_null
+  - name: loaded_at
+    data_tests:
+    - not_null
+  - name: known_to
+  - name: is_current
+    description: >
+      Q4: fact có phiên bản [known_from, known_to). Bộ lọc mặc định ở fact là is_current = true (phiên bản mới nhất ta biết, spec §3.1).
+    data_tests:
+    - not_null
+
+- name: curated_fact_valuation_metric
+  description: Fact chỉ số định giá hàng ngày từ vendor (Sharadar). S4/S10 gộp fact_market_cap_observation.
+  data_tests:
+  - dbt_utils.unique_combination_of_columns:
+      combination_of_columns:
+      - security_id
+      - trade_date
+      - known_from
+  - version_chain_well_formed:
+      business_key:
+      - security_id
+      - trade_date
+  - fact_dim_join_preserves_rows:
+      key_column: listing_key
+      dim_model: curated_dim_listing
+      dim_key: listing_key
+  - fact_dim_join_preserves_rows:
+      key_column: company_key
+      dim_model: curated_dim_company
+      dim_key: company_key
+  columns:
+  - name: security_id
+    data_tests:
+    - not_null
+    - relationships:
+        to: ref('curated_dim_security')
+        field: security_id
+  - name: listing_key
+    data_tests:
+    - relationships:
+        to: ref('curated_dim_listing')
+        field: listing_key
+  - name: company_key
+    data_tests:
+    - relationships:
+        to: ref('curated_dim_company')
+        field: company_key
+  - name: trade_date
+    description: curated_dim_date chỉ phủ cửa sổ giá của engine (từ ngày có giá đầu tiên); ngày sớm hơn không có hàng trong dim_date.
+    data_tests:
+    - not_null
+    - relationships:
+        to: ref('curated_dim_date')
+        field: date
+        where: "trade_date is not null and trade_date >= (select min(date) from {{ var('env_curated', 'curated') }}.curated_dim_date) and trade_date <= (select max(date) from {{ var('env_curated', 'curated') }}.curated_dim_date)"
+  - name: market_cap
+    description: >
+      Vốn hoá cấp công ty từ Sharadar (daily.marketcap × 1.000.000, S4/S10 gộp fact_market_cap_observation). Tổng theo ngành phải lọc dim_security.is_primary_class để tránh cộng trùng công ty nhiều class (spec §8.3).
+  - name: enterprise_value
+    description: daily.ev × 1.000.000.
+  - name: vendor_evebit
+    description: Tỷ số EV trên EBIT theo ngày do Sharadar tính.
+  - name: vendor_evebitda
+    description: Tỷ số EV trên EBITDA theo ngày do Sharadar tính.
+  - name: vendor_pe
+    description: Tỷ số giá trên lợi nhuận (P/E) theo ngày do Sharadar tính.
+  - name: vendor_pb
+    description: Tỷ số giá trên giá trị sổ sách (P/B) theo ngày do Sharadar tính.
+  - name: vendor_ps
+    description: Tỷ số giá trên doanh thu (P/S) theo ngày do Sharadar tính.
+  - name: known_from
+    data_tests:
+    - not_null
+  - name: loaded_at
+    data_tests:
+    - not_null
+  - name: known_to
+  - name: is_current
+    description: >
+      Q4: fact có phiên bản [known_from, known_to). Bộ lọc mặc định ở fact là is_current = true (phiên bản mới nhất ta biết, spec §3.1).
+    data_tests:
+    - not_null

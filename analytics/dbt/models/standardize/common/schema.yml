@@ -1,0 +1,172 @@
+version: 2
+
+models:
+  - name: std_cm_currency
+    description: >
+      Currency dimension (cm area) -- Nguồn là seed tĩnh (Task 3) chứ không
+      phải suy ngược từ std_ip_legal_entity — nhờ vậy FK trỏ tới bảng này
+      thật sự kiểm chứng được.
+      See docs/superpowers/specs/2026-08-22-intermediate-layer-closure-design.md §3.0.2 (C6).
+    columns:
+      - name: currency_code
+        description: PK. Mã tiền tệ ISO 4217 (3 chữ cái).
+        data_tests: [not_null, unique]
+      - name: currency_name
+        description: Tên tiền tệ.
+        data_tests: [not_null]
+      - name: minor_unit
+        description: Số chữ số thập phân nhỏ nhất theo chuẩn ISO 4217.
+        data_tests: [not_null]
+  - name: std_cm_industry_classification_system
+    description: >
+      Industry Classification System dimension (cm area) -- Nguồn là seed
+      tĩnh (Task 3) chứ không phải suy ngược từ std_ip_legal_entity — nhờ
+      vậy FK trỏ tới bảng này thật sự kiểm chứng được.
+      See docs/superpowers/specs/2026-08-22-intermediate-layer-closure-design.md §3.0.2 (C6).
+    columns:
+      - name: sic_code
+        description: PK. Mã phân ngành chuẩn SIC (4 chữ số).
+        data_tests: [not_null, unique]
+      - name: sic_description
+        description: Mô tả ngành kinh doanh theo phân loại SIC.
+        data_tests: [not_null]
+      - name: sic_group
+        description: Nhóm phân ngành lớn (Division) theo phân loại SIC.
+        data_tests: [not_null]
+  - name: std_cm_macro_series
+    description: >
+      Macro Series dimension (cm area) -- một dòng mỗi series FRED (24 series của runtime set
+      fred_macro_series). Nguồn là seed seed_macro_series: payload của FRED không mang các thuộc
+      tính quyết định cách neo PIT. Spec docs/superpowers/specs/2026-10-05-sharadar-standardize-design.md §8.
+    columns:
+      - name: series_id
+        description: PK. Mã series của FRED (vd. DGS10, CPIAUCSL).
+        data_tests: [not_null, unique]
+      - name: field_name
+        description: Tên field trong catalog (configs/fields/macro.yaml) mà series này nuôi.
+        data_tests: [not_null, unique]
+      - name: frequency
+        data_tests: [not_null]
+      - name: unit
+        data_tests: [not_null]
+      - name: tenor
+        description: Kỳ hạn, chỉ có ở sáu series lợi suất kho bạc; null ở mọi series khác.
+      - name: is_revisable
+        description: >
+          true = series bị cơ quan thống kê sửa số, mỗi vintage là một phiên bản. false = series
+          thị trường, chỉ giữ giá trị công bố lần đầu.
+        data_tests: [not_null]
+      - name: publication_lag_days
+        description: >
+          Độ trễ công bố điển hình tính từ ngày quan sát (p90 đo 2026-10-08); chỉ có ở series
+          revisable. Dùng thay ngày nạp bù của FRED cho lịch sử trước first_vintage_date.
+      - name: first_vintage_date
+        description: >
+          Ngày FRED nạp bù lịch sử của series; CHỈ được điền khi raw có quan sát nạp bù. Trống
+          nghĩa là mọi quan sát trong raw đều phát sinh sau vintage đầu của series.
+      - name: publication_calendar
+        description: Lịch thị trường / cơ quan công bố áp dụng ('NYSE', 'FED', 'SIFMA').
+        data_tests:
+          - not_null
+          - accepted_values:
+              values: ['NYSE', 'FED', 'SIFMA']
+      - name: publication_day_offset
+        description: >
+          Độ trễ ngày công bố tính theo ngày làm việc của publication_calendar (0 hoặc 1);
+          trống ở series revisable (chỉ giờ công bố được dùng).
+        data_tests:
+          - accepted_values:
+              values: [0, 1]
+      - name: publication_time_et
+        description: Giờ công bố định kỳ theo giờ ET ('HH:MM').
+        data_tests:
+          - not_null
+  - name: std_cm_macro_observation
+    description: >
+      Macro Observation (cm area), series grain -- quan sát macro point-in-time dựng từ vintage. Điểm thời gian: observation (S9).
+      của FRED. Series revisable: mỗi lần sửa số là một dòng, known_from là ngày công bố của
+      vintage. Series không revisable: một dòng mỗi quan sát, giá trị công bố lần đầu. Khoá
+      (series_id, observation_date, known_from). Truy vấn as-of ngày d đọc dòng có known_from
+      lớn nhất mà <= d. Độ sâu do FRED giới hạn: BAMLH0A0HYM2 / BAMLC0A0CM từ 2023-10-09, SP500
+      từ 2016-10-07. Spec docs/superpowers/specs/2026-10-05-sharadar-standardize-design.md §8.
+      This is 1 of 2 physical tables split from the vocab's single "Macro Observation" concept
+      (spec D3); S8: std_cm_treasury_rate đã chuyển thành macro treasury_rate_rows().
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns: [series_id, observation_date, known_from]
+    columns:
+      - name: series_id
+        description: FK to std_cm_macro_series.series_id.
+        data_tests:
+          - not_null
+          - relationships:
+              to: ref('std_cm_macro_series')
+              field: series_id
+      - name: observation_date
+        description: Ngày quan sát theo FRED (đầu kỳ với series tháng / quý).
+        data_tests: [not_null]
+      - name: observation_value
+        description: Giá trị của phiên bản này. Quan sát FRED ghi "." (thiếu) không có dòng.
+        data_tests: [not_null]
+      - name: vintage_date
+        description: >
+          realtime_start của dòng FRED đầu tiên mang giá trị này: ngày giá trị xuất hiện trên
+          FRED. KHÔNG phải known_from -- với series không revisable và lịch sử nạp bù, nó là ngày
+          FRED nạp dữ liệu, không phải ngày thị trường biết.
+        data_tests: [not_null]
+      - name: source_run_date
+        description: Ngày chạy raw sớm nhất mang phiên bản này.
+        data_tests: [not_null]
+      - name: known_from
+        description: >
+          Ngày sớm nhất một backtest được phép nhìn thấy dòng này, đã đẩy tới ngày giao dịch kế
+          tiếp. Series revisable: ngày công bố của vintage. Series không revisable: phiên giao
+          dịch kế tiếp sau observation_date. Truy vấn as-of ngày d chỉ đọc dòng known_from <= d.
+        data_tests: [not_null]
+      - name: known_from_basis
+        description: >
+          Nguồn gốc của known_from Ở TỪNG DÒNG. 'business_date' = ngày công bố thật của vintage
+          trên FRED. 'assumed_filing_lag' = GIẢ ĐỊNH về độ trễ công bố (series không revisable;
+          và phiên bản đầu của quan sát nằm trong lịch sử FRED nạp bù), mang rủi ro look-ahead.
+          Bảng này không sinh 'system_time': không dòng nào lấy known_from từ run_date.
+        data_tests:
+          - accepted_values:
+              values: ['assumed_filing_lag', 'business_date']
+
+  - name: std_cm_session_calendar
+    description: >
+      Bảng tra phiên giao dịch NYSE tĩnh phục vụ L2 known_from. Toàn bộ lý do tồn tại:
+      CHỈ ref seed_market_calendar, KHÔNG ref model dữ liệu nào. Phủ 1990-01-01 tới ít nhất
+      31/12 của (năm hiện tại + 1). Mọi ngày lịch có cờ is_session. S2: prev_session, next_session
+      chuyển lên macro prev_session() và dim curated (curated_dim_date).
+    columns:
+      - name: calendar_date
+        description: PK. Ngày lịch bất kỳ trong khoảng phủ.
+        data_tests: [not_null, unique]
+      - name: is_session
+        description: true nếu là phiên giao dịch NYSE (thứ Hai–thứ Sáu, không phải ngày nghỉ sàn).
+        data_tests: [not_null]
+
+  - name: std_cm_publisher_calendar
+    description: >
+      Bảng tra ngày làm việc tĩnh của bên công bố (NYSE, FED, SIFMA) phục vụ L2 known_from.
+      CHỈ ref seed_market_calendar. Phủ 1990-01-01 tới ít nhất 31/12 của (năm hiện tại + 1).
+      S2: next_business_day chuyển lên macro next_business_day(publisher).
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns: [calendar, calendar_date]
+    columns:
+      - name: calendar
+        description: Mã lịch ('NYSE', 'FED', 'SIFMA').
+        data_tests:
+          - not_null
+          - accepted_values:
+              values: ['NYSE', 'FED', 'SIFMA']
+      - name: calendar_date
+        description: Ngày lịch bất kỳ trong khoảng phủ.
+        data_tests: [not_null]
+      - name: is_business_day
+        description: true nếu là ngày làm việc của bên công bố (thứ Hai–thứ Sáu, không nghỉ).
+        data_tests: [not_null]
+
+

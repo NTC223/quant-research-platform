@@ -1,0 +1,948 @@
+version: 2
+models:
+- name: curated_dim_currency
+  description: Từ điển tiền tệ. Promotion 1:1 từ std_cm_currency.
+  columns:
+  - name: currency_code
+    data_tests:
+    - not_null
+    - unique
+  - name: currency_name
+  - name: minor_unit
+  - name: loaded_at
+    data_tests:
+    - not_null
+- name: curated_dim_country
+  description: Từ điển quốc gia. Promotion 1:1 từ std_lo_country.
+  columns:
+  - name: country_code
+    data_tests:
+    - not_null
+    - unique
+  - name: country_name
+  - name: region
+  - name: loaded_at
+    data_tests:
+    - not_null
+- name: curated_dim_exchange
+  description: 'Từ điển sàn giao dịch. Nguồn chỉ có cột mã, không có tên sàn -- giới
+    hạn của nguồn.
+
+    '
+  columns:
+  - name: exchange_code
+    data_tests:
+    - not_null
+    - unique
+  - name: loaded_at
+    data_tests:
+    - not_null
+- name: curated_dim_sic_code
+  description: 'Từ điển mã SIC. Nguồn tên là std_cm_industry_classification_system
+    nhưng nội dung thật là SIC -- dim đổi tên cho đúng thứ nó chứa.
+
+    '
+  columns:
+  - name: sic_code
+    data_tests:
+    - not_null
+    - unique
+  - name: sic_description
+  - name: sic_group
+  - name: loaded_at
+    data_tests:
+    - not_null
+- name: curated_dim_market_index
+  description: 'Từ điển ký hiệu chỉ số thị trường. CHỈ có ký hiệu và tên, KHÔNG có
+    mức chỉ số -- không dùng để đóng gap vix/sp500_index/dollar_index_dxy được.
+
+    '
+  columns:
+  - name: index_symbol
+    data_tests:
+    - not_null
+    - unique
+  - name: entity_name_key
+  - name: entity_name
+  - name: loaded_at
+    data_tests:
+    - not_null
+- name: curated_dim_macro_series
+  description: Từ điển tên chuỗi vĩ mô hợp lệ. Promotion 1:1 từ std_cm_macro_series.
+  columns:
+  - name: series_id
+    data_tests:
+    - not_null
+    - unique
+  - name: field_name
+  - name: frequency
+  - name: unit
+  - name: tenor
+  - name: is_revisable
+  - name: publication_lag_days
+  - name: first_vintage_date
+  - name: loaded_at
+    data_tests:
+    - not_null
+- name: curated_dim_insider_transaction_type
+  description: Từ điển mã loại giao dịch nội bộ (spec 2026-10-05-sharadar-curated-catalog §7). Nguồn Sharadar std_tx_insider_transaction_type; fact curated_fact_insider_transaction đã tồn tại.
+  columns:
+  - name: transaction_code
+    data_tests:
+    - not_null
+    - unique
+  - name: description
+  - name: category
+  - name: loaded_at
+    data_tests:
+    - not_null
+- name: curated_dim_sector
+  description: Từ điển sector hợp lệ. Từ điển đầy, 11 dòng, dựng từ nguồn Sharadar.
+  columns:
+  - name: sector_key
+    data_tests:
+    - not_null
+    - unique
+  - name: sector
+  - name: loaded_at
+    data_tests:
+    - not_null
+- name: curated_dim_industry
+  description: Từ điển industry hợp lệ. Từ điển đầy, 152 dòng, dựng từ nguồn Sharadar.
+  columns:
+  - name: industry_key
+    data_tests:
+    - not_null
+    - unique
+  - name: industry
+  - name: loaded_at
+    data_tests:
+    - not_null
+- name: curated_dim_corporate_insider
+  description: Danh mục người nội bộ khai báo (spec 2026-10-05-sharadar-curated-catalog §7). Khoá insider_key từ nguồn Sharadar std_ip_corporate_insider; fact curated_fact_insider_transaction đã tồn tại.
+  columns:
+  - name: insider_key
+    data_tests:
+    - not_null
+    - unique
+  - name: owner_name
+  - name: loaded_at
+    data_tests:
+    - not_null
+- name: curated_dim_material_event_item
+  description: Từ điển mục sự kiện trọng yếu 8-K của SEC (spec §8.2, D-8.2). Nguồn seed seed_sec_8k_item.
+  columns:
+  - name: event_code
+    data_tests:
+    - not_null
+    - unique
+  - name: item_number
+    data_tests:
+    - not_null
+    - unique
+  - name: item_name
+    data_tests:
+    - not_null
+  - name: loaded_at
+    data_tests:
+    - not_null
+- name: curated_dim_security
+  description: >
+    Dim chứng khoán, Type 1 (nguồn không có cột lịch sử). Khoá security_id
+    (spec 2026-10-05-sharadar-curated-catalog §7). Thêm current_symbol (D-8.2: Type 1, mã của phiên bản niêm yết mới nhất).
+  columns:
+  - name: security_id
+    data_tests:
+    - not_null
+    - unique
+  - name: current_symbol
+  - name: cik
+  - name: price_currency
+    data_tests:
+    - relationships:
+        to: ref('curated_dim_currency')
+        field: currency_code
+  - name: loaded_at
+    data_tests:
+    - not_null
+- name: curated_dim_security_identifier
+  description: Bản curated của bảng ánh xạ mã định danh chứng khoán (spec 2026-10-05-sharadar-curated-catalog
+    §7). Thêm security_identifier_key (B1, spec §8.1).
+  data_tests:
+  - dbt_utils.unique_combination_of_columns:
+      combination_of_columns:
+      - security_id
+      - scheme
+      - identifier_value
+      - valid_from
+  columns:
+  - name: security_identifier_key
+    data_tests:
+    - not_null
+    - unique
+  - name: security_id
+    data_tests:
+    - not_null
+    - relationships:
+        to: ref('curated_dim_security')
+        field: security_id
+  - name: scheme
+    data_tests:
+    - not_null
+  - name: identifier_value
+    data_tests:
+    - not_null
+  - name: valid_from
+    data_tests:
+    - not_null
+  - name: loaded_at
+    data_tests:
+    - not_null
+- name: curated_dim_company
+  description: Dim công ty, Type 2 (giữ valid_from/valid_to/is_current). CIK đơn không
+    duy nhất; join kèm is_current hoặc vị từ as-of (spec §4). Khoá thay thế company_key (B1).
+  data_tests:
+  - dbt_utils.unique_combination_of_columns:
+      combination_of_columns:
+      - cik
+      - valid_from
+      - known_from
+  columns:
+  - name: company_key
+    data_tests:
+    - not_null
+    - unique
+  - name: cik
+    data_tests:
+    - not_null
+  - name: sector_key
+    data_tests:
+    - relationships:
+        to: ref('curated_dim_sector')
+        field: sector_key
+  - name: industry_key
+    data_tests:
+    - relationships:
+        to: ref('curated_dim_industry')
+        field: industry_key
+  - name: country_code
+    data_tests:
+    - relationships:
+        to: ref('curated_dim_country')
+        field: country_code
+  - name: sic_code
+    data_tests:
+    - relationships:
+        to: ref('curated_dim_sic_code')
+        field: sic_code
+  - name: valid_from
+    data_tests:
+    - not_null
+  - name: is_current
+    description: >
+      Ở dim SCD2, is_current là phiên bản đang hiệu lực (valid_to is null). Không dùng để lọc khi fact đã nối theo khoá phiên bản (sẽ làm mất lịch sử, spec §3.1).
+    data_tests:
+    - not_null
+  - name: known_from
+    data_tests:
+    - not_null
+  - name: loaded_at
+    data_tests:
+    - not_null
+- name: curated_dim_listing
+  description: Dim niêm yết, Type 2 (spec 2026-10-05-sharadar-curated-catalog §7). Khoá thay thế listing_key (B1).
+  data_tests:
+  - dbt_utils.unique_combination_of_columns:
+      combination_of_columns:
+      - security_id
+      - valid_from
+      - known_from
+  columns:
+  - name: listing_key
+    data_tests:
+    - not_null
+    - unique
+  - name: security_id
+    data_tests:
+    - not_null
+    - relationships:
+        to: ref('curated_dim_security')
+        field: security_id
+  - name: exchange_code
+    data_tests:
+    - relationships:
+        to: ref('curated_dim_exchange')
+        field: exchange_code
+  - name: valid_from
+    data_tests:
+    - not_null
+  - name: is_current
+    description: >
+      Ở dim SCD2, is_current là phiên bản đang hiệu lực (valid_to is null). Không dùng để lọc khi fact đã nối theo khoá phiên bản (spec §3.1).
+    data_tests:
+    - not_null
+  - name: known_from
+    data_tests:
+    - not_null
+  - name: loaded_at
+    data_tests:
+    - not_null
+- name: curated_dim_financial_report_document
+  description: Sổ đăng ký tài liệu báo cáo tài chính. Là DIM không phải fact (spec
+    §1). Khoá thay thế document_key (I7).
+  data_tests:
+  - dbt_utils.unique_combination_of_columns:
+      combination_of_columns:
+      - reporting_security_id
+      - fiscal_year
+      - period
+      - known_from
+  - version_chain_well_formed:
+      business_key:
+      - reporting_security_id
+      - fiscal_year
+      - period
+  columns:
+  - name: document_key
+    data_tests:
+    - not_null
+    - unique
+  - name: reporting_security_id
+    data_tests:
+    - not_null
+    - relationships:
+        to: ref('curated_dim_security')
+        field: security_id
+  - name: cik
+  - name: company_key
+    data_tests:
+    - not_null
+    - relationships:
+        to: ref('curated_dim_company')
+        field: company_key
+  - name: fiscal_year
+    data_tests:
+    - not_null
+  - name: period
+    data_tests:
+    - not_null
+  - name: filing_date
+    description: curated_dim_date chỉ phủ cửa sổ giá của engine (từ ngày có giá đầu tiên); ngày sớm hơn không có hàng trong dim_date.
+    data_tests:
+    - relationships:
+        to: ref('curated_dim_date')
+        field: date
+        where: "filing_date is not null and filing_date >= (select min(date) from {{ var('env_curated', 'curated') }}.curated_dim_date) and filing_date <= (select max(date) from {{ var('env_curated', 'curated') }}.curated_dim_date)"
+  - name: period_end_date
+    description: curated_dim_date chỉ phủ cửa sổ giá của engine (từ ngày có giá đầu tiên); ngày sớm hơn không có hàng trong dim_date.
+    data_tests:
+    - relationships:
+        to: ref('curated_dim_date')
+        field: date
+        where: "period_end_date is not null and period_end_date >= (select min(date) from {{ var('env_curated', 'curated') }}.curated_dim_date) and period_end_date <= (select max(date) from {{ var('env_curated', 'curated') }}.curated_dim_date)"
+  - name: calendar_date
+    description: curated_dim_date chỉ phủ cửa sổ giá của engine (từ ngày có giá đầu tiên); ngày sớm hơn không có hàng trong dim_date.
+    data_tests:
+    - relationships:
+        to: ref('curated_dim_date')
+        field: date
+        where: "calendar_date is not null and calendar_date >= (select min(date) from {{ var('env_curated', 'curated') }}.curated_dim_date) and calendar_date <= (select max(date) from {{ var('env_curated', 'curated') }}.curated_dim_date)"
+  - name: reported_currency
+    data_tests:
+    - relationships:
+        to: ref('curated_dim_currency')
+        field: currency_code
+  - name: known_from
+    data_tests:
+    - not_null
+  - name: is_current
+    description: >
+      Ở trục phiên bản bitemporal, is_current là phiên bản mới nhất ta biết (trục known_from, Q4).
+    data_tests:
+    - not_null
+  - name: loaded_at
+    data_tests:
+    - not_null
+- name: curated_bridge_index_membership
+  description: Bảng cầu thành viên chỉ số thị trường (bridge). Hai trục bitemporal (D-8.2).
+  data_tests:
+  - dbt_utils.unique_combination_of_columns:
+      combination_of_columns:
+      - index_symbol
+      - security_id
+      - valid_from
+      - known_from
+  - version_chain_well_formed:
+      business_key:
+      - index_symbol
+      - security_id
+      - valid_from
+  columns:
+  - name: index_symbol
+    data_tests:
+    - not_null
+    - relationships:
+        to: ref('curated_dim_market_index')
+        field: index_symbol
+  - name: security_id
+    data_tests:
+    - not_null
+    - relationships:
+        to: ref('curated_dim_security')
+        field: security_id
+  - name: valid_from
+    data_tests:
+    - not_null
+  - name: is_active_member
+    description: >
+      Cờ thành viên đang có hiệu lực trong rổ (valid_to is null, D-8.2).
+    data_tests:
+    - not_null
+  - name: known_from
+    data_tests:
+    - not_null
+  - name: is_current
+    description: >
+      Ở trục phiên bản bitemporal, is_current là phiên bản mới nhất ta biết (trục known_from, D-8.2).
+    data_tests:
+    - not_null
+  - name: loaded_at
+    data_tests:
+    - not_null
+- name: curated_fact_vendor_financial_metric
+  description: >
+    Fact tỷ số tài chính từ vendor (SF1). Bảng vendor tự tính, dùng để đối chiếu.
+    Fact báo cáo trộn kỳ quý và kỳ năm (period in Q1-Q4, FY; nguồn ARQ + ARY).
+    Period nằm trong grain: cộng theo năm mà không lọc period sẽ ra gấp đôi (spec 8.3).
+    Plan E dựng hai dataset (quý: period <> 'FY', năm: period = 'FY').
+  data_tests:
+  - dbt_utils.unique_combination_of_columns:
+      combination_of_columns:
+      - reporting_security_id
+      - fiscal_year
+      - period
+      - known_from
+  - version_chain_well_formed:
+      business_key:
+      - reporting_security_id
+      - fiscal_year
+      - period
+  - fact_dim_join_preserves_rows:
+      key_column: company_key
+      dim_model: curated_dim_company
+      dim_key: company_key
+  - fact_dim_join_preserves_rows:
+      key_column: document_key
+      dim_model: curated_dim_financial_report_document
+      dim_key: document_key
+  columns:
+  - name: reporting_security_id
+    data_tests:
+    - not_null
+    - relationships:
+        to: ref('curated_dim_security')
+        field: security_id
+  - name: document_key
+    description: Phiên bản tài liệu báo cáo hiệu lực nối as-of (doc.known_from <= s.known_from, bản mới nhất)
+    data_tests:
+    - relationships:
+        to: ref('curated_dim_financial_report_document')
+        field: document_key
+  - name: company_key
+    description: Phiên bản công ty có hiệu lực tại ngày nộp báo cáo (doc.filing_date, spec 8.1)
+    data_tests:
+    - relationships:
+        to: ref('curated_dim_company')
+        field: company_key
+  - name: fiscal_year
+    data_tests:
+    - not_null
+  - name: period
+    description: Kỳ báo cáo (Q1-Q4, FY). Nằm trong grain (spec 8.3).
+    data_tests:
+    - not_null
+  - name: vendor_assetsavg
+    description: 8 tỷ suất vendor chỉ có ở dòng FY (spec 8.3).
+  - name: vendor_assetturnover
+    description: 8 tỷ suất vendor chỉ có ở dòng FY (spec 8.3).
+  - name: vendor_equityavg
+    description: 8 tỷ suất vendor chỉ có ở dòng FY (spec 8.3).
+  - name: vendor_invcapavg
+    description: 8 tỷ suất vendor chỉ có ở dòng FY (spec 8.3).
+  - name: vendor_roa
+    description: 8 tỷ suất vendor chỉ có ở dòng FY (spec 8.3).
+  - name: vendor_roe
+    description: 8 tỷ suất vendor chỉ có ở dòng FY (spec 8.3).
+  - name: vendor_roic
+    description: 8 tỷ suất vendor chỉ có ở dòng FY (spec 8.3).
+  - name: vendor_ros
+    description: 8 tỷ suất vendor chỉ có ở dòng FY (spec 8.3).
+  - name: known_from
+    data_tests:
+    - not_null
+  - name: loaded_at
+    data_tests:
+    - not_null
+  - name: known_to
+    description: Fact có phiên bản [known_from, known_to). null khi là phiên bản mới nhất.
+  - name: is_current
+    description: Phiên bản mới nhất ta biết (trục known_from, Q4). Khác với is_current của dim SCD2 (valid_to is null).
+    data_tests:
+    - not_null
+- name: curated_fact_insider_transaction
+  description: Fact giao dịch nội bộ (insider transactions).
+  data_tests:
+  - dbt_utils.unique_combination_of_columns:
+      combination_of_columns:
+      - security_id
+      - filing_date
+      - form_type
+      - insider_key
+      - row_number
+      - known_from
+  - version_chain_well_formed:
+      business_key:
+      - security_id
+      - filing_date
+      - form_type
+      - insider_key
+      - row_number
+  - fact_dim_join_preserves_rows:
+      key_column: listing_key
+      dim_model: curated_dim_listing
+      dim_key: listing_key
+  - fact_dim_join_preserves_rows:
+      key_column: company_key
+      dim_model: curated_dim_company
+      dim_key: company_key
+  columns:
+  - name: security_id
+    data_tests:
+    - not_null
+    - relationships:
+        to: ref('curated_dim_security')
+        field: security_id
+  - name: listing_key
+    description: Phiên bản niêm yết hiệu lực vào ngày sự kiện (filing_date)
+    data_tests:
+    - relationships:
+        to: ref('curated_dim_listing')
+        field: listing_key
+  - name: company_key
+    description: Phiên bản công ty hiệu lực vào ngày sự kiện (filing_date)
+    data_tests:
+    - relationships:
+        to: ref('curated_dim_company')
+        field: company_key
+  - name: filing_date
+    description: curated_dim_date chỉ phủ cửa sổ giá của engine (từ ngày có giá đầu tiên); ngày sớm hơn không có hàng trong dim_date.
+    data_tests:
+    - not_null
+    - relationships:
+        to: ref('curated_dim_date')
+        field: date
+        where: "filing_date is not null and filing_date >= (select min(date) from {{ var('env_curated', 'curated') }}.curated_dim_date) and filing_date <= (select max(date) from {{ var('env_curated', 'curated') }}.curated_dim_date)"
+  - name: form_type
+    data_tests:
+    - not_null
+  - name: row_number
+    data_tests:
+    - not_null
+  - name: insider_key
+    data_tests:
+    - not_null
+    - relationships:
+        to: ref('curated_dim_corporate_insider')
+        field: insider_key
+  - name: transaction_code
+    data_tests:
+    - relationships:
+        to: ref('curated_dim_insider_transaction_type')
+        field: transaction_code
+  - name: is_holding_report
+    description: D-8.2 transaction_code is null (dòng báo số nắm giữ)
+    data_tests:
+    - not_null
+  - name: signed_transaction_shares
+    description: D-8.2 số đo có dấu (NA/DA dương, ND/DD âm, N/D và holding report null)
+  - name: signed_transaction_value
+    description: D-8.2 số đo có dấu (NA/DA dương, ND/DD âm, N/D và holding report null)
+  - name: known_from
+    data_tests:
+    - not_null
+  - name: loaded_at
+    data_tests:
+    - not_null
+  - name: known_to
+    description: Fact có phiên bản [known_from, known_to). null khi là phiên bản mới nhất.
+  - name: is_current
+    description: Phiên bản mới nhất ta biết (trục known_from, Q4). Khác với is_current của dim SCD2 (valid_to is null).
+    data_tests:
+    - not_null
+- name: curated_fact_ipo_event
+  description: Fact sự kiện IPO. Phân giải listing_key và company_key có dự phòng phiên bản đầu tiên (first_version_fallback=true).
+  data_tests:
+  - dbt_utils.unique_combination_of_columns:
+      combination_of_columns:
+      - security_id
+      - listing_date
+      - known_from
+  - version_chain_well_formed:
+      business_key:
+      - security_id
+      - listing_date
+  - fact_dim_join_preserves_rows:
+      key_column: listing_key
+      dim_model: curated_dim_listing
+      dim_key: listing_key
+  - fact_dim_join_preserves_rows:
+      key_column: company_key
+      dim_model: curated_dim_company
+      dim_key: company_key
+  columns:
+  - name: security_id
+    data_tests:
+    - not_null
+    - relationships:
+        to: ref('curated_dim_security')
+        field: security_id
+  - name: listing_key
+    description: Phiên bản niêm yết hiệu lực vào ngày IPO (có first_version_fallback)
+    data_tests:
+    - relationships:
+        to: ref('curated_dim_listing')
+        field: listing_key
+  - name: company_key
+    description: Phiên bản công ty hiệu lực vào ngày IPO (có first_version_fallback)
+    data_tests:
+    - relationships:
+        to: ref('curated_dim_company')
+        field: company_key
+  - name: listing_date
+    description: curated_dim_date chỉ phủ cửa sổ giá của engine (từ ngày có giá đầu tiên); ngày sớm hơn không có hàng trong dim_date.
+    data_tests:
+    - not_null
+    - relationships:
+        to: ref('curated_dim_date')
+        field: date
+        where: "listing_date is not null and listing_date >= (select min(date) from {{ var('env_curated', 'curated') }}.curated_dim_date) and listing_date <= (select max(date) from {{ var('env_curated', 'curated') }}.curated_dim_date)"
+  - name: known_from
+    data_tests:
+    - not_null
+  - name: loaded_at
+    data_tests:
+    - not_null
+  - name: known_to
+    description: Fact có phiên bản [known_from, known_to). null khi là phiên bản mới nhất.
+  - name: is_current
+    description: Phiên bản mới nhất ta biết (trục known_from, Q4). Khác với is_current của dim SCD2 (valid_to is null).
+    data_tests:
+    - not_null
+- name: curated_fact_merger_acquisition
+  description: Fact sự kiện sáp nhập và mua lại (M&A).
+  data_tests:
+  - dbt_utils.unique_combination_of_columns:
+      combination_of_columns:
+      - security_id
+      - event_date
+      - counterparty_name
+      - known_from
+  - version_chain_well_formed:
+      business_key:
+      - security_id
+      - event_date
+      - counterparty_name
+  - fact_dim_join_preserves_rows:
+      key_column: listing_key
+      dim_model: curated_dim_listing
+      dim_key: listing_key
+  - fact_dim_join_preserves_rows:
+      key_column: company_key
+      dim_model: curated_dim_company
+      dim_key: company_key
+  columns:
+  - name: security_id
+    data_tests:
+    - not_null
+    - relationships:
+        to: ref('curated_dim_security')
+        field: security_id
+  - name: listing_key
+    description: Phiên bản niêm yết hiệu lực vào ngày sự kiện
+    data_tests:
+    - relationships:
+        to: ref('curated_dim_listing')
+        field: listing_key
+  - name: company_key
+    description: Phiên bản công ty hiệu lực vào ngày sự kiện
+    data_tests:
+    - relationships:
+        to: ref('curated_dim_company')
+        field: company_key
+  - name: event_date
+    description: curated_dim_date chỉ phủ cửa sổ giá của engine (từ ngày có giá đầu tiên); ngày sớm hơn không có hàng trong dim_date.
+    data_tests:
+    - not_null
+    - relationships:
+        to: ref('curated_dim_date')
+        field: date
+        where: "event_date is not null and event_date >= (select min(date) from {{ var('env_curated', 'curated') }}.curated_dim_date) and event_date <= (select max(date) from {{ var('env_curated', 'curated') }}.curated_dim_date)"
+  - name: counterparty_name
+    data_tests:
+    - not_null
+  - name: event_type
+    description: Loại sự kiện M&A (acquired_by, merged_from...). Đếm số vụ thì lọc event_type = 'acquired_by' (spec 8.3).
+  - name: known_from
+    data_tests:
+    - not_null
+  - name: loaded_at
+    data_tests:
+    - not_null
+  - name: known_to
+    description: Fact có phiên bản [known_from, known_to). null khi là phiên bản mới nhất.
+  - name: is_current
+    description: Phiên bản mới nhất ta biết (trục known_from, Q4). Khác với is_current của dim SCD2 (valid_to is null).
+    data_tests:
+    - not_null
+- name: curated_fact_symbol_change
+  description: Fact sự kiện đổi mã chứng khoán.
+  data_tests:
+  - dbt_utils.unique_combination_of_columns:
+      combination_of_columns:
+      - security_id
+      - change_date
+      - known_from
+  - version_chain_well_formed:
+      business_key:
+      - security_id
+      - change_date
+  - fact_dim_join_preserves_rows:
+      key_column: listing_key
+      dim_model: curated_dim_listing
+      dim_key: listing_key
+  - fact_dim_join_preserves_rows:
+      key_column: company_key
+      dim_model: curated_dim_company
+      dim_key: company_key
+  columns:
+  - name: security_id
+    data_tests:
+    - not_null
+    - relationships:
+        to: ref('curated_dim_security')
+        field: security_id
+  - name: listing_key
+    description: Phiên bản niêm yết hiệu lực vào ngày đổi mã
+    data_tests:
+    - relationships:
+        to: ref('curated_dim_listing')
+        field: listing_key
+  - name: company_key
+    description: Phiên bản công ty hiệu lực vào ngày đổi mã
+    data_tests:
+    - relationships:
+        to: ref('curated_dim_company')
+        field: company_key
+  - name: change_date
+    description: curated_dim_date chỉ phủ cửa sổ giá của engine (từ ngày có giá đầu tiên); ngày sớm hơn không có hàng trong dim_date.
+    data_tests:
+    - not_null
+    - relationships:
+        to: ref('curated_dim_date')
+        field: date
+        where: "change_date is not null and change_date >= (select min(date) from {{ var('env_curated', 'curated') }}.curated_dim_date) and change_date <= (select max(date) from {{ var('env_curated', 'curated') }}.curated_dim_date)"
+  - name: old_symbol
+    data_tests:
+    - not_null
+  - name: new_symbol
+    data_tests:
+    - not_null
+  - name: known_from
+    data_tests:
+    - not_null
+  - name: loaded_at
+    data_tests:
+    - not_null
+  - name: known_to
+    description: Fact có phiên bản [known_from, known_to). null khi là phiên bản mới nhất.
+  - name: is_current
+    description: Phiên bản mới nhất ta biết (trục known_from, Q4). Khác với is_current của dim SCD2 (valid_to is null).
+    data_tests:
+    - not_null
+- name: curated_fact_spinoff
+  description: Fact sự kiện spinoff (spec 2026-10-05-sharadar-curated-catalog §7).
+  data_tests:
+  - dbt_utils.unique_combination_of_columns:
+      combination_of_columns:
+      - security_id
+      - spinoff_date
+      - spunoff_symbol
+      - known_from
+  - version_chain_well_formed:
+      business_key:
+      - security_id
+      - spinoff_date
+      - spunoff_symbol
+  - fact_dim_join_preserves_rows:
+      key_column: listing_key
+      dim_model: curated_dim_listing
+      dim_key: listing_key
+  - fact_dim_join_preserves_rows:
+      key_column: company_key
+      dim_model: curated_dim_company
+      dim_key: company_key
+  columns:
+  - name: security_id
+    data_tests:
+    - not_null
+    - relationships:
+        to: ref('curated_dim_security')
+        field: security_id
+  - name: listing_key
+    description: Phiên bản niêm yết hiệu lực vào ngày spinoff
+    data_tests:
+    - relationships:
+        to: ref('curated_dim_listing')
+        field: listing_key
+  - name: company_key
+    description: Phiên bản công ty hiệu lực vào ngày spinoff
+    data_tests:
+    - relationships:
+        to: ref('curated_dim_company')
+        field: company_key
+  - name: spinoff_date
+    description: curated_dim_date chỉ phủ cửa sổ giá của engine (từ ngày có giá đầu tiên); ngày sớm hơn không có hàng trong dim_date.
+    data_tests:
+    - not_null
+    - relationships:
+        to: ref('curated_dim_date')
+        field: date
+        where: "spinoff_date is not null and spinoff_date >= (select min(date) from {{ var('env_curated', 'curated') }}.curated_dim_date) and spinoff_date <= (select max(date) from {{ var('env_curated', 'curated') }}.curated_dim_date)"
+  - name: spunoff_symbol
+    data_tests:
+    - not_null
+  - name: known_from
+    data_tests:
+    - not_null
+  - name: loaded_at
+    data_tests:
+    - not_null
+  - name: known_to
+    description: Fact có phiên bản [known_from, known_to). null khi là phiên bản mới nhất.
+  - name: is_current
+    description: Phiên bản mới nhất ta biết (trục known_from, Q4). Khác với is_current của dim SCD2 (valid_to is null).
+    data_tests:
+    - not_null
+- name: curated_fact_material_event
+  description: Fact sự kiện trọng yếu (spec 2026-10-05-sharadar-curated-catalog §7).
+  data_tests:
+  - dbt_utils.unique_combination_of_columns:
+      combination_of_columns:
+      - cik
+      - filing_date
+      - event_code
+      - known_from
+  - version_chain_well_formed:
+      business_key:
+      - cik
+      - filing_date
+      - event_code
+  - fact_dim_join_preserves_rows:
+      key_column: company_key
+      dim_model: curated_dim_company
+      dim_key: company_key
+  columns:
+  - name: cik
+    data_tests:
+    - not_null
+  - name: company_key
+    description: Phiên bản công ty hiệu lực vào ngày nộp Form 8-K
+    data_tests:
+    - relationships:
+        to: ref('curated_dim_company')
+        field: company_key
+  - name: filing_date
+    description: curated_dim_date chỉ phủ cửa sổ giá của engine (từ ngày có giá đầu tiên); ngày sớm hơn không có hàng trong dim_date.
+    data_tests:
+    - not_null
+    - relationships:
+        to: ref('curated_dim_date')
+        field: date
+        where: "filing_date is not null and filing_date >= (select min(date) from {{ var('env_curated', 'curated') }}.curated_dim_date) and filing_date <= (select max(date) from {{ var('env_curated', 'curated') }}.curated_dim_date)"
+  - name: event_code
+    data_tests:
+    - not_null
+    - relationships:
+        to: ref('curated_dim_material_event_item')
+        field: event_code
+  - name: known_from
+    data_tests:
+    - not_null
+  - name: loaded_at
+    data_tests:
+    - not_null
+  - name: known_to
+    description: Fact có phiên bản [known_from, known_to). null khi là phiên bản mới nhất.
+  - name: is_current
+    description: Phiên bản mới nhất ta biết (trục known_from, Q4). Khác với is_current của dim SCD2 (valid_to is null).
+    data_tests:
+    - not_null
+- name: curated_fact_institutional_holding_summary
+  description: Fact tổng hợp sở hữu tổ chức Form 13F (spec 2026-10-05-sharadar-curated-catalog §7).
+  data_tests:
+  - dbt_utils.unique_combination_of_columns:
+      combination_of_columns:
+      - security_id
+      - quarter_end_date
+      - known_from
+  - version_chain_well_formed:
+      business_key:
+      - security_id
+      - quarter_end_date
+  - fact_dim_join_preserves_rows:
+      key_column: listing_key
+      dim_model: curated_dim_listing
+      dim_key: listing_key
+  - fact_dim_join_preserves_rows:
+      key_column: company_key
+      dim_model: curated_dim_company
+      dim_key: company_key
+  columns:
+  - name: security_id
+    data_tests:
+    - not_null
+    - relationships:
+        to: ref('curated_dim_security')
+        field: security_id
+  - name: listing_key
+    description: Phiên bản niêm yết hiệu lực vào ngày kết quý
+    data_tests:
+    - relationships:
+        to: ref('curated_dim_listing')
+        field: listing_key
+  - name: company_key
+    description: Phiên bản công ty hiệu lực vào ngày kết quý
+    data_tests:
+    - relationships:
+        to: ref('curated_dim_company')
+        field: company_key
+  - name: quarter_end_date
+    description: curated_dim_date chỉ phủ cửa sổ giá của engine (từ ngày có giá đầu tiên); ngày sớm hơn không có hàng trong dim_date.
+    data_tests:
+    - not_null
+    - relationships:
+        to: ref('curated_dim_date')
+        field: date
+        where: "quarter_end_date is not null and quarter_end_date >= (select min(date) from {{ var('env_curated', 'curated') }}.curated_dim_date) and quarter_end_date <= (select max(date) from {{ var('env_curated', 'curated') }}.curated_dim_date)"
+  - name: known_from
+    data_tests:
+    - not_null
+  - name: loaded_at
+    data_tests:
+    - not_null
+  - name: known_to
+    description: Fact có phiên bản [known_from, known_to). null khi là phiên bản mới nhất.
+  - name: is_current
+    description: Phiên bản mới nhất ta biết (trục known_from, Q4). Khác với is_current của dim SCD2 (valid_to is null).
+    data_tests:
+    - not_null

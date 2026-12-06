@@ -1,0 +1,142 @@
+unit_tests:
+  - name: weighted_shares_period_before_window_uses_anchor
+    description: >
+      Review Focus 3. Permaticker 7, kỳ ARQ kết thúc 2026-08-31 (thứ Hai), nộp 2026-10-15, giao ở R2 = 2026-10-20. raw_load_log stocks:
+      R0 = 2026-09-21, R1 = 2026-10-03, R2 = 2026-10-20 -> S(R2) = 10-03 - 10 = 2026-09-23. shareswa giao 2000 (đã chia hồi tố theo split 2:1
+      ngày 2026-10-01). Phiên neo period: d = 08-31 < S -> w = phiên đầu >= 09-23 = 2026-09-24; split 10-01 KHÔNG thuộc (08-31, 09-24] -> P = 1.
+      Phiên bản stocks của 09-24 hiệu lực tại R2 đã chia: split_adj_close 50, raw_close 100 -> period_close 50, period_closeunadj 100
+      -> share_count nền thô = 2000 * 50 / 100 = 1000. Nếu macro dùng phiên bản R0 của 08-31 (split_adj_close 100 = raw_close 100) thì ra 2000:
+      test bắt đúng lỗi đó.
+    model: std_ac_income_statement
+    given:
+      - input: source('raw', 'raw_load_log')
+        rows:
+          - {source: sharadar, endpoint: stocks, run_date: 2026-09-21, mode: backfill}
+          - {source: sharadar, endpoint: stocks, run_date: 2026-10-03, mode: incremental}
+          - {source: sharadar, endpoint: stocks, run_date: 2026-10-20, mode: incremental}
+      - input: source('raw', 'raw_sharadar_stocks')
+        rows:
+          - {permaticker: 7, ticker: SEVN, date: 2026-08-31, raw_close: 100.0, split_adj_close: 100.0, valid_from_run: 2026-09-21, valid_to_run: null}
+          - {permaticker: 7, ticker: SEVN, date: 2026-09-24, raw_close: 100.0, split_adj_close: 50.0, valid_from_run: 2026-10-20, valid_to_run: null}
+          - {permaticker: 7, ticker: SEVN, date: 2026-10-15, raw_close: 60.0, split_adj_close: 60.0, valid_from_run: 2026-10-20, valid_to_run: null}
+      - input: source('raw', 'raw_sharadar_actions')
+        rows:
+          - {permaticker: 7, ticker: SEVN, date: 2026-10-01, action: split, value: 2.0, contraticker: null, contraname: null, valid_from_run: 2026-10-03, valid_to_run: null, load_mode: incremental}
+      - input: source('raw', 'raw_sharadar_fundamentals')
+        rows:
+          - {permaticker: 7, ticker: SEVN, dimension: ARQ, reportperiod: 2026-08-31, date: 2026-10-15, fiscalperiod: 2026-Q3, calendardate: 2026-09-30, shareswa: 2000, valid_from_run: 2026-10-20, valid_to_run: null, load_mode: incremental, requested_at: '2026-10-20 20:00:00'}
+      - input: source('raw', 'raw_sharadar_tickers')
+        rows:
+          - {source_table: SF1, permaticker: 7, ticker: SEVN, currency: USD, valid_from_run: 2026-09-21, valid_to_run: null}
+      - input: ref('std_pd_security_identifier')
+        rows:
+          - {scheme: sharadar_permaticker, identifier_value: '7', security_id: S7}
+      - input: ref('std_pd_security')
+        rows:
+          - {security_id: S7, cik: '7', first_price_date: 2020-01-02, last_price_date: null}
+      - input: ref('std_cm_session_calendar')
+        rows:
+          - {calendar_date: 2026-10-15, is_session: true}
+          - {calendar_date: 2026-10-20, is_session: true}
+    expect:
+      rows:
+        - {reporting_security_id: S7, fiscal_year: 2026, period: Q3, weighted_average_shs_out: 1000}
+
+  - name: weighted_shares_period_end_sunday_falls_back_to_friday
+    description: >
+      kỳ kết thúc Chủ Nhật 2026-05-31, R0 duy nhất (S rỗng), stocks có phiên 2026-05-29 (thứ Sáu, split_adj 40, raw 80)
+      và không có 05-30, 05-31 -> phiên on_or_before = 05-29 -> shareswa 2000 ra 2000 * 40 / 80 = 1000, không null.
+    model: std_ac_income_statement
+    given:
+      - input: source('raw', 'raw_load_log')
+        rows:
+          - {source: sharadar, endpoint: stocks, run_date: 2026-06-15, mode: backfill}
+      - input: source('raw', 'raw_sharadar_stocks')
+        rows:
+          - {permaticker: 7, ticker: SEVN, date: 2026-05-29, raw_close: 80.0, split_adj_close: 40.0, valid_from_run: 2026-06-15, valid_to_run: null}
+          - {permaticker: 7, ticker: SEVN, date: 2026-06-10, raw_close: 50.0, split_adj_close: 50.0, valid_from_run: 2026-06-15, valid_to_run: null}
+      - input: source('raw', 'raw_sharadar_actions')
+        rows: []
+      - input: source('raw', 'raw_sharadar_fundamentals')
+        rows:
+          - {permaticker: 7, ticker: SEVN, dimension: ARQ, reportperiod: 2026-05-31, date: 2026-06-10, fiscalperiod: 2026-Q2, calendardate: 2026-06-30, shareswa: 2000, valid_from_run: 2026-06-15, valid_to_run: null, load_mode: backfill, requested_at: '2026-06-15 20:00:00'}
+      - input: source('raw', 'raw_sharadar_tickers')
+        rows:
+          - {source_table: SF1, permaticker: 7, ticker: SEVN, currency: USD, valid_from_run: 2026-06-15, valid_to_run: null}
+      - input: ref('std_pd_security_identifier')
+        rows:
+          - {scheme: sharadar_permaticker, identifier_value: '7', security_id: S7}
+      - input: ref('std_pd_security')
+        rows:
+          - {security_id: S7, cik: '7', first_price_date: 2020-01-02, last_price_date: null}
+      - input: ref('std_cm_session_calendar')
+        rows:
+          - {calendar_date: 2026-06-10, is_session: true}
+          - {calendar_date: 2026-06-15, is_session: true}
+    expect:
+      rows:
+        - {reporting_security_id: S7, fiscal_year: 2026, period: Q2, weighted_average_shs_out: 1000}
+
+  - name: weighted_shares_split_in_window_and_session_on_reportperiod
+    description: >
+      Phân biệt quy tắc 'on_or_before' (đúng) vs 'before' (sai) và kiểm tra tích split P != 1 trong (d, w]:
+      Permaticker 7, kỳ ARQ kết thúc 2026-08-31 (thứ Hai), nộp 2026-10-15, giao ở R2 = 2026-10-20.
+      S(R2) = 10-03 - 10 = 2026-09-23 -> w = 2026-09-24 (phiên đầu >= S).
+      stocks tại w (2026-09-24) có: split_adj_close = 25.0, raw_close = 100.0.
+      stocks có phiên 2026-08-28 (trước reportperiod) và phiên 2026-08-31 (đúng reportperiod) với giá khác nhau:
+        - 2026-08-28: raw_close 100.0, split_adj_close 100.0
+        - 2026-08-31: raw_close 50.0, split_adj_close 50.0
+      actions có 2 split: 2026-08-31 (value 2.0) và 2026-09-10 (value 2.0).
+      shareswa = 2000.
+      Phép tính tay:
+        1. Quy tắc ĐÚNG ('on_or_before'):
+           - d = max(date <= 2026-08-31) = 2026-08-31 < S(R2) = 2026-09-23 -> dùng mốc w = 2026-09-24.
+           - Split trong (d, w] = (2026-08-31, 2026-09-24]: chỉ có split 2026-09-10 (value 2.0).
+             Split 2026-08-31 không thuộc (d, w] vì không thoả 2026-08-31 > d.
+           - P = 2.0 (P != 1).
+           - period_close = sw.split_adj_close = 25.0
+           - period_closeunadj = sw.raw_close * P = 100.0 * 2.0 = 200.0
+           - weighted_average_shs_out = round(2000 * 25.0 / 200.0, 0) = 250.
+           (Nếu macro bỏ quên nhân P: 2000 * 25 / 100 = 500 != 250).
+        2. Quy tắc SAI ('before'):
+           - d = max(date < 2026-08-31) = 2026-08-28 < S(R2).
+           - Split trong (d, w] = (2026-08-28, 2026-09-24]: gồm CẢ HAI split 2026-08-31 (value 2.0) và 2026-09-10 (value 2.0).
+           - P_sai = 2.0 * 2.0 = 4.0.
+           - period_close = 25.0, period_closeunadj = 100.0 * 4.0 = 400.0.
+           - weighted_average_shs_out = round(2000 * 25.0 / 400.0, 0) = 125 (sai khác 250).
+    model: std_ac_income_statement
+    given:
+      - input: source('raw', 'raw_load_log')
+        rows:
+          - {source: sharadar, endpoint: stocks, run_date: 2026-09-21, mode: backfill}
+          - {source: sharadar, endpoint: stocks, run_date: 2026-10-03, mode: incremental}
+          - {source: sharadar, endpoint: stocks, run_date: 2026-10-20, mode: incremental}
+      - input: source('raw', 'raw_sharadar_stocks')
+        rows:
+          - {permaticker: 7, ticker: SEVN, date: 2026-08-28, raw_close: 100.0, split_adj_close: 100.0, valid_from_run: 2026-09-21, valid_to_run: null}
+          - {permaticker: 7, ticker: SEVN, date: 2026-08-31, raw_close: 50.0,  split_adj_close: 50.0,  valid_from_run: 2026-09-21, valid_to_run: null}
+          - {permaticker: 7, ticker: SEVN, date: 2026-09-24, raw_close: 100.0, split_adj_close: 25.0,  valid_from_run: 2026-10-20, valid_to_run: null}
+          - {permaticker: 7, ticker: SEVN, date: 2026-10-15, raw_close: 60.0,  split_adj_close: 60.0,  valid_from_run: 2026-10-20, valid_to_run: null}
+      - input: source('raw', 'raw_sharadar_actions')
+        rows:
+          - {permaticker: 7, ticker: SEVN, date: 2026-08-31, action: split, value: 2.0, contraticker: null, contraname: null, valid_from_run: 2026-10-03, valid_to_run: null, load_mode: incremental}
+          - {permaticker: 7, ticker: SEVN, date: 2026-09-10, action: split, value: 2.0, contraticker: null, contraname: null, valid_from_run: 2026-10-03, valid_to_run: null, load_mode: incremental}
+      - input: source('raw', 'raw_sharadar_fundamentals')
+        rows:
+          - {permaticker: 7, ticker: SEVN, dimension: ARQ, reportperiod: 2026-08-31, date: 2026-10-15, fiscalperiod: 2026-Q3, calendardate: 2026-09-30, shareswa: 2000, valid_from_run: 2026-10-20, valid_to_run: null, load_mode: incremental, requested_at: '2026-10-20 20:00:00'}
+      - input: source('raw', 'raw_sharadar_tickers')
+        rows:
+          - {source_table: SF1, permaticker: 7, ticker: SEVN, currency: USD, valid_from_run: 2026-09-21, valid_to_run: null}
+      - input: ref('std_pd_security_identifier')
+        rows:
+          - {scheme: sharadar_permaticker, identifier_value: '7', security_id: S7}
+      - input: ref('std_pd_security')
+        rows:
+          - {security_id: S7, cik: '7', first_price_date: 2020-01-02, last_price_date: null}
+      - input: ref('std_cm_session_calendar')
+        rows:
+          - {calendar_date: 2026-10-15, is_session: true}
+          - {calendar_date: 2026-10-20, is_session: true}
+    expect:
+      rows:
+        - {reporting_security_id: S7, fiscal_year: 2026, period: Q3, weighted_average_shs_out: 250}

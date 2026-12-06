@@ -1,0 +1,102 @@
+{% set lookback_rows = 0 %}
+{% set lookback_sessions = 0 %}
+{{
+    config(
+        materialized='incremental',
+        full_refresh=false,
+        incremental_strategy='insert_overwrite',
+        partition_by=['months(date)'],
+        on_schema_change='fail',
+        file_format='iceberg',
+        schema=var('env_curated'),
+        alias='curated_fields_ratios_daily',
+        tags=['layer::curated', 'engine_table'],
+        lookback_rows=lookback_rows,
+        lookback_sessions=lookback_sessions,
+        state_columns=[]
+    )
+}}
+
+with final as (
+select
+    s.date,
+    s.security_id,
+    r.market_cap,
+    r.cap,
+    r.sharesout,
+    r.pe_ratio,
+    r.pb_ratio,
+    r.ps_ratio,
+    r.total_debt,
+    r.net_debt,
+    r.enterprise_value,
+    r.ev_ebitda,
+    r.ev_ebit,
+    r.ev_sales,
+    r.ev_fcf,
+    r.price_to_fcf,
+    r.price_to_cfo,
+    r.book_value_per_share,
+    r.gross_margin,
+    r.operating_margin,
+    r.ebitda_margin,
+    r.net_margin,
+    r.net_margin_common,
+    r.fcf_margin,
+    r.rd_intensity,
+    r.sga_intensity,
+    r.tax_rate_effective,
+    r.interest_burden,
+    r.roe,
+    r.roa,
+    r.nopat,
+    r.invested_capital,
+    r.roic,
+    r.roce,
+    r.gross_profit_on_assets,
+    r.debt_to_equity,
+    r.debt_to_assets,
+    r.net_debt_to_ebitda,
+    r.net_debt_to_equity,
+    r.interest_coverage,
+    r.equity_multiplier,
+    r.altman_z_score,
+    r.current_ratio,
+    r.quick_ratio,
+    r.cash_ratio,
+    r.working_capital,
+    r.working_capital_to_assets,
+    r.asset_turnover,
+    r.inventory_turnover,
+    r.receivables_turnover,
+    r.payables_turnover,
+    r.days_inventory_outstanding,
+    r.days_sales_outstanding,
+    r.days_payable_outstanding,
+    r.cash_conversion_cycle,
+    r.fixed_asset_turnover,
+    r.revenue_growth_yoy,
+    r.revenue_growth_qoq,
+    r.gross_profit_growth_yoy,
+    r.net_income_growth_yoy,
+    r.eps_growth_yoy,
+    r.ebitda_growth_yoy,
+    r.fcf_growth_yoy,
+    r.total_assets_growth_yoy,
+    r.shares_growth_yoy,
+    r.cfo_to_net_income,
+    r.accruals_ratio,
+    r.fcf_to_earnings,
+    r.capex_to_revenue,
+    r.capex_to_depreciation,
+    r.stock_comp_to_revenue,
+    r.standardized_unexpected_earnings,
+    current_timestamp as loaded_at
+from {{ ref('__spine_daily') }} s
+left join {{ ref('__fam_ratios') }}      r on r.date = s.date and r.security_id = s.security_id
+)
+
+select * from final
+{% if is_incremental() %}
+where date >= {{ recompute_from() }}
+{% endif %}

@@ -1,0 +1,59 @@
+unit_tests:
+  - name: test_income_statement_asof_document_join_and_company_key
+    description: >
+      curated_fact_income_statement nối tài liệu as-of (doc.known_from <= s.known_from, lấy bản mới nhất)
+      để gán document_key và company_key (tại doc.filing_date).
+    model: curated_fact_income_statement
+    given:
+      - input: ref('std_ac_income_statement')
+        rows:
+          - {reporting_security_id: 'S1', fiscal_year: 2023, period: 'Q1', revenue: 1000.0, known_from: 2023-04-18}
+          - {reporting_security_id: 'S1', fiscal_year: 2023, period: 'Q1', revenue: 1050.0, known_from: 2023-05-10}
+      - input: ref('std_do_financial_report_document')
+        rows:
+          - {reporting_security_id: 'S1', fiscal_year: 2023, period: 'Q1', filing_date: 2023-04-15, period_end_date: 2023-03-31, calendar_date: 2023-03-31, reported_currency: 'USD', report_dimension: 'ARQ', known_from: 2023-04-15}
+          - {reporting_security_id: 'S1', fiscal_year: 2023, period: 'Q1', filing_date: 2023-05-01, period_end_date: 2023-03-31, calendar_date: 2023-03-31, reported_currency: 'USD', report_dimension: 'ARQ', known_from: 2023-05-01}
+      - input: ref('std_pd_security')
+        rows:
+          - {security_id: 'S1', cik: 'CIK001'}
+      - input: ref('std_ip_legal_entity_version')
+        rows:
+          - {cik: 'CIK001', company_name: 'Company Old', sector_key: 'SEC1', industry_key: 'IND1', valid_from: 2020-01-01, valid_to: 2023-04-20, known_from: 2020-01-01}
+          - {cik: 'CIK001', company_name: 'Company New', sector_key: 'SEC1', industry_key: 'IND1', valid_from: 2023-04-20, valid_to: null, known_from: 2023-04-20}
+    expect:
+      rows:
+        - {reporting_security_id: 'S1', fiscal_year: 2023, period: 'Q1', known_from: 2023-04-18, known_to: 2023-05-10, is_current: false, document_key: -2890939802504617108, company_key: 1018454345370435546}
+        - {reporting_security_id: 'S1', fiscal_year: 2023, period: 'Q1', known_from: 2023-05-10, known_to: null, is_current: true, document_key: 3370971796900517058, company_key: 1443649385297935050}
+
+  - name: test_share_count_company_key_resolved_at_observation_date
+    description: >
+      curated_fact_share_count phân giải company_key tại observation_date (không phải filing_date).
+    model: curated_fact_share_count
+    given:
+      - input: ref('std_pd_share_count_observation')
+        rows:
+          - {reporting_security_id: 'S1', observation_date: 2023-03-31, filing_date: 2023-04-25, outstanding_shares: 1000000, share_factor: 1.0, known_from: 2023-04-25}
+      - input: ref('std_pd_security')
+        rows:
+          - {security_id: 'S1', cik: 'CIK001'}
+      - input: ref('std_ip_legal_entity_version')
+        rows:
+          - {cik: 'CIK001', company_name: 'Company Old', sector_key: 'SEC1', industry_key: 'IND1', valid_from: 2020-01-01, valid_to: 2023-04-20, known_from: 2020-01-01}
+          - {cik: 'CIK001', company_name: 'Company New', sector_key: 'SEC1', industry_key: 'IND1', valid_from: 2023-04-20, valid_to: null, known_from: 2023-04-20}
+    expect:
+      rows:
+        - {reporting_security_id: 'S1', observation_date: 2023-03-31, known_from: 2023-04-25, known_to: null, is_current: true, company_key: 1018454345370435546}
+
+  - name: test_macro_observation_two_vintages_version_chain
+    description: >
+      curated_fact_macro_observation có hai vintage cùng (series_id, observation_date) ra một is_current = true.
+    model: curated_fact_macro_observation
+    given:
+      - input: ref('std_cm_macro_observation')
+        rows:
+          - {series_id: 'DGS10', observation_date: 2023-01-01, observation_value: 3.5, vintage_date: 2023-01-02, known_from: 2023-01-02}
+          - {series_id: 'DGS10', observation_date: 2023-01-01, observation_value: 3.6, vintage_date: 2023-02-01, known_from: 2023-02-01}
+    expect:
+      rows:
+        - {series_id: 'DGS10', observation_date: 2023-01-01, observation_value: 3.5, vintage_date: 2023-01-02, known_from: 2023-01-02, known_to: 2023-02-01, is_current: false}
+        - {series_id: 'DGS10', observation_date: 2023-01-01, observation_value: 3.6, vintage_date: 2023-02-01, known_from: 2023-02-01, known_to: null, is_current: true}

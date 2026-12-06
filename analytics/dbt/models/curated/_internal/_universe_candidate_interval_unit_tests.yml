@@ -1,0 +1,148 @@
+unit_tests:
+  - name: universe_candidate_interval_nano_case
+    description: >
+      Ca NANO (spec §7): bản 1 valid_from_run 2026-10-14, valid_to_run 2026-10-27, siccode 6770 (loại trừ);
+      bản 2 valid_from_run 2026-10-27, valid_to_run null, siccode 3559 (đạt).
+      Bản 1 không sinh khoảng. Bản 2 sinh khoảng [2026-10-27, 2036-10-27).
+    model: __universe_candidate_interval
+    overrides:
+      vars:
+        universe:
+          category: ['Domestic Common Stock']
+          excluded_siccodes: [6770]
+          window_years: 10
+    given:
+      - input: source('raw', 'raw_sharadar_tickers')
+        rows:
+          - {permaticker: 10001, source_table: 'SEP', category: 'Domestic Common Stock', siccode: 6770, valid_from_run: '2026-10-14', valid_to_run: '2026-10-27', lastpricedate: '2026-10-26'}
+          - {permaticker: 10001, source_table: 'SEP', category: 'Domestic Common Stock', siccode: 3559, valid_from_run: '2026-10-27', valid_to_run: null, lastpricedate: '2026-10-26'}
+    expect:
+      rows:
+        - {security_id: 'S2E926E658E81B5E', candidate_from: '2026-10-27', candidate_to: '2036-10-27'}
+
+  - name: universe_candidate_interval_exit_and_reenter
+    description: >
+      Ca rời rồi vào lại (Review Focus 3): ba bản 3559 / 6770 / 3559.
+      Bản 1 đạt [1900-01-01, 2026-10-20); bản 2 trượt luật; bản 3 đạt [2026-10-27, 2036-10-27).
+      Hai khoảng không liền nhau nên không bị gộp.
+    model: __universe_candidate_interval
+    overrides:
+      vars:
+        universe:
+          category: ['Domestic Common Stock']
+          excluded_siccodes: [6770]
+          window_years: 10
+    given:
+      - input: source('raw', 'raw_sharadar_tickers')
+        rows:
+          - {permaticker: 10002, source_table: 'SEP', category: 'Domestic Common Stock', siccode: 3559, valid_from_run: '2026-10-14', valid_to_run: '2026-10-20', lastpricedate: '2026-10-26'}
+          - {permaticker: 10002, source_table: 'SEP', category: 'Domestic Common Stock', siccode: 6770, valid_from_run: '2026-10-20', valid_to_run: '2026-10-27', lastpricedate: '2026-10-26'}
+          - {permaticker: 10002, source_table: 'SEP', category: 'Domestic Common Stock', siccode: 3559, valid_from_run: '2026-10-27', valid_to_run: null, lastpricedate: '2026-10-26'}
+    expect:
+      rows:
+        - {security_id: 'SBF2EC396ACB8B20', candidate_from: '1900-01-01', candidate_to: '2026-10-20'}
+        - {security_id: 'SBF2EC396ACB8B20', candidate_from: '2026-10-27', candidate_to: '2036-10-27'}
+
+  - name: universe_candidate_interval_earliest_version_covers_past
+    description: >
+      Ca phiên bản sớm nhất phủ quá khứ (Review Focus 5): một bản đạt luật từ 2026-10-14.
+      Do là bản sớm nhất của permaticker, candidate_from được neo về 1900-01-01.
+    model: __universe_candidate_interval
+    overrides:
+      vars:
+        universe:
+          category: ['Domestic Common Stock']
+          excluded_siccodes: [6770]
+          window_years: 10
+    given:
+      - input: source('raw', 'raw_sharadar_tickers')
+        rows:
+          - {permaticker: 10003, source_table: 'SEP', category: 'Domestic Common Stock', siccode: 3559, valid_from_run: '2026-10-14', valid_to_run: null, lastpricedate: '2026-10-26'}
+    expect:
+      rows:
+        - {security_id: 'SB2FABC40D6B974C', candidate_from: '1900-01-01', candidate_to: '2036-10-27'}
+
+  - name: universe_candidate_interval_sf1_and_closed_version
+    description: >
+      Ca SF1 không sinh dòng (chỉ nhận SEP). Ca bản bị đóng không có bản mới: candidate_to = valid_to_run.
+    model: __universe_candidate_interval
+    overrides:
+      vars:
+        universe:
+          category: ['Domestic Common Stock']
+          excluded_siccodes: [6770]
+          window_years: 10
+    given:
+      - input: source('raw', 'raw_sharadar_tickers')
+        rows:
+          - {permaticker: 10004, source_table: 'SF1', category: 'Domestic Common Stock', siccode: 3559, valid_from_run: '2026-10-14', valid_to_run: null, lastpricedate: '2026-10-26'}
+          - {permaticker: 10005, source_table: 'SEP', category: 'Domestic Common Stock', siccode: 3559, valid_from_run: '2026-10-14', valid_to_run: '2026-10-27', lastpricedate: '2026-10-26'}
+    expect:
+      rows:
+        - {security_id: 'S5F1F1548B219480', candidate_from: '1900-01-01', candidate_to: '2026-10-27'}
+
+  - name: universe_candidate_interval_two_adjacent_merge
+    description: >
+      Ca hai bản liền nhau cùng đạt luật: bản 1 [1900-01-01, 2026-10-27), bản 2 [2026-10-27, 2036-10-27).
+      Gaps-and-islands gộp thành một khoảng duy nhất [1900-01-01, 2036-10-27).
+    model: __universe_candidate_interval
+    overrides:
+      vars:
+        universe:
+          category: ['Domestic Common Stock']
+          excluded_siccodes: [6770]
+          window_years: 10
+    given:
+      - input: source('raw', 'raw_sharadar_tickers')
+        rows:
+          - {permaticker: 10006, source_table: 'SEP', category: 'Domestic Common Stock', siccode: 3559, valid_from_run: '2026-10-14', valid_to_run: '2026-10-27', lastpricedate: '2026-10-26'}
+          - {permaticker: 10006, source_table: 'SEP', category: 'Domestic Common Stock', siccode: 3559, valid_from_run: '2026-10-27', valid_to_run: null, lastpricedate: '2026-10-26'}
+    expect:
+      rows:
+        - {security_id: 'S3436C924398D034', candidate_from: '1900-01-01', candidate_to: '2036-10-27'}
+
+  - name: universe_candidate_interval_overlapping_merge
+    description: >
+      F2 & Review Focus: Khoảng chồng nhau (overlapping).
+      Bản 2 [2026-10-15, 2026-10-25) và bản 3 [2026-10-20, 2036-10-27) chồng nhau (10-20 < 10-25).
+      max(candidate_to) luỹ kế nhận diện được và gộp thành một khoảng [2026-10-15, 2036-10-27).
+    model: __universe_candidate_interval
+    overrides:
+      vars:
+        universe:
+          category: ['Domestic Common Stock']
+          excluded_siccodes: [6770]
+          window_years: 10
+    given:
+      - input: source('raw', 'raw_sharadar_tickers')
+        rows:
+          - {permaticker: 10007, source_table: 'SEP', category: 'Domestic Common Stock', siccode: 6770, valid_from_run: '2026-10-10', valid_to_run: '2026-10-12', lastpricedate: '2026-10-09'}
+          - {permaticker: 10007, source_table: 'SEP', category: 'Domestic Common Stock', siccode: 3559, valid_from_run: '2026-10-15', valid_to_run: '2026-10-25', lastpricedate: '2026-10-20'}
+          - {permaticker: 10007, source_table: 'SEP', category: 'Domestic Common Stock', siccode: 3559, valid_from_run: '2026-10-20', valid_to_run: null, lastpricedate: '2026-10-26'}
+    expect:
+      rows:
+        - {security_id: 'S175213B19F8B48A', candidate_from: '2026-10-15', candidate_to: '2036-10-27'}
+
+  - name: universe_candidate_interval_enclosing_merge
+    description: >
+      F2 & Review Focus: Khoảng trùm (enclosing) đa tầng.
+      Bản 2 [2026-10-15, 2026-10-30), bản 3 [2026-10-18, 2026-10-22) (bị trùm hoàn toàn),
+      bản 4 [2026-10-28, 2036-10-27) (chồng với bản 2).
+      Cả ba khoảng được gộp vào một khoảng duy nhất [2026-10-15, 2036-10-27).
+    model: __universe_candidate_interval
+    overrides:
+      vars:
+        universe:
+          category: ['Domestic Common Stock']
+          excluded_siccodes: [6770]
+          window_years: 10
+    given:
+      - input: source('raw', 'raw_sharadar_tickers')
+        rows:
+          - {permaticker: 10008, source_table: 'SEP', category: 'Domestic Common Stock', siccode: 6770, valid_from_run: '2026-10-10', valid_to_run: '2026-10-12', lastpricedate: '2026-10-09'}
+          - {permaticker: 10008, source_table: 'SEP', category: 'Domestic Common Stock', siccode: 3559, valid_from_run: '2026-10-15', valid_to_run: '2026-10-30', lastpricedate: '2026-10-29'}
+          - {permaticker: 10008, source_table: 'SEP', category: 'Domestic Common Stock', siccode: 3559, valid_from_run: '2026-10-18', valid_to_run: '2026-10-22', lastpricedate: '2026-10-21'}
+          - {permaticker: 10008, source_table: 'SEP', category: 'Domestic Common Stock', siccode: 3559, valid_from_run: '2026-10-28', valid_to_run: null, lastpricedate: '2026-10-26'}
+    expect:
+      rows:
+        - {security_id: 'S591CD3BA1953114', candidate_from: '2026-10-15', candidate_to: '2036-10-27'}

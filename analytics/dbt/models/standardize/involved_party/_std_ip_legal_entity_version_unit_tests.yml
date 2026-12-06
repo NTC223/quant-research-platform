@@ -1,0 +1,26 @@
+unit_tests:
+  - name: legal_entity_version_fund_from_sfp_has_version
+    description: >
+      Q6 (fix15a): Pháp nhân của chứng khoán chỉ có ở SFP/SF3B được tạo bản ghi phiên bản
+      tương ứng với bảng ưu tiên thay vì chỉ lọc cứng SEP.
+    model: std_ip_legal_entity_version
+    given:
+      - input: source('raw', 'raw_sharadar_tickers')
+        rows:
+          - {source_table: SFP, permaticker: 200, name: 'Fund SFP Corp', sector: null, industry: null, siccode: 6770, sicsector: null, sicindustry: null, famaindustry: null, location: 'New York; U.S.A', companysite: 'https://fundsfp.com', valid_from_run: 2026-10-21, valid_to_run: null, requested_at: '2026-10-21 20:00:00', load_mode: 'incremental', landing_key: 'lk1'}
+      - input: ref('std_pd_security')
+        rows:
+          - {security_id: 'S2FA7A56A040EEF2', cik: '1000200', is_primary_class: true, first_price_date: 2010-01-01}
+      - input: ref('std_pd_security_identifier')
+        rows:
+          - {security_id: 'S2FA7A56A040EEF2', scheme: 'sharadar_permaticker', identifier_value: '200'}
+      - input: ref('std_lo_country')
+        rows:
+          - {country_name: 'U.S.A', country_code: 'US'}
+      - input: ref('std_cm_session_calendar')
+        rows:
+          - {calendar_date: 2010-01-01, is_session: true}
+          - {calendar_date: 2026-10-21, is_session: true}
+    expect:
+      rows:
+        - {cik: '1000200', company_name: 'Fund SFP Corp', sector_key: null, industry_key: null, sic_code: '6770', location: 'New York; U.S.A', country_code: 'US', website: 'https://fundsfp.com', valid_from: 2010-01-01, valid_to: null, source_run_date: 2026-10-21, known_from: 2010-01-01, known_from_basis: 'assumed_since_ipo'}

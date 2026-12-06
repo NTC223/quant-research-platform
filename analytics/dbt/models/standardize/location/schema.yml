@@ -1,0 +1,27 @@
+version: 2
+
+models:
+  - name: std_lo_exchange_venue
+    description: >
+      Sàn giao dịch (lo area) -- một dòng cho mỗi tên sàn Sharadar dùng, ở bản tickers hiện
+      hành và trong sự kiện đổi sàn của actions (để std_ar_listing trỏ được tới sàn lịch sử).
+    columns:
+      - name: exchange_code
+        description: PK. Distinct exchange code observed in landed data from the previous source.
+        data_tests: [not_null, unique]
+  - name: std_lo_country
+    description: >
+      Country dimension (lo area) -- Nguồn là seed tĩnh (Task 3) chứ không
+      phải suy ngược từ std_ip_legal_entity — nhờ vậy FK trỏ tới bảng này
+      thật sự kiểm chứng được.
+      See docs/superpowers/specs/2026-08-22-intermediate-layer-closure-design.md §3.0.2 (C6).
+    columns:
+      - name: country_code
+        description: PK. Mã quốc gia ISO 3166-1 alpha-2 (2 chữ cái).
+        data_tests: [not_null, unique]
+      - name: country_name
+        description: Tên quốc gia.
+        data_tests: [not_null]
+      - name: region
+        description: Khu vực địa lý lớn.
+        data_tests: [not_null]

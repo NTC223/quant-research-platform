@@ -1,0 +1,652 @@
+unit_tests:
+  - name: universe_incremental_hysteresis_and_suspended_security
+    description: >
+      Review Focus 2 và 3. recompute_from = 2026-11-01 (Chủ Nhật). window_days = 3 (lookback 2 phiên), top_n = 1, exit_rank = 3,
+      min_price = 5. Phiên toàn thị trường: 10-27(1) 10-28(2) 10-29(3) 10-30(4) 11-02(5) 11-03(6). Phần đọc: phiên >= 5 - 2 = 3,
+      cộng 1 dòng mới nhất trước 11-01 của từng mã nằm ngoài phần đó (C: 10-28). A 10-27 (1e9) không được đọc.
+      ADV (range 2 phiên trước):
+        11-02 (phiên 3..5): A (100+100+10)/3 = 70; B (50+50+200)/3 = 100; D (240+0+0)/3 = 80; C không có dòng.
+          Hạng: B 1, D 2, A 3. Sự kiện: B vào; D, A giữ (hạng <= exit_rank 3).
+        11-03 (phiên 4..6): A (100+10+10)/3 = 40; B (50+200+200)/3 = 150; C 100/1 = 100 (adv_sessions 1); D (0+0+240)/3 = 80.
+          Hạng: B 1, C 2, D 3, A 4. Sự kiện: B vào; C, D giữ; A ra (4 > 3).
+      Trạng thái (this, dòng mới nhất < 11-01): A 10-30 true (không phải 10-29 false, không phải dòng dư 11-02 false); B false;
+      C 10-28 true (mã nghỉ từ 10-29); D 10-30 false.
+      Bẫy rò sự kiện: ở phiên nhìn lùi 10-29 / 10-30, phần đọc thiếu nên D xếp hạng 1 (240 trên 1-2 dòng) -> "vào". Nếu sự kiện
+      của dòng nhìn lùi lọt vào last(...), D thành true. Đúng là false.
+      Tư cách min_price: prev_close của C ngày 11-03 là dòng 10-28 (đọc nhờ nhìn lùi 1 dòng); thiếu nó thì C mất tư cách, hạng 4.
+    model: curated_universe_membership
+    overrides:
+      macros:
+        is_incremental: true
+      vars:
+        recompute_from: '2026-11-01'
+        universe_baskets:
+          - {column: in_top3000, top_n: 1, exit_rank: 3, window_days: 3, rebalance: daily}
+        universe_adv_window_days: 3
+        universe_top_n: 1
+        universe_exit_rank: 3
+        universe_min_price: 5
+        universe_min_market_cap: 0
+    given:
+      - input: ref('__fam_price')
+        rows:
+          - {security_id: A, date: 2026-10-27, dollar_volume: 1000000000.0, raw_close: 10.0}
+          - {security_id: A, date: 2026-10-29, dollar_volume: 100.0, raw_close: 10.0}
+          - {security_id: A, date: 2026-10-30, dollar_volume: 100.0, raw_close: 10.0}
+          - {security_id: A, date: 2026-11-02, dollar_volume: 10.0, raw_close: 10.0}
+          - {security_id: A, date: 2026-11-03, dollar_volume: 10.0, raw_close: 10.0}
+          - {security_id: B, date: 2026-10-29, dollar_volume: 50.0, raw_close: 10.0}
+          - {security_id: B, date: 2026-10-30, dollar_volume: 50.0, raw_close: 10.0}
+          - {security_id: B, date: 2026-11-02, dollar_volume: 200.0, raw_close: 10.0}
+          - {security_id: B, date: 2026-11-03, dollar_volume: 200.0, raw_close: 10.0}
+          - {security_id: C, date: 2026-10-28, dollar_volume: 1000.0, raw_close: 10.0}
+          - {security_id: C, date: 2026-11-03, dollar_volume: 100.0, raw_close: 10.0}
+          - {security_id: D, date: 2026-10-29, dollar_volume: 240.0, raw_close: 10.0}
+          - {security_id: D, date: 2026-10-30, dollar_volume: 0.0, raw_close: 10.0}
+          - {security_id: D, date: 2026-11-02, dollar_volume: 0.0, raw_close: 10.0}
+          - {security_id: D, date: 2026-11-03, dollar_volume: 240.0, raw_close: 10.0}
+      - input: ref('curated_dim_date')
+        rows:
+          - {date: 2026-10-27, is_trading_day: true}
+          - {date: 2026-10-28, is_trading_day: true}
+          - {date: 2026-10-29, is_trading_day: true}
+          - {date: 2026-10-30, is_trading_day: true}
+          - {date: 2026-10-31, is_trading_day: false}
+          - {date: 2026-11-01, is_trading_day: false}
+          - {date: 2026-11-02, is_trading_day: true}
+          - {date: 2026-11-03, is_trading_day: true}
+      - input: ref('std_pd_security')
+        rows:
+          - {security_id: A}
+          - {security_id: B}
+          - {security_id: C}
+          - {security_id: D}
+      - input: ref('__universe_candidate_interval')
+        format: sql
+        rows: |
+          select cast('A' as string) as security_id, date '1900-01-01' as candidate_from, cast(null as date) as candidate_to union all
+          select cast('B' as string) as security_id, date '1900-01-01' as candidate_from, cast(null as date) as candidate_to union all
+          select cast('C' as string) as security_id, date '1900-01-01' as candidate_from, cast(null as date) as candidate_to union all
+          select cast('D' as string) as security_id, date '1900-01-01' as candidate_from, cast(null as date) as candidate_to
+      - input: ref('std_ac_valuation_metric')
+        format: sql
+        rows: |
+          select cast(null as string) as security_id, cast(null as date) as trade_date, cast(null as double) as market_cap,
+                 cast(null as date) as known_from
+          where 1 = 0
+      - input: ref('std_ar_index_membership')
+        format: sql
+        rows: |
+          select cast(null as string) as index_symbol, cast(null as string) as security_id,
+                 cast(null as date) as valid_from, cast(null as date) as valid_to,
+                 cast(null as date) as known_from, cast(null as string) as known_from_basis
+          where 1 = 0
+      - input: source('raw', 'raw_sharadar_sp500')
+        format: sql
+        rows: |
+          select cast(null as date) as date, cast(null as string) as action
+          where 1 = 0
+      - input: this
+        rows:
+          - {date: 2026-10-29, security_id: A, in_top3000: false}
+          - {date: 2026-10-30, security_id: A, in_top3000: true}
+          - {date: 2026-11-02, security_id: A, in_top3000: false}
+          - {date: 2026-10-30, security_id: B, in_top3000: false}
+          - {date: 2026-10-15, security_id: C, in_top3000: false}
+          - {date: 2026-10-28, security_id: C, in_top3000: true}
+          - {date: 2026-10-30, security_id: D, in_top3000: false}
+    expect:
+      rows:
+        - {date: 2026-11-02, security_id: A, dollar_volume_rank: 3, in_top3000: true}
+        - {date: 2026-11-02, security_id: B, dollar_volume_rank: 1, in_top3000: true}
+        - {date: 2026-11-02, security_id: D, dollar_volume_rank: 2, in_top3000: false}
+        - {date: 2026-11-03, security_id: A, dollar_volume_rank: 4, in_top3000: false}
+        - {date: 2026-11-03, security_id: B, dollar_volume_rank: 1, in_top3000: true}
+        - {date: 2026-11-03, security_id: C, dollar_volume_rank: 2, in_top3000: true}
+        - {date: 2026-11-03, security_id: D, dollar_volume_rank: 3, in_top3000: false}
+
+  - name: universe_quarterly_basket_mid_quarter
+    description: >
+      Review Focus 1. Quarterly basket (in_top200) preserves membership mid-quarter from state (2026-10-30),
+      even though C has rank 1 on 11-02 and 11-03. Daily basket (in_top3000) rebalances daily.
+    model: curated_universe_membership
+    overrides:
+      macros:
+        is_incremental: true
+      vars:
+        recompute_from: '2026-11-01'
+        universe_baskets:
+          - {column: in_top3000, top_n: 2, exit_rank: 2, window_days: 1, rebalance: daily}
+          - {column: in_top200, top_n: 1, exit_rank: 1, window_days: 1, rebalance: quarterly}
+        universe_adv_window_days: 1
+        universe_top_n: 2
+        universe_exit_rank: 2
+        universe_min_price: 0
+        universe_min_market_cap: 0
+    given:
+      - input: ref('__fam_price')
+        rows:
+          - {security_id: A, date: 2026-10-01, dollar_volume: 300.0, raw_close: 10.0}
+          - {security_id: B, date: 2026-10-01, dollar_volume: 200.0, raw_close: 10.0}
+          - {security_id: C, date: 2026-10-01, dollar_volume: 100.0, raw_close: 10.0}
+          - {security_id: A, date: 2026-10-30, dollar_volume: 200.0, raw_close: 10.0}
+          - {security_id: B, date: 2026-10-30, dollar_volume: 100.0, raw_close: 10.0}
+          - {security_id: C, date: 2026-10-30, dollar_volume: 300.0, raw_close: 10.0}
+          - {security_id: A, date: 2026-11-02, dollar_volume: 200.0, raw_close: 10.0}
+          - {security_id: B, date: 2026-11-02, dollar_volume: 100.0, raw_close: 10.0}
+          - {security_id: C, date: 2026-11-02, dollar_volume: 300.0, raw_close: 10.0}
+          - {security_id: A, date: 2026-11-03, dollar_volume: 200.0, raw_close: 10.0}
+          - {security_id: B, date: 2026-11-03, dollar_volume: 100.0, raw_close: 10.0}
+          - {security_id: C, date: 2026-11-03, dollar_volume: 300.0, raw_close: 10.0}
+      - input: ref('curated_dim_date')
+        rows:
+          - {date: 2026-10-01, is_trading_day: true}
+          - {date: 2026-10-30, is_trading_day: true}
+          - {date: 2026-10-31, is_trading_day: false}
+          - {date: 2026-11-01, is_trading_day: false}
+          - {date: 2026-11-02, is_trading_day: true}
+          - {date: 2026-11-03, is_trading_day: true}
+      - input: ref('std_pd_security')
+        rows:
+          - {security_id: A}
+          - {security_id: B}
+          - {security_id: C}
+      - input: ref('__universe_candidate_interval')
+        format: sql
+        rows: |
+          select cast('A' as string) as security_id, date '1900-01-01' as candidate_from, cast(null as date) as candidate_to union all
+          select cast('B' as string) as security_id, date '1900-01-01' as candidate_from, cast(null as date) as candidate_to union all
+          select cast('C' as string) as security_id, date '1900-01-01' as candidate_from, cast(null as date) as candidate_to
+      - input: ref('std_ac_valuation_metric')
+        format: sql
+        rows: |
+          select cast(null as string) as security_id, cast(null as date) as trade_date, cast(null as double) as market_cap,
+                 cast(null as date) as known_from
+          where 1 = 0
+      - input: ref('std_ar_index_membership')
+        format: sql
+        rows: |
+          select cast(null as string) as index_symbol, cast(null as string) as security_id,
+                 cast(null as date) as valid_from, cast(null as date) as valid_to,
+                 cast(null as date) as known_from, cast(null as string) as known_from_basis
+          where 1 = 0
+      - input: source('raw', 'raw_sharadar_sp500')
+        format: sql
+        rows: |
+          select cast(null as date) as date, cast(null as string) as action
+          where 1 = 0
+      - input: this
+        format: sql
+        rows: |
+          select date '2026-10-30' as date, 'A' as security_id, true as in_top3000, true as in_top200 union all
+          select date '2026-10-30' as date, 'B' as security_id, true as in_top3000, false as in_top200 union all
+          select date '2026-10-30' as date, 'C' as security_id, false as in_top3000, false as in_top200
+    expect:
+      rows:
+        - {date: 2026-11-02, security_id: A, dollar_volume_rank: 2, in_top3000: true, in_top200: true}
+        - {date: 2026-11-02, security_id: B, dollar_volume_rank: 3, in_top3000: false, in_top200: false}
+        - {date: 2026-11-02, security_id: C, dollar_volume_rank: 1, in_top3000: true, in_top200: false}
+        - {date: 2026-11-03, security_id: A, dollar_volume_rank: 2, in_top3000: true, in_top200: true}
+        - {date: 2026-11-03, security_id: B, dollar_volume_rank: 3, in_top3000: false, in_top200: false}
+        - {date: 2026-11-03, security_id: C, dollar_volume_rank: 1, in_top3000: true, in_top200: false}
+
+  - name: universe_quarterly_basket_full_build
+    description: >
+      Review Focus 1. Full build version of universe_quarterly_basket_mid_quarter.
+      Membership results for 11-02 and 11-03 must be identical to incremental build.
+    model: curated_universe_membership
+    overrides:
+      macros:
+        is_incremental: false
+      vars:
+        universe_baskets:
+          - {column: in_top3000, top_n: 2, exit_rank: 2, window_days: 1, rebalance: daily}
+          - {column: in_top200, top_n: 1, exit_rank: 1, window_days: 1, rebalance: quarterly}
+        universe_adv_window_days: 1
+        universe_top_n: 2
+        universe_exit_rank: 2
+        universe_min_price: 0
+        universe_min_market_cap: 0
+    given:
+      - input: ref('__fam_price')
+        rows:
+          - {security_id: A, date: 2026-10-01, dollar_volume: 300.0, raw_close: 10.0}
+          - {security_id: B, date: 2026-10-01, dollar_volume: 200.0, raw_close: 10.0}
+          - {security_id: C, date: 2026-10-01, dollar_volume: 100.0, raw_close: 10.0}
+          - {security_id: A, date: 2026-10-30, dollar_volume: 200.0, raw_close: 10.0}
+          - {security_id: B, date: 2026-10-30, dollar_volume: 100.0, raw_close: 10.0}
+          - {security_id: C, date: 2026-10-30, dollar_volume: 300.0, raw_close: 10.0}
+          - {security_id: A, date: 2026-11-02, dollar_volume: 200.0, raw_close: 10.0}
+          - {security_id: B, date: 2026-11-02, dollar_volume: 100.0, raw_close: 10.0}
+          - {security_id: C, date: 2026-11-02, dollar_volume: 300.0, raw_close: 10.0}
+          - {security_id: A, date: 2026-11-03, dollar_volume: 200.0, raw_close: 10.0}
+          - {security_id: B, date: 2026-11-03, dollar_volume: 100.0, raw_close: 10.0}
+          - {security_id: C, date: 2026-11-03, dollar_volume: 300.0, raw_close: 10.0}
+      - input: ref('curated_dim_date')
+        rows:
+          - {date: 2026-10-01, is_trading_day: true}
+          - {date: 2026-10-30, is_trading_day: true}
+          - {date: 2026-10-31, is_trading_day: false}
+          - {date: 2026-11-01, is_trading_day: false}
+          - {date: 2026-11-02, is_trading_day: true}
+          - {date: 2026-11-03, is_trading_day: true}
+      - input: ref('std_pd_security')
+        rows:
+          - {security_id: A}
+          - {security_id: B}
+          - {security_id: C}
+      - input: ref('__universe_candidate_interval')
+        format: sql
+        rows: |
+          select cast('A' as string) as security_id, date '1900-01-01' as candidate_from, cast(null as date) as candidate_to union all
+          select cast('B' as string) as security_id, date '1900-01-01' as candidate_from, cast(null as date) as candidate_to union all
+          select cast('C' as string) as security_id, date '1900-01-01' as candidate_from, cast(null as date) as candidate_to
+      - input: ref('std_ac_valuation_metric')
+        format: sql
+        rows: |
+          select cast(null as string) as security_id, cast(null as date) as trade_date, cast(null as double) as market_cap,
+                 cast(null as date) as known_from
+          where 1 = 0
+      - input: ref('std_ar_index_membership')
+        format: sql
+        rows: |
+          select cast(null as string) as index_symbol, cast(null as string) as security_id,
+                 cast(null as date) as valid_from, cast(null as date) as valid_to,
+                 cast(null as date) as known_from, cast(null as string) as known_from_basis
+          where 1 = 0
+      - input: source('raw', 'raw_sharadar_sp500')
+        format: sql
+        rows: |
+          select cast(null as date) as date, cast(null as string) as action
+          where 1 = 0
+    expect:
+      rows:
+        - {date: 2026-10-01, security_id: A, dollar_volume_rank: 1, in_top3000: true, in_top200: true}
+        - {date: 2026-10-01, security_id: B, dollar_volume_rank: 2, in_top3000: true, in_top200: false}
+        - {date: 2026-10-01, security_id: C, dollar_volume_rank: 3, in_top3000: false, in_top200: false}
+        - {date: 2026-10-30, security_id: A, dollar_volume_rank: 2, in_top3000: true, in_top200: true}
+        - {date: 2026-10-30, security_id: B, dollar_volume_rank: 3, in_top3000: false, in_top200: false}
+        - {date: 2026-10-30, security_id: C, dollar_volume_rank: 1, in_top3000: true, in_top200: false}
+        - {date: 2026-11-02, security_id: A, dollar_volume_rank: 2, in_top3000: true, in_top200: true}
+        - {date: 2026-11-02, security_id: B, dollar_volume_rank: 3, in_top3000: false, in_top200: false}
+        - {date: 2026-11-02, security_id: C, dollar_volume_rank: 1, in_top3000: true, in_top200: false}
+        - {date: 2026-11-03, security_id: A, dollar_volume_rank: 2, in_top3000: true, in_top200: true}
+        - {date: 2026-11-03, security_id: B, dollar_volume_rank: 3, in_top3000: false, in_top200: false}
+        - {date: 2026-11-03, security_id: C, dollar_volume_rank: 1, in_top3000: true, in_top200: false}
+
+  - name: universe_sp500_point_in_time
+    description: >
+      Task 6 Step 1. S&P 500 point-in-time membership (in_topsp500). Security A has valid_from 2026-10-29,
+      valid_to 2026-11-03, basis 'business_date' (event). Security B has assumed_since_ipo from 2026-10-27
+      but first historical snapshot is 2026-11-02. With drop_assumed_before_first_snapshot: true,
+      B is false on 10-27..10-30 and true from 11-02. A is true on 10-29, 10-30, 11-02, false on 11-03.
+    model: curated_universe_membership
+    overrides:
+      macros:
+        is_incremental: false
+      vars:
+        universe_baskets:
+          - {column: in_top3000, top_n: 2, exit_rank: 2, window_days: 1, rebalance: daily}
+        universe_sp500:
+          column: in_topsp500
+          apply_floors: false
+          candidates_only: true
+          drop_assumed_before_first_snapshot: true
+        universe_adv_window_days: 1
+        universe_top_n: 2
+        universe_exit_rank: 2
+        universe_min_price: 0
+        universe_min_market_cap: 0
+    given:
+      - input: ref('__fam_price')
+        rows:
+          - {security_id: A, date: 2026-10-27, dollar_volume: 100.0, raw_close: 10.0}
+          - {security_id: A, date: 2026-10-28, dollar_volume: 100.0, raw_close: 10.0}
+          - {security_id: A, date: 2026-10-29, dollar_volume: 100.0, raw_close: 10.0}
+          - {security_id: A, date: 2026-10-30, dollar_volume: 100.0, raw_close: 10.0}
+          - {security_id: A, date: 2026-11-02, dollar_volume: 100.0, raw_close: 10.0}
+          - {security_id: A, date: 2026-11-03, dollar_volume: 100.0, raw_close: 10.0}
+          - {security_id: B, date: 2026-10-27, dollar_volume: 100.0, raw_close: 10.0}
+          - {security_id: B, date: 2026-10-28, dollar_volume: 100.0, raw_close: 10.0}
+          - {security_id: B, date: 2026-10-29, dollar_volume: 100.0, raw_close: 10.0}
+          - {security_id: B, date: 2026-10-30, dollar_volume: 100.0, raw_close: 10.0}
+          - {security_id: B, date: 2026-11-02, dollar_volume: 100.0, raw_close: 10.0}
+          - {security_id: B, date: 2026-11-03, dollar_volume: 100.0, raw_close: 10.0}
+      - input: ref('curated_dim_date')
+        rows:
+          - {date: 2026-10-27, is_trading_day: true}
+          - {date: 2026-10-28, is_trading_day: true}
+          - {date: 2026-10-29, is_trading_day: true}
+          - {date: 2026-10-30, is_trading_day: true}
+          - {date: 2026-10-31, is_trading_day: false}
+          - {date: 2026-11-01, is_trading_day: false}
+          - {date: 2026-11-02, is_trading_day: true}
+          - {date: 2026-11-03, is_trading_day: true}
+      - input: ref('std_pd_security')
+        rows:
+          - {security_id: A}
+          - {security_id: B}
+      - input: ref('__universe_candidate_interval')
+        format: sql
+        rows: |
+          select cast('A' as string) as security_id, date '1900-01-01' as candidate_from, cast(null as date) as candidate_to union all
+          select cast('B' as string) as security_id, date '1900-01-01' as candidate_from, cast(null as date) as candidate_to
+      - input: ref('std_ac_valuation_metric')
+        format: sql
+        rows: |
+          select cast(null as string) as security_id, cast(null as date) as trade_date, cast(null as double) as market_cap,
+                 cast(null as date) as known_from
+          where 1 = 0
+      - input: ref('std_ar_index_membership')
+        rows:
+          - {index_symbol: SP500, security_id: A, valid_from: 2026-10-29, valid_to: 2026-11-03, known_from: 2026-10-29, known_from_basis: business_date}
+          - {index_symbol: SP500, security_id: B, valid_from: 2026-10-27, valid_to: null, known_from: 2026-10-27, known_from_basis: assumed_since_ipo}
+      - input: source('raw', 'raw_sharadar_sp500')
+        rows:
+          - {date: 2026-11-02, action: historical}
+    expect:
+      rows:
+        - {date: 2026-10-27, security_id: A, in_topsp500: false}
+        - {date: 2026-10-27, security_id: B, in_topsp500: false}
+        - {date: 2026-10-28, security_id: A, in_topsp500: false}
+        - {date: 2026-10-28, security_id: B, in_topsp500: false}
+        - {date: 2026-10-29, security_id: A, in_topsp500: true}
+        - {date: 2026-10-29, security_id: B, in_topsp500: false}
+        - {date: 2026-10-30, security_id: A, in_topsp500: true}
+        - {date: 2026-10-30, security_id: B, in_topsp500: false}
+        - {date: 2026-11-02, security_id: A, in_topsp500: true}
+        - {date: 2026-11-02, security_id: B, in_topsp500: true}
+        - {date: 2026-11-03, security_id: A, in_topsp500: false}
+        - {date: 2026-11-03, security_id: B, in_topsp500: true}
+
+  - name: dim_date_incremental_prev_trading_day_from_state
+    description: >
+      recompute_from = 2026-11-01 (Chủ Nhật). Phần đọc chưa có phiên nào trước 11-02, nên prev_trading_day của 11-01 lấy từ
+      trạng thái: max(prev_trading_day) của this trước 11-01 = 10-30 (Thứ Sáu). Không có dòng 10-30, 10-31 trong kết quả.
+    model: curated_dim_date
+    overrides:
+      macros:
+        is_incremental: true
+      vars:
+        recompute_from: '2026-11-01'
+    given:
+      - input: ref('std_pd_security')
+        rows:
+          - {security_id: S1, issuer_category: 'Stock'}
+      - input: ref('std_tx_daily_price_bar')
+        rows:
+          - {security_id: S1, trade_date: 2026-10-30}
+          - {security_id: S1, trade_date: 2026-11-02}
+          - {security_id: S1, trade_date: 2026-11-03}
+      - input: this
+        rows:
+          - {date: 2026-10-30, is_trading_day: true, next_trading_day: 2026-10-30, prev_trading_day: 2026-10-30}
+          - {date: 2026-10-31, is_trading_day: false, next_trading_day: 2026-11-02, prev_trading_day: 2026-10-30}
+    expect:
+      rows:
+        - {date: 2026-11-01, is_trading_day: false, next_trading_day: 2026-11-02, prev_trading_day: 2026-10-30}
+        - {date: 2026-11-02, is_trading_day: true, next_trading_day: 2026-11-02, prev_trading_day: 2026-11-02}
+        - {date: 2026-11-03, is_trading_day: true, next_trading_day: 2026-11-03, prev_trading_day: 2026-11-03}
+
+  - name: universe_candidate_entry_day_uses_full_window_adv
+    description: >
+      Spec §7: Mã vào universe ngày D (candidate_from = 2026-11-02) có ADV tính từ các phiên
+      trước D ở standardize (given giá trước D, expect ngày D dùng ADV đủ cửa sổ).
+      Trước ngày D, mã không có dòng nào ở curated_universe_membership (mặt nạ theo ngày).
+      adv_window_days = 3: phiên 10-29 ($100), 10-30 ($100), 11-02 ($100) -> ADV = 100, adv_sessions = 3.
+    model: curated_universe_membership
+    overrides:
+      macros:
+        is_incremental: false
+      vars:
+        universe_baskets:
+          - {column: in_top3000, top_n: 1, exit_rank: 1, window_days: 3, rebalance: daily}
+        universe_adv_window_days: 3
+        universe_top_n: 1
+        universe_exit_rank: 1
+        universe_min_price: 0
+        universe_min_market_cap: 0
+    given:
+      - input: ref('__fam_price')
+        rows:
+          - {security_id: A, date: 2026-10-29, dollar_volume: 100.0, raw_close: 10.0}
+          - {security_id: A, date: 2026-10-30, dollar_volume: 100.0, raw_close: 10.0}
+          - {security_id: A, date: 2026-11-02, dollar_volume: 100.0, raw_close: 10.0}
+      - input: ref('curated_dim_date')
+        rows:
+          - {date: 2026-10-29, is_trading_day: true}
+          - {date: 2026-10-30, is_trading_day: true}
+          - {date: 2026-10-31, is_trading_day: false}
+          - {date: 2026-11-01, is_trading_day: false}
+          - {date: 2026-11-02, is_trading_day: true}
+      - input: ref('std_pd_security')
+        rows:
+          - {security_id: A}
+      - input: ref('__universe_candidate_interval')
+        format: sql
+        rows: |
+          select cast('A' as string) as security_id, date '2026-11-02' as candidate_from, cast(null as date) as candidate_to
+      - input: ref('std_ac_valuation_metric')
+        format: sql
+        rows: |
+          select cast(null as string) as security_id, cast(null as date) as trade_date, cast(null as double) as market_cap,
+                 cast(null as date) as known_from
+          where 1 = 0
+      - input: ref('std_ar_index_membership')
+        format: sql
+        rows: |
+          select cast(null as string) as index_symbol, cast(null as string) as security_id,
+                 cast(null as date) as valid_from, cast(null as date) as valid_to,
+                 cast(null as date) as known_from, cast(null as string) as known_from_basis
+          where 1 = 0
+      - input: source('raw', 'raw_sharadar_sp500')
+        format: sql
+        rows: |
+          select cast(null as date) as date, cast(null as string) as action
+          where 1 = 0
+    expect:
+      rows:
+        - {date: 2026-11-02, security_id: A, dollar_volume_rank: 1, in_top3000: true}
+
+  - name: universe_hysteresis_does_not_cross_candidate_gap_full
+    description: >
+      Review Focus 3 & Spec §7 (Full build): Trạng thái trễ không vượt qua khoảng trống ứng viên.
+      A ở D1 (2026-10-28) in_top3000 = true. Rời ứng viên ở D2 (2026-10-29). Vào lại ở D10 (2026-11-02)
+      với hạng 2 nằm giữa top_n (1) và exit_rank (3). Hạng không đủ vào mới (2 > 1) và không kế thừa
+      true của D1 -> in_top3000 = false ở D10.
+    model: curated_universe_membership
+    overrides:
+      macros:
+        is_incremental: false
+      vars:
+        universe_baskets:
+          - {column: in_top3000, top_n: 1, exit_rank: 3, window_days: 1, rebalance: daily}
+        universe_adv_window_days: 1
+        universe_top_n: 1
+        universe_exit_rank: 3
+        universe_min_price: 0
+        universe_min_market_cap: 0
+    given:
+      - input: ref('__fam_price')
+        rows:
+          - {security_id: A, date: 2026-10-28, dollar_volume: 1000.0, raw_close: 10.0}
+          - {security_id: B, date: 2026-10-28, dollar_volume: 500.0, raw_close: 10.0}
+          - {security_id: A, date: 2026-11-02, dollar_volume: 500.0, raw_close: 10.0}
+          - {security_id: B, date: 2026-11-02, dollar_volume: 1000.0, raw_close: 10.0}
+      - input: ref('curated_dim_date')
+        rows:
+          - {date: 2026-10-28, is_trading_day: true}
+          - {date: 2026-10-29, is_trading_day: true}
+          - {date: 2026-10-30, is_trading_day: true}
+          - {date: 2026-11-01, is_trading_day: false}
+          - {date: 2026-11-02, is_trading_day: true}
+      - input: ref('std_pd_security')
+        rows:
+          - {security_id: A}
+          - {security_id: B}
+      - input: ref('__universe_candidate_interval')
+        format: sql
+        rows: |
+          select cast('A' as string) as security_id, date '1900-01-01' as candidate_from, date '2026-10-29' as candidate_to union all
+          select cast('A' as string) as security_id, date '2026-11-02' as candidate_from, cast(null as date) as candidate_to union all
+          select cast('B' as string) as security_id, date '1900-01-01' as candidate_from, cast(null as date) as candidate_to
+      - input: ref('std_ac_valuation_metric')
+        format: sql
+        rows: |
+          select cast(null as string) as security_id, cast(null as date) as trade_date, cast(null as double) as market_cap,
+                 cast(null as date) as known_from
+          where 1 = 0
+      - input: ref('std_ar_index_membership')
+        format: sql
+        rows: |
+          select cast(null as string) as index_symbol, cast(null as string) as security_id,
+                 cast(null as date) as valid_from, cast(null as date) as valid_to,
+                 cast(null as date) as known_from, cast(null as string) as known_from_basis
+          where 1 = 0
+      - input: source('raw', 'raw_sharadar_sp500')
+        format: sql
+        rows: |
+          select cast(null as date) as date, cast(null as string) as action
+          where 1 = 0
+    expect:
+      rows:
+        - {date: 2026-10-28, security_id: A, dollar_volume_rank: 1, in_top3000: true}
+        - {date: 2026-10-28, security_id: B, dollar_volume_rank: 2, in_top3000: false}
+        - {date: 2026-11-02, security_id: A, dollar_volume_rank: 2, in_top3000: false}
+        - {date: 2026-11-02, security_id: B, dollar_volume_rank: 1, in_top3000: true}
+
+  - name: universe_hysteresis_does_not_cross_candidate_gap_incremental
+    description: >
+      Review Focus 3 & Spec §7 (Incremental build): recompute_from = 2026-11-01 rơi sau khoảng trống.
+      this có dòng D1 (2026-10-28) với A in_top3000 = true.
+      Ngày D10 (2026-11-02), candidate_from = 2026-11-02 > state_date (10-28).
+      A không kế thừa trạng thái cũ -> in_top3000 = false ở D10.
+    model: curated_universe_membership
+    overrides:
+      macros:
+        is_incremental: true
+      vars:
+        recompute_from: '2026-11-01'
+        universe_baskets:
+          - {column: in_top3000, top_n: 1, exit_rank: 3, window_days: 1, rebalance: daily}
+        universe_adv_window_days: 1
+        universe_top_n: 1
+        universe_exit_rank: 3
+        universe_min_price: 0
+        universe_min_market_cap: 0
+    given:
+      - input: ref('__fam_price')
+        rows:
+          - {security_id: A, date: 2026-10-28, dollar_volume: 1000.0, raw_close: 10.0}
+          - {security_id: B, date: 2026-10-28, dollar_volume: 500.0, raw_close: 10.0}
+          - {security_id: A, date: 2026-11-02, dollar_volume: 500.0, raw_close: 10.0}
+          - {security_id: B, date: 2026-11-02, dollar_volume: 1000.0, raw_close: 10.0}
+      - input: ref('curated_dim_date')
+        rows:
+          - {date: 2026-10-28, is_trading_day: true}
+          - {date: 2026-10-29, is_trading_day: true}
+          - {date: 2026-10-30, is_trading_day: true}
+          - {date: 2026-11-01, is_trading_day: false}
+          - {date: 2026-11-02, is_trading_day: true}
+      - input: ref('std_pd_security')
+        rows:
+          - {security_id: A}
+          - {security_id: B}
+      - input: ref('__universe_candidate_interval')
+        format: sql
+        rows: |
+          select cast('A' as string) as security_id, date '1900-01-01' as candidate_from, date '2026-10-29' as candidate_to union all
+          select cast('A' as string) as security_id, date '2026-11-02' as candidate_from, cast(null as date) as candidate_to union all
+          select cast('B' as string) as security_id, date '1900-01-01' as candidate_from, cast(null as date) as candidate_to
+      - input: ref('std_ac_valuation_metric')
+        format: sql
+        rows: |
+          select cast(null as string) as security_id, cast(null as date) as trade_date, cast(null as double) as market_cap,
+                 cast(null as date) as known_from
+          where 1 = 0
+      - input: ref('std_ar_index_membership')
+        format: sql
+        rows: |
+          select cast(null as string) as index_symbol, cast(null as string) as security_id,
+                 cast(null as date) as valid_from, cast(null as date) as valid_to,
+                 cast(null as date) as known_from, cast(null as string) as known_from_basis
+          where 1 = 0
+      - input: source('raw', 'raw_sharadar_sp500')
+        format: sql
+        rows: |
+          select cast(null as date) as date, cast(null as string) as action
+          where 1 = 0
+      - input: this
+        rows:
+          - {date: 2026-10-28, security_id: A, in_top3000: true}
+          - {date: 2026-10-28, security_id: B, in_top3000: false}
+    expect:
+      rows:
+        - {date: 2026-11-02, security_id: A, dollar_volume_rank: 2, in_top3000: false}
+        - {date: 2026-11-02, security_id: B, dollar_volume_rank: 1, in_top3000: true}
+
+  - name: universe_market_cap_floor_uses_std_ac_valuation_metric
+    description: >
+      Kiểm tra sàn vốn hoá universe_min_market_cap = 50.000.000 USD (S4, S10).
+      Nguồn vốn hoá là std_ac_valuation_metric.market_cap (thay vendor_market_cap).
+      Phiên trước 10-30: A có market_cap 100M (đủ), B có market_cap 10M (không đủ).
+      Phiên 11-02: A đủ tư cách (in_top3000 = true), B bị loại vì prev_market_cap < 50M.
+    model: curated_universe_membership
+    overrides:
+      macros:
+        is_incremental: false
+      vars:
+        universe_baskets:
+          - {column: in_top3000, top_n: 1, exit_rank: 1, window_days: 1, rebalance: daily}
+        universe_adv_window_days: 1
+        universe_top_n: 1
+        universe_exit_rank: 1
+        universe_min_price: 0
+        universe_min_market_cap: 50000000
+    given:
+      - input: ref('__fam_price')
+        rows:
+          - {security_id: A, date: 2026-10-30, dollar_volume: 1000.0, raw_close: 10.0}
+          - {security_id: A, date: 2026-11-02, dollar_volume: 1000.0, raw_close: 10.0}
+          - {security_id: B, date: 2026-10-30, dollar_volume: 2000.0, raw_close: 10.0}
+          - {security_id: B, date: 2026-11-02, dollar_volume: 2000.0, raw_close: 10.0}
+      - input: ref('curated_dim_date')
+        rows:
+          - {date: 2026-10-30, is_trading_day: true}
+          - {date: 2026-11-02, is_trading_day: true}
+      - input: ref('std_pd_security')
+        rows:
+          - {security_id: A}
+          - {security_id: B}
+      - input: ref('__universe_candidate_interval')
+        format: sql
+        rows: |
+          select cast('A' as string) as security_id, date '1900-01-01' as candidate_from, cast(null as date) as candidate_to union all
+          select cast('B' as string) as security_id, date '1900-01-01' as candidate_from, cast(null as date) as candidate_to
+      - input: ref('std_ac_valuation_metric')
+        format: sql
+        rows: |
+          select cast('A' as string) as security_id, date '2026-10-30' as trade_date, cast(100000000.0 as decimal(28,4)) as market_cap, date '2026-10-30' as known_from union all
+          select cast('A' as string) as security_id, date '2026-11-02' as trade_date, cast(100000000.0 as decimal(28,4)) as market_cap, date '2026-11-02' as known_from union all
+          select cast('B' as string) as security_id, date '2026-10-30' as trade_date, cast(10000000.0 as decimal(28,4)) as market_cap, date '2026-10-30' as known_from union all
+          select cast('B' as string) as security_id, date '2026-11-02' as trade_date, cast(10000000.0 as decimal(28,4)) as market_cap, date '2026-11-02' as known_from
+      - input: ref('std_ar_index_membership')
+        format: sql
+        rows: |
+          select cast(null as string) as index_symbol, cast(null as string) as security_id,
+                 cast(null as date) as valid_from, cast(null as date) as valid_to,
+                 cast(null as date) as known_from, cast(null as string) as known_from_basis
+          where 1 = 0
+      - input: source('raw', 'raw_sharadar_sp500')
+        format: sql
+        rows: |
+          select cast(null as date) as date, cast(null as string) as action
+          where 1 = 0
+    expect:
+      rows:
+        - {date: 2026-10-30, security_id: A, dollar_volume_rank: 2, in_top3000: false}
+        - {date: 2026-10-30, security_id: B, dollar_volume_rank: 1, in_top3000: true}
+        - {date: 2026-11-02, security_id: A, dollar_volume_rank: 1, in_top3000: true}
+        - {date: 2026-11-02, security_id: B, dollar_volume_rank: 2, in_top3000: false}
+
+

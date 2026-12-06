@@ -1,0 +1,194 @@
+version: 2
+
+models:
+  - name: std_tx_daily_price_bar
+    description: >
+      Thanh giá ngày (tx area), NỀN THÔ -- giá và khối lượng như được giao dịch tại ngày đó,
+      không điều chỉnh split hay cổ tức (spec 2026-10-05-sharadar-standardize §5). Hệ số điều
+      chỉnh là việc của curated, dựng từ sự kiện split. Khoá (security_id, trade_date,
+      known_from). Danh sách ngày giao dịch dựng từ bảng này (qua macro trading_days()). Điểm thời gian: observation (S9).
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns: [security_id, trade_date, known_from]
+    columns:
+      - name: security_id
+        description: FK tới std_pd_security.
+        data_tests:
+          - not_null
+          - relationships:
+              to: ref('std_pd_security')
+              field: security_id
+      - name: trade_date
+        data_tests: [not_null]
+      - name: raw_open
+        description: Giá mở cửa nền thô = split_adj_open của Sharadar chia cho (split_adj_close / raw_close) cùng ngày.
+      - name: raw_high
+        description: Giá cao nhất nền thô.
+      - name: raw_low
+        description: Giá thấp nhất nền thô.
+      - name: raw_close
+        description: raw_close của Sharadar.
+        data_tests: [not_null]
+      - name: raw_volume
+        description: Khối lượng nền thô = volume của Sharadar nhân (split_adj_close / raw_close) cùng ngày.
+      - name: vendor_adjusted_close
+        description: >
+          close của Sharadar (đã điều chỉnh split và cổ tức), giữ nguyên. Chỉ dùng làm oracle
+          cho close của curated; không nằm trong fingerprint của chuỗi phiên bản.
+      - name: source_run_date
+        data_tests: [not_null]
+      - name: known_from
+        description: >
+          Ngày phiên bản này được biết; bản đầu là trade_date. D14 (làm tròn
+          ngày giao dịch) không áp dụng ở đây — known_from LÀ trade_date, tự nó
+          đã luôn là một ngày giao dịch; join vào bảng tra sẽ là no-op theo cấu
+          trúc.
+        data_tests: [not_null]
+      - name: known_from_basis
+        description: >
+          Nguồn gốc của known_from Ở TỪNG DÒNG. 'business_date' = lấy từ mốc thời
+          gian nghiệp vụ (ngày SEC chấp nhận, ngày ex-dividend...). 'system_time' =
+          lấy từ run_date, tức thời điểm pipeline của ta bắt được, nên nó MANG
+          trọn độ trễ ingest. pit_basis là nhãn cấp bảng và không phân biệt được
+          hai ca này -- mọi bản đính chính (V2+) đều là 'system_time'.
+        data_tests:
+          - not_null
+          - accepted_values:
+              values: ['business_date', 'system_time']
+
+  - name: std_tx_insider_transaction_type
+    description: >
+      Insider Transaction Type dimension (tx area): bảng tra cứu, một dòng cho mỗi mã giao dịch
+      của Form 3 / 4 / 5. Nguồn seed_sec_transaction_code. Đây là nửa danh mục của khái niệm
+      "Insider Transaction"; dữ kiện nằm ở std_tx_insider_transaction.
+    columns:
+      - name: transaction_code
+        description: PK. Mã một chữ cái của SEC.
+        data_tests: [not_null, unique]
+      - name: description
+        data_tests: [not_null]
+      - name: category
+        data_tests: [not_null]
+  - name: std_tx_insider_transaction
+    description: >
+      Insider Transaction (tx area): một dòng cho mỗi dòng của một hồ sơ Form 3 / 4 / 5. Nguồn
+      raw_sharadar_insiders. Khoá (security_id, filing_date, form_type, insider_key, row_number,
+      known_from). S6: bỏ owner_name khỏi bảng giao dịch. Giá và số cổ phiếu là số như đã nộp,
+      không quy đổi split. Dòng không có transaction_code là dòng báo số nắm giữ. Spec
+      docs/superpowers/specs/2026-10-05-sharadar-standardize-design.md §6.1. Điểm thời gian: filing (S9).
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns: [security_id, filing_date, form_type, insider_key, row_number, known_from]
+    columns:
+      - name: security_id
+        description: Chứng khoán của công ty phát hành. FK tới std_pd_security.security_id.
+        data_tests:
+          - not_null
+          - relationships:
+              to: ref('std_pd_security')
+              field: security_id
+      - name: filing_date
+        description: Ngày nộp hồ sơ (cột date của Sharadar), chưa làm tròn tới ngày giao dịch.
+        data_tests: [not_null]
+      - name: form_type
+        description: 3, 4, 5, hoặc 'RESTATED - 3 / 4 / 5' cho hồ sơ sửa.
+        data_tests: [not_null]
+      - name: row_number
+        description: Số thứ tự dòng trong hồ sơ của một người nộp một ngày (rownum của Sharadar).
+        data_tests: [not_null]
+      - name: insider_key
+        description: FK tới std_ip_corporate_insider.insider_key.
+        data_tests:
+          - not_null
+          - relationships:
+              to: ref('std_ip_corporate_insider')
+              field: insider_key
+      - name: transaction_code
+        description: Mã giao dịch của SEC; null ở dòng báo số nắm giữ. FK tới std_tx_insider_transaction_type.
+        data_tests:
+          - relationships:
+              to: ref('std_tx_insider_transaction_type')
+              field: transaction_code
+      - name: transaction_date
+        description: >
+          Ngày giao dịch. KHÔNG phải known_from: thị trường chỉ biết từ ngày nộp.
+      - name: security_ad_code
+        description: >
+          D / DA / DD (phái sinh: không giao dịch / mua / bán) hoặc N / NA / ND (không phái sinh).
+        data_tests:
+          - not_null
+          - accepted_values:
+              values: ['D', 'DA', 'DD', 'N', 'NA', 'ND']
+      - name: transaction_shares
+        description: Số cổ phiếu giao dịch như đã nộp; âm là bán / chuyển đi.
+      - name: transaction_price_per_share
+        description: Giá mỗi cổ phiếu như đã nộp (không chia split hồi tố).
+      - name: source_run_date
+        description: Ngày chạy raw sinh ra phiên bản này.
+        data_tests: [not_null]
+      - name: known_from
+        description: >
+          Ngày sớm nhất một backtest được phép nhìn thấy dòng này; ngày nộp đẩy tới ngày giao dịch kế tiếp.
+          Transaction time: ta biết được giá trị này từ ngày nào.
+          Truy vấn as-of ngày d chỉ đọc dòng known_from <= d.
+        data_tests: [not_null]
+      - name: known_from_basis
+        description: >
+          Nguồn gốc của known_from Ở TỪNG DÒNG. 'business_date' = known_from lấy từ ngày nộp. 'system_time' =
+          lấy từ run_date, tức thời điểm pipeline của ta bắt được (một lần nạp sau đó đổi nội dung của cùng một dòng hồ sơ),
+          nên nó MANG trọn độ trễ ingest. pit_basis là nhãn cấp bảng và không phân biệt được
+          hai ca này -- mọi bản đính chính (V2+) đều là 'system_time' kể cả ở bảng khai pit_basis='filing'.
+        data_tests:
+          - not_null
+          - accepted_values:
+              values: ['business_date', 'system_time']
+
+  - name: std_tx_alpaca_daily_bar
+    description: >
+      Bar ngày cổ phiếu Mỹ feed SIP từ Alpaca Market Data API (S1, Q7, C-07), lưu nguyên bar Alpaca (OHLCV, raw_vwap, trade_count).
+      Ghép về security_id qua std_pd_security, std_ev_symbol_change_event và std_tx_daily_price_bar (giá khớp trong vòng 0,5%).
+      Khoá (security_id, trade_date, known_from). Tỉ số vwap/close chuyển lên tính ở __fam_vwap. Điểm thời gian: observation (S9).
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns: [security_id, trade_date, known_from]
+    columns:
+      - name: security_id
+        description: FK tới std_pd_security.
+        data_tests:
+          - not_null
+          - relationships:
+              to: ref('std_pd_security')
+              field: security_id
+      - name: trade_date
+        data_tests: [not_null]
+      - name: vendor_symbol
+        description: Mã Alpaca đã khớp với mã Sharadar (hoặc mã lịch sử / mã rút gọn).
+        data_tests: [not_null]
+      - name: raw_open
+        data_tests: [not_null]
+      - name: raw_high
+        data_tests: [not_null]
+      - name: raw_low
+        data_tests: [not_null]
+      - name: raw_close
+        data_tests: [not_null]
+      - name: raw_volume
+        data_tests: [not_null]
+      - name: raw_vwap
+        data_tests: [not_null]
+      - name: trade_count
+        description: Số giao dịch trong phiên (Alpaca trade_count).
+        data_tests: [not_null]
+      - name: source_run_date
+        description: run_date của bản ghi raw_alpaca_daily_bars mới nhất được chọn.
+        data_tests: [not_null]
+      - name: known_from
+        description: Ngày phiên bản này được biết; bản đầu là trade_date.
+        data_tests: [not_null]
+      - name: known_from_basis
+        description: Nguồn gốc của known_from ở từng dòng ('business_date' hoặc 'system_time').
+        data_tests:
+          - not_null
+          - accepted_values:
+              values: ['business_date', 'system_time']
+
