@@ -1,0 +1,238 @@
+fields:
+  - {field: open,        kind: passthrough, model: std_tx_daily_price_bar, column: raw_open}
+  - {field: high,        kind: passthrough, model: std_tx_daily_price_bar, column: raw_high}
+  - {field: low,         kind: passthrough, model: std_tx_daily_price_bar, column: raw_low}
+  - {field: close,       kind: passthrough, model: std_tx_daily_price_bar, column: raw_close}
+  - {field: volume,      kind: passthrough, model: std_tx_daily_price_bar, column: raw_volume}
+  - {field: raw_open,   kind: passthrough, model: std_tx_daily_price_bar, column: raw_open}
+  - {field: raw_high,   kind: passthrough, model: std_tx_daily_price_bar, column: raw_high}
+  - {field: raw_low,    kind: passthrough, model: std_tx_daily_price_bar, column: raw_low}
+  - {field: raw_close,  kind: passthrough, model: std_tx_daily_price_bar, column: raw_close}
+  - {field: raw_volume, kind: passthrough, model: std_tx_daily_price_bar, column: raw_volume}
+  - {field: raw_vwap,   kind: derived, expression: "coalesce(raw_close * vwap_to_close, (raw_high + raw_low + raw_close) / 3)", oracle: none, authority: "VWAP ngày chưa điều chỉnh; nguồn Alpaca SIP (C-07)"}
+  - {field: typical_price, kind: derived, expression: "(raw_high + raw_low + raw_close) / 3", oracle: none, authority: "Giá trị thấy trong chính ngày đó (spec 2026-10-13-price-basis-as-of-date §3.3); engine quy về nền của ngày đang tính theo basis.price"}
+  - {field: num_trades,    kind: passthrough, model: std_tx_alpaca_daily_bar, column: trade_count}
+  - {field: split,             kind: derived, expression: "numerator / denominator tại ngày giao dịch hiệu lực, 1 ngày khác", oracle: none, authority: "Đo trên BRAIN R12-01, R22-08 (docs/engine-parity/causes.md)"}
+  - {field: dividend,          kind: derived, expression: "sum(dividend) tại ngày giao dịch hiệu lực, 0 ngày khác; không gồm spinoff", oracle: none, authority: "Đo trên BRAIN C-10 (docs/engine-parity/causes.md)"}
+  - {field: vwap,              kind: derived, expression: "coalesce(raw_close * vwap_to_close, (raw_high + raw_low + raw_close) / 3)", oracle: none, authority: "BRAIN Available Market Data -- vwap; nguồn Alpaca SIP (C-07)"}
+
+
+  - {field: returns,           kind: derived, expression: "close / prev_close - 1", oracle: none}
+  - {field: log_return,        kind: derived, expression: "ln(close / prev_close)", oracle: none}
+  - {field: dollar_volume,     kind: derived, expression: "raw_close * raw_volume", oracle: none}
+  - {field: market_cap,        kind: derived, expression: "raw_close * shares_outstanding", oracle: vendor_reference, authority: "close thô nhân số cổ phiếu trên bìa báo cáo, nền split của ngày (spec 2026-10-05-sharadar-curated-catalog §5.3)"}
+  - {field: cap,               kind: derived, expression: "market_cap / 1e6", oracle: none, authority: "BRAIN Available Market Data -- cap tính bằng triệu"}
+  - {field: amplitude,         kind: derived, expression: "(high - low) / prev_close", oracle: none, authority: "prev_close là lag(close); trộn high/low thô với prev_close đã chuẩn hoá sẽ tạo cú giả qua ranh giới split, cùng loại lỗi returns (spec §5.3)"}
+  - {field: gap_pct,           kind: derived, expression: "(open - prev_close) / prev_close", oracle: none, authority: "prev_close là lag(close); trộn open thô với prev_close đã chuẩn hoá sẽ tạo cú giả qua ranh giới split, cùng loại lỗi returns (spec §5.3)"}
+  - {field: prev_close,        kind: derived, expression: "raw_close hôm trước quy về nền hôm nay: lag(raw_close) * G[d-1] / G[d]", oracle: none, authority: "spec 2026-10-13-price-basis-as-of-date §3.3"}
+  - {field: adv20,             kind: derived, expression: "avg(raw_volume quy về nền split của ngày đó) over 20 ngày giao dịch, NULL khi chưa đủ 20 quan sát", oracle: none, authority: "BRAIN Available Market Data -- average daily volume in past 20 days; spec 2026-10-13-price-basis-as-of-date §3.3"}
+  - {field: sharesout,         kind: derived, expression: "shares_outstanding / 1e6", oracle: none, authority: "BRAIN Available Market Data -- sharesout tính bằng triệu"}
+
+
+
+  - {field: revenue,           kind: passthrough, model: std_ac_income_statement, column: revenue}
+  - {field: cogs,              kind: passthrough, model: std_ac_income_statement, column: cost_of_revenue}
+  - {field: gross_profit,      kind: passthrough, model: std_ac_income_statement, column: gross_profit}
+  - {field: rd_expense,        kind: passthrough, model: std_ac_income_statement, column: research_and_development_expenses}
+  - {field: sga_expense,       kind: passthrough, model: std_ac_income_statement, column: selling_general_and_administrative_expenses}
+  - {field: operating_income,  kind: passthrough, model: std_ac_income_statement, column: operating_income}
+  - {field: interest_expense,  kind: passthrough, model: std_ac_income_statement, column: interest_expense}
+  - {field: pretax_income,     kind: passthrough, model: std_ac_income_statement, column: income_before_tax}
+  - {field: income_tax,        kind: passthrough, model: std_ac_income_statement, column: income_tax_expense}
+  - {field: net_income,        kind: passthrough, model: std_ac_income_statement, column: net_income_consolidated}
+  - {field: net_income_common, kind: passthrough, model: std_ac_income_statement, column: net_income_common}
+  - {field: ebitda,            kind: passthrough, model: std_ac_income_statement, column: ebitda}
+  - {field: depreciation,      kind: passthrough, model: std_ac_cash_flow_statement, column: depreciation_and_amortization}
+  - {field: eps_basic,         kind: derived, expression: "eps_basic quy về nền split của ngày (x * S(ngày kết kỳ) / S(ngày))", oracle: none, authority: "Số công ty báo cáo; nền split theo Plan 3A"}
+  - {field: eps_diluted,       kind: derived, expression: "eps_diluted quy về nền split của ngày (x * S(ngày kết kỳ) / S(ngày))", oracle: none, authority: "Số công ty báo cáo; nền split theo Plan 3A"}
+  - {field: shares_basic,      kind: derived, expression: "weighted_average_shs_out quy về nền split của ngày (n / S(ngày kết kỳ) * S(ngày))", oracle: none}
+  - {field: shares_diluted,    kind: derived, expression: "weighted_average_shs_out_dil quy về nền split của ngày (n / S(ngày kết kỳ) * S(ngày))", oracle: none}
+  - {field: total_assets,         kind: passthrough, model: std_ac_balance_sheet_statement, column: total_assets}
+  - {field: current_assets,       kind: passthrough, model: std_ac_balance_sheet_statement, column: current_assets}
+  - {field: cash_equivalents,     kind: derived, expression: "cash_and_equivalents + coalesce(investments_current, 0)", oracle: none}
+  - {field: receivables,          kind: passthrough, model: std_ac_balance_sheet_statement, column: receivables}
+  - {field: inventories,          kind: passthrough, model: std_ac_balance_sheet_statement, column: inventory}
+  - {field: non_current_assets,   kind: passthrough, model: std_ac_balance_sheet_statement, column: non_current_assets}
+  - {field: pp_and_e,             kind: passthrough, model: std_ac_balance_sheet_statement, column: property_plant_equipment_net}
+  - {field: intangibles,          kind: passthrough, model: std_ac_balance_sheet_statement, column: goodwill_and_intangibles}
+  - {field: total_liabilities,    kind: passthrough, model: std_ac_balance_sheet_statement, column: total_liabilities}
+  - {field: current_liabilities,  kind: passthrough, model: std_ac_balance_sheet_statement, column: current_liabilities}
+  - {field: accounts_payable,     kind: passthrough, model: std_ac_balance_sheet_statement, column: payables}
+  - {field: short_term_debt,      kind: passthrough, model: std_ac_balance_sheet_statement, column: debt_current}
+  - {field: long_term_debt,       kind: passthrough, model: std_ac_balance_sheet_statement, column: debt_non_current}
+  - {field: total_equity,         kind: passthrough, model: std_ac_balance_sheet_statement, column: equity_parent}
+  - {field: common_equity,        kind: passthrough, model: std_ac_balance_sheet_statement, column: equity_parent}
+  - {field: retained_earnings,    kind: passthrough, model: std_ac_balance_sheet_statement, column: retained_earnings}
+  - {field: shares_outstanding,   kind: derived, expression: "outstanding_shares quy về nền split của ngày (n / S(ngày nộp) * S(ngày))", oracle: none, authority: "std_pd_share_count_observation, nối theo cik"}
+  - {field: cfo,                     kind: passthrough, model: std_ac_cash_flow_statement, column: operating_cash_flow}
+  - {field: cfi,                     kind: passthrough, model: std_ac_cash_flow_statement, column: investing_cash_flow}
+  - {field: cff,                     kind: passthrough, model: std_ac_cash_flow_statement, column: financing_cash_flow}
+  - {field: capex,                   kind: passthrough, model: std_ac_cash_flow_statement, column: capital_expenditure}
+  - {field: depreciation_cf,         kind: passthrough, model: std_ac_cash_flow_statement, column: depreciation_and_amortization}
+  - {field: stock_based_comp,        kind: passthrough, model: std_ac_cash_flow_statement, column: stock_based_compensation}
+  - {field: dividends_paid,          kind: passthrough, model: std_ac_cash_flow_statement, column: dividends_paid}
+  - {field: net_change_cash,         kind: passthrough, model: std_ac_cash_flow_statement, column: net_change_in_cash}
+  - {field: free_cash_flow,          kind: derived, expression: "operating_cash_flow + capital_expenditure", oracle: vendor_reference, authority: "capex ròng có dấu của Sharadar; đúng định nghĩa fcf của nhà cung cấp"}
+  - {field: operating_expense,       kind: passthrough, model: std_ac_income_statement, column: operating_expenses}
+  - {field: ebit,                    kind: passthrough, model: std_ac_income_statement, column: ebit}
+  - {field: non_current_liabilities, kind: passthrough, model: std_ac_balance_sheet_statement, column: non_current_liabilities}
+  - {field: income_before_extraordinary, kind: derived, expression: "net_income - coalesce(net_income_from_discontinued_operations, 0)", oracle: none, authority: "Lợi nhuận trước khoản bất thường; SF1 netinc - netincdis (spec 2026-10-26 §4.1)"}
+  - {field: cash,                    kind: passthrough, model: std_ac_balance_sheet_statement, column: cash_and_equivalents}
+  - {field: sales_per_share,         kind: derived, expression: "revenue / shares_basic (cả hai ở nền split của ngày)", oracle: none, authority: "spec 2026-10-26 §4.1; quy về nền split của ngày như book_value_per_share"}
+
+
+  - {field: vendor_sector,   kind: passthrough, model: std_gr_sector, column: sector}
+  - {field: vendor_industry, kind: passthrough, model: std_gr_industry, column: industry}
+  - {field: market,          kind: derived, expression: "hằng 'US'", oracle: none, authority: "Mọi chứng khoán của nguồn hiện tại niêm yết ở Mỹ"}
+  - {field: exchange,        kind: passthrough, model: std_ar_listing, column: exchange_code}
+  - {field: country,         kind: passthrough, model: std_ip_legal_entity_version, column: country_code}
+  - {field: sector,          kind: passthrough, model: std_gr_sector, column: sector}
+  - {field: industry,        kind: passthrough, model: std_ip_legal_entity_version, column: fama_industry}
+  - {field: fama_industry,   kind: passthrough, model: std_ip_legal_entity_version, column: fama_industry}
+
+
+  - {field: fed_funds_rate,       kind: derived, expression: "observation_value where series_id = 'DFF'", oracle: none}
+  - {field: sofr,                 kind: derived, expression: "observation_value where series_id = 'SOFR'", oracle: none}
+  - {field: us_cpi_all,           kind: derived, expression: "observation_value where series_id = 'CPIAUCSL'", oracle: none}
+  - {field: us_cpi_core,          kind: derived, expression: "observation_value where series_id = 'CPILFESL'", oracle: none}
+  - {field: us_pce,               kind: derived, expression: "observation_value where series_id = 'PCEPI'", oracle: none}
+  - {field: us_pce_core,          kind: derived, expression: "observation_value where series_id = 'PCEPILFE'", oracle: none}
+  - {field: us_ppi,               kind: derived, expression: "observation_value where series_id = 'PPIACO'", oracle: none}
+  - {field: us_gdp_nominal,       kind: derived, expression: "observation_value where series_id = 'GDP'", oracle: none}
+  - {field: us_gdp_real_growth,   kind: derived, expression: "observation_value where series_id = 'A191RL1Q225SBEA'", oracle: none}
+  - {field: us_unemployment,      kind: derived, expression: "observation_value where series_id = 'UNRATE'", oracle: none}
+  - {field: us_nonfarm_payroll,   kind: derived, expression: "observation_value where series_id = 'PAYEMS'", oracle: none}
+  - {field: us_initial_claims,    kind: derived, expression: "observation_value where series_id = 'ICSA'", oracle: none}
+  - {field: us_retail_sales,      kind: derived, expression: "observation_value where series_id = 'RSAFS'", oracle: none}
+  - {field: yield_1m,             kind: derived, expression: "observation_value where series_id = 'DGS1MO'", oracle: none}
+  - {field: yield_3m,             kind: derived, expression: "observation_value where series_id = 'DGS3MO'", oracle: none}
+  - {field: yield_2y,             kind: derived, expression: "observation_value where series_id = 'DGS2'", oracle: none}
+  - {field: yield_5y,             kind: derived, expression: "observation_value where series_id = 'DGS5'", oracle: none}
+  - {field: yield_10y,            kind: derived, expression: "observation_value where series_id = 'DGS10'", oracle: none}
+  - {field: yield_30y,            kind: derived, expression: "observation_value where series_id = 'DGS30'", oracle: none}
+  - {field: credit_spread_hy,     kind: derived, expression: "observation_value where series_id = 'BAMLH0A0HYM2'", oracle: none}
+  - {field: credit_spread_ig,     kind: derived, expression: "observation_value where series_id = 'BAMLC0A0CM'", oracle: none}
+  - {field: vix,                  kind: derived, expression: "observation_value where series_id = 'VIXCLS'", oracle: none}
+  - {field: sp500_index,          kind: derived, expression: "observation_value where series_id = 'SP500'", oracle: none}
+  - {field: dollar_index_dxy,     kind: derived, expression: "observation_value where series_id = 'DTWEXBGS'", oracle: none}
+
+
+  - {field: pe_ratio,                      kind: derived, expression: "close / eps_diluted_ttm", oracle: none, authority: "close CHƯA điều chỉnh + giữ diluted (spec 2026-08-27 §3.1); adj_close của catalog là sai hệ quy chiếu"}
+  - {field: pb_ratio,                      kind: derived, expression: "market_cap / common_equity", oracle: none}
+  - {field: ps_ratio,                      kind: derived, expression: "market_cap / revenue_ttm", oracle: none}
+  - {field: total_debt,                    kind: derived, expression: "short_term_debt + long_term_debt", oracle: none}
+  - {field: net_debt,                      kind: derived, expression: "total_debt - cash_equivalents", oracle: none}
+  - {field: enterprise_value,              kind: derived, expression: "market_cap + net_debt", oracle: none}
+  - {field: ev_ebitda,                     kind: derived, expression: "enterprise_value / ebitda_ttm", oracle: none}
+  - {field: ev_ebit,                       kind: derived, expression: "enterprise_value / ebit_ttm", oracle: none}
+  - {field: ev_sales,                      kind: derived, expression: "enterprise_value / revenue_ttm", oracle: none}
+  - {field: ev_fcf,                        kind: derived, expression: "enterprise_value / free_cash_flow_ttm", oracle: none}
+  - {field: price_to_fcf,                  kind: derived, expression: "market_cap / free_cash_flow_ttm", oracle: none}
+  - {field: price_to_cfo,                  kind: derived, expression: "market_cap / cfo_ttm", oracle: none}
+  - {field: book_value_per_share,          kind: derived, expression: "common_equity / shares_basic", oracle: none}
+
+  - {field: gross_margin,                  kind: derived, expression: "gross_profit / revenue", oracle: none}
+  - {field: operating_margin,              kind: derived, expression: "operating_income / revenue", oracle: none}
+  - {field: ebitda_margin,                 kind: derived, expression: "ebitda / revenue", oracle: none}
+  - {field: net_margin,                    kind: derived, expression: "net_income / revenue", oracle: none}
+  - {field: net_margin_common,             kind: derived, expression: "net_income_common / revenue", oracle: none}
+  - {field: fcf_margin,                    kind: derived, expression: "(cfo + capex) / revenue", oracle: none}
+  - {field: rd_intensity,                  kind: derived, expression: "rd_expense / revenue", oracle: none}
+  - {field: sga_intensity,                 kind: derived, expression: "sga_expense / revenue", oracle: none}
+  - {field: tax_rate_effective,            kind: derived, expression: "income_tax / pretax_income", oracle: none}
+  - {field: interest_burden,               kind: derived, expression: "pretax_income / operating_income", oracle: none}
+
+  - {field: roe,                           kind: derived, expression: "net_income_ttm / avg_common_equity", oracle: none}
+  - {field: roa,                           kind: derived, expression: "net_income_ttm / avg_total_assets", oracle: none}
+  - {field: roic,                          kind: derived, expression: "nopat / avg_invested_capital", oracle: none}
+  - {field: nopat,                         kind: derived, expression: "ebit_ttm * (1 - tax_rate_effective)", oracle: none, authority: "ebit_ttm chứ không phải operating_income (spec 2026-08-27 §3.4)"}
+  - {field: invested_capital,              kind: derived, expression: "total_equity + total_debt - cash_equivalents", oracle: none}
+  - {field: roce,                          kind: derived, expression: "ebit_ttm / avg(total_assets - current_liabilities)", oracle: none}
+  - {field: gross_profit_on_assets,        kind: derived, expression: "gross_profit_ttm / avg_total_assets", oracle: none}
+
+  - {field: debt_to_equity,                kind: derived, expression: "total_debt / common_equity", oracle: none}
+  - {field: debt_to_assets,                kind: derived, expression: "total_debt / total_assets", oracle: none}
+  - {field: net_debt_to_ebitda,            kind: derived, expression: "net_debt / ebitda_ttm", oracle: none}
+  - {field: net_debt_to_equity,            kind: derived, expression: "net_debt / common_equity", oracle: none}
+  - {field: interest_coverage,             kind: derived, expression: "ebit_ttm / abs(interest_expense_ttm)", oracle: none}
+  - {field: equity_multiplier,             kind: derived, expression: "total_assets / common_equity", oracle: none}
+  - {field: altman_z_score,                kind: derived, expression: "1.2*wc/ta + 1.4*re/ta + 3.3*ebit_ttm/ta + 0.6*mcap/tl + 1.0*revenue_ttm/ta, NULL nếu vendor_sector = 'Financial Services'", oracle: none, authority: "loại công ty tài chính (spec 2026-07-28 :772); X3/X5 phải dùng _ttm"}
+
+  - {field: current_ratio,                 kind: derived, expression: "current_assets / current_liabilities", oracle: none}
+  - {field: quick_ratio,                   kind: derived, expression: "(current_assets - inventories) / current_liabilities", oracle: none}
+  - {field: cash_ratio,                    kind: derived, expression: "cash_only / current_liabilities", oracle: none, authority: "cash_only, KHÔNG cash_equivalents (đã gồm short_term_investments) -- spec 2026-08-27 §3.4b"}
+  - {field: working_capital,               kind: derived, expression: "current_assets - current_liabilities", oracle: none}
+  - {field: working_capital_to_assets,     kind: derived, expression: "working_capital / total_assets", oracle: none}
+
+  - {field: asset_turnover,                kind: derived, expression: "revenue_ttm / avg_total_assets", oracle: none}
+  - {field: inventory_turnover,            kind: derived, expression: "cogs_ttm / avg_inventories", oracle: none}
+  - {field: receivables_turnover,          kind: derived, expression: "revenue_ttm / avg_receivables", oracle: none}
+  - {field: payables_turnover,             kind: derived, expression: "cogs_ttm / avg_accounts_payable", oracle: none}
+  - {field: days_inventory_outstanding,    kind: derived, expression: "365 / inventory_turnover", oracle: none}
+  - {field: days_sales_outstanding,        kind: derived, expression: "365 / receivables_turnover", oracle: none}
+  - {field: days_payable_outstanding,      kind: derived, expression: "365 / payables_turnover", oracle: none}
+  - {field: cash_conversion_cycle,         kind: derived, expression: "days_sales_outstanding + days_inventory_outstanding - days_payable_outstanding", oracle: none}
+  - {field: fixed_asset_turnover,          kind: derived, expression: "revenue_ttm / avg_pp_and_e", oracle: none}
+
+  - {field: revenue_growth_yoy,            kind: derived, expression: "revenue[Q] / revenue[Q-4] - 1", oracle: none}
+  - {field: revenue_growth_qoq,            kind: derived, expression: "revenue[Q] / revenue[Q-1] - 1", oracle: none}
+  - {field: gross_profit_growth_yoy,       kind: derived, expression: "gross_profit[Q] / gross_profit[Q-4] - 1", oracle: none}
+  - {field: net_income_growth_yoy,         kind: derived, expression: "net_income[Q] / net_income[Q-4] - 1", oracle: none}
+  - {field: eps_growth_yoy,                kind: derived, expression: "eps_diluted[Q] / eps_diluted[Q-4] - 1", oracle: none}
+  - {field: ebitda_growth_yoy,             kind: derived, expression: "ebitda[Q] / ebitda[Q-4] - 1", oracle: none}
+  - {field: fcf_growth_yoy,                kind: derived, expression: "free_cash_flow[Q] / free_cash_flow[Q-4] - 1", oracle: none}
+  - {field: total_assets_growth_yoy,       kind: derived, expression: "total_assets[Q] / total_assets[Q-4] - 1", oracle: none}
+  - {field: shares_growth_yoy,             kind: derived, expression: "shares_diluted[Q] / shares_diluted[Q-4] - 1", oracle: none}
+
+  - {field: cfo_to_net_income,             kind: derived, expression: "cfo / net_income", oracle: none}
+  - {field: accruals_ratio,                kind: derived, expression: "(net_income_ttm - cfo_ttm) / avg_total_assets", oracle: none, authority: "tử số phải dùng _ttm để cùng grain với mẫu số TTM-average, cùng nguyên lý altman_z_score X3/X5 -- sửa trong review toàn nhánh cuối plan, 2026-08-27"}
+  - {field: fcf_to_earnings,               kind: derived, expression: "free_cash_flow / net_income", oracle: none}
+  - {field: capex_to_revenue,              kind: derived, expression: "abs(capex) / revenue", oracle: none}
+  - {field: capex_to_depreciation,         kind: derived, expression: "abs(capex) / depreciation_cf", oracle: none}
+  - {field: stock_comp_to_revenue,         kind: derived, expression: "stock_based_comp / revenue", oracle: none}
+
+  - {field: standardized_unexpected_earnings, kind: derived, expression: "(eps[Q] - eps[Q-4]) / stddev(eps[q] - eps[q-4], 8) trên eps_diluted của báo cáo quý, nền split chung", oracle: none, authority: "Thời điểm biết là ngày nộp 10-Q/10-K (D4)"}
+
+
+  - {field: historical_volatility_10,  kind: derived, expression: "stddev_samp(r[e], e in C(d,10)) * sqrt(252)", oracle: none, authority: "spec 2026-10-26-wq-coverable-fields §4.2"}
+  - {field: historical_volatility_20,  kind: derived, expression: "stddev_samp(r[e], e in C(d,20)) * sqrt(252)", oracle: none, authority: "spec 2026-10-26-wq-coverable-fields §4.2"}
+  - {field: historical_volatility_30,  kind: derived, expression: "stddev_samp(r[e], e in C(d,30)) * sqrt(252)", oracle: none, authority: "spec 2026-10-26-wq-coverable-fields §4.2"}
+  - {field: historical_volatility_60,  kind: derived, expression: "stddev_samp(r[e], e in C(d,60)) * sqrt(252)", oracle: none, authority: "spec 2026-10-26-wq-coverable-fields §4.2"}
+  - {field: historical_volatility_90,  kind: derived, expression: "stddev_samp(r[e], e in C(d,90)) * sqrt(252)", oracle: none, authority: "spec 2026-10-26-wq-coverable-fields §4.2"}
+  - {field: historical_volatility_120, kind: derived, expression: "stddev_samp(r[e], e in C(d,120)) * sqrt(252)", oracle: none, authority: "spec 2026-10-26-wq-coverable-fields §4.2"}
+  - {field: historical_volatility_150, kind: derived, expression: "stddev_samp(r[e], e in C(d,150)) * sqrt(252)", oracle: none, authority: "spec 2026-10-26-wq-coverable-fields §4.2"}
+  - {field: historical_volatility_180, kind: derived, expression: "stddev_samp(r[e], e in C(d,180)) * sqrt(252)", oracle: none, authority: "spec 2026-10-26-wq-coverable-fields §4.2"}
+
+  - {field: parkinson_volatility_10,   kind: derived, expression: "sqrt(avg(ln(H[e]/L[e])^2) / (4*ln(2))) * sqrt(252) trên e in C(d,10), H>0, L>0, H>=L", oracle: none, authority: "spec 2026-10-26-wq-coverable-fields §4.2"}
+  - {field: parkinson_volatility_20,   kind: derived, expression: "sqrt(avg(ln(H[e]/L[e])^2) / (4*ln(2))) * sqrt(252) trên e in C(d,20), H>0, L>0, H>=L", oracle: none, authority: "spec 2026-10-26-wq-coverable-fields §4.2"}
+  - {field: parkinson_volatility_30,   kind: derived, expression: "sqrt(avg(ln(H[e]/L[e])^2) / (4*ln(2))) * sqrt(252) trên e in C(d,30), H>0, L>0, H>=L", oracle: none, authority: "spec 2026-10-26-wq-coverable-fields §4.2"}
+  - {field: parkinson_volatility_60,   kind: derived, expression: "sqrt(avg(ln(H[e]/L[e])^2) / (4*ln(2))) * sqrt(252) trên e in C(d,60), H>0, L>0, H>=L", oracle: none, authority: "spec 2026-10-26-wq-coverable-fields §4.2"}
+  - {field: parkinson_volatility_90,   kind: derived, expression: "sqrt(avg(ln(H[e]/L[e])^2) / (4*ln(2))) * sqrt(252) trên e in C(d,90), H>0, L>0, H>=L", oracle: none, authority: "spec 2026-10-26-wq-coverable-fields §4.2"}
+  - {field: parkinson_volatility_120,  kind: derived, expression: "sqrt(avg(ln(H[e]/L[e])^2) / (4*ln(2))) * sqrt(252) trên e in C(d,120), H>0, L>0, H>=L", oracle: none, authority: "spec 2026-10-26-wq-coverable-fields §4.2"}
+  - {field: parkinson_volatility_150,  kind: derived, expression: "sqrt(avg(ln(H[e]/L[e])^2) / (4*ln(2))) * sqrt(252) trên e in C(d,150), H>0, L>0, H>=L", oracle: none, authority: "spec 2026-10-26-wq-coverable-fields §4.2"}
+  - {field: parkinson_volatility_180,  kind: derived, expression: "sqrt(avg(ln(H[e]/L[e])^2) / (4*ln(2))) * sqrt(252) trên e in C(d,180), H>0, L>0, H>=L", oracle: none, authority: "spec 2026-10-26-wq-coverable-fields §4.2"}
+
+  - {field: beta_last_30_days_spy,     kind: derived, expression: "cov(r, m) / var(m) trên các cặp hợp lệ thuộc C(d,30)", oracle: none, authority: "spec 2026-10-26-wq-coverable-fields §4.2"}
+  - {field: beta_last_60_days_spy,     kind: derived, expression: "cov(r, m) / var(m) trên các cặp hợp lệ thuộc C(d,60)", oracle: none, authority: "spec 2026-10-26-wq-coverable-fields §4.2"}
+  - {field: beta_last_90_days_spy,     kind: derived, expression: "cov(r, m) / var(m) trên các cặp hợp lệ thuộc C(d,90)", oracle: none, authority: "spec 2026-10-26-wq-coverable-fields §4.2"}
+  - {field: beta_last_360_days_spy,    kind: derived, expression: "cov(r, m) / var(m) trên các cặp hợp lệ thuộc C(d,360)", oracle: none, authority: "spec 2026-10-26-wq-coverable-fields §4.2"}
+
+  - {field: correlation_last_30_days_spy,  kind: derived, expression: "cov(r, m) / (sigma_r * sigma_m) trên cùng tập cặp thuộc C(d,30)", oracle: none, authority: "spec 2026-10-26-wq-coverable-fields §4.2"}
+  - {field: correlation_last_60_days_spy,  kind: derived, expression: "cov(r, m) / (sigma_r * sigma_m) trên cùng tập cặp thuộc C(d,60)", oracle: none, authority: "spec 2026-10-26-wq-coverable-fields §4.2"}
+  - {field: correlation_last_360_days_spy, kind: derived, expression: "cov(r, m) / (sigma_r * sigma_m) trên cùng tập cặp thuộc C(d,360)", oracle: none, authority: "spec 2026-10-26-wq-coverable-fields §4.2"}
+
+  - {field: systematic_risk_last_60_days,  kind: derived, expression: "abs(beta) * sigma_m * sqrt(252) trên C(d,60)", oracle: none, authority: "spec 2026-10-26-wq-coverable-fields §4.2"}
+  - {field: systematic_risk_last_90_days,  kind: derived, expression: "abs(beta) * sigma_m * sqrt(252) trên C(d,90)", oracle: none, authority: "spec 2026-10-26-wq-coverable-fields §4.2"}
+  - {field: systematic_risk_last_360_days, kind: derived, expression: "abs(beta) * sigma_m * sqrt(252) trên C(d,360)", oracle: none, authority: "spec 2026-10-26-wq-coverable-fields §4.2"}
+
+  - {field: unsystematic_risk_last_30_days,  kind: derived, expression: "sqrt(max(sigma_r^2 - beta^2*sigma_m^2, 0)) * sqrt(252) trên C(d,30)", oracle: none, authority: "spec 2026-10-26-wq-coverable-fields §4.2"}
+  - {field: unsystematic_risk_last_60_days,  kind: derived, expression: "sqrt(max(sigma_r^2 - beta^2*sigma_m^2, 0)) * sqrt(252) trên C(d,60)", oracle: none, authority: "spec 2026-10-26-wq-coverable-fields §4.2"}
+  - {field: unsystematic_risk_last_90_days,  kind: derived, expression: "sqrt(max(sigma_r^2 - beta^2*sigma_m^2, 0)) * sqrt(252) trên C(d,90)", oracle: none, authority: "spec 2026-10-26-wq-coverable-fields §4.2"}
+  - {field: unsystematic_risk_last_360_days, kind: derived, expression: "sqrt(max(sigma_r^2 - beta^2*sigma_m^2, 0)) * sqrt(252) trên C(d,360)", oracle: none, authority: "spec 2026-10-26-wq-coverable-fields §4.2"}
+
+  - {field: atr14,                   kind: derived, expression: "trung bình cộng của TR[e] quy về nền d, e in R(d,14); đòi đủ 14 TR non-null", oracle: none, authority: "spec 2026-10-26-wq-coverable-fields §4.2"}
+  - {field: atr_ratio,               kind: derived, expression: "(H[d] - L[d]) / ATR20_prior[d]", oracle: none, authority: "spec 2026-10-26-wq-coverable-fields §4.2"}
+  - {field: adv30,                   kind: derived, expression: "trung bình raw_volume[e] quy về nền split của d, e in R_prior(d,30); đòi đủ 30", oracle: none, authority: "spec 2026-10-26-wq-coverable-fields §4.2"}
+  - {field: volume_sum_252,          kind: derived, expression: "tổng raw_volume[e] quy về nền split của d, e in R(d,252); đòi đủ 252 non-null", oracle: none, authority: "spec 2026-10-26-wq-coverable-fields §4.2"}
+  - {field: adjustment_factor_daily, kind: derived, expression: "G[d_prior] / G[d]", oracle: none, authority: "spec 2026-10-26-wq-coverable-fields §4.2"}
+

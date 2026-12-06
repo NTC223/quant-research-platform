@@ -1,0 +1,14 @@
+area_code: gr
+concepts:
+- name: Sector
+  grain: dimension
+  description: Phân ngành cấp 1 theo cách phân loại của vendor.
+  source_endpoints:
+    sharadar:
+    - tickers
+- name: Industry
+  grain: dimension
+  description: Phân ngành cấp 2 theo cách phân loại của vendor.
+  source_endpoints:
+    sharadar:
+    - tickers

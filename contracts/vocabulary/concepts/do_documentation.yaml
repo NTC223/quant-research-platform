@@ -1,0 +1,8 @@
+area_code: do
+concepts:
+- name: Financial Report Document
+  grain: period_fact
+  description: Bản 10-K dạng tệp tải về, gắn với một kỳ báo cáo.
+  source_endpoints:
+    sharadar:
+    - fundamentals

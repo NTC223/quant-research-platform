@@ -1,0 +1,19 @@
+area_code: ar
+concepts:
+- name: Listing
+  grain: dimension
+  description: 'Việc một chứng khoán được niêm yết trên một sàn, có hiệu lực từ ipoDate
+    đến delistedDate. symbol là khoá của Listing, KHÔNG phải khoá của pháp nhân (luật
+    N1).
+
+    '
+  source_endpoints:
+    sharadar:
+    - fundamentals
+    - tickers
+- name: Index Membership
+  grain: dimension
+  description: Tư cách thành viên của một mã trong một rổ chỉ số, có khoảng hiệu lực.
+  source_endpoints:
+    sharadar:
+    - sp500

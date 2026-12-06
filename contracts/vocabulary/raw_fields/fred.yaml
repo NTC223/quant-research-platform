@@ -1,0 +1,23 @@
+version: 1
+source: fred
+fields:
+- api: fred/series/observations
+  endpoint: series_observations
+  field: date
+  type: date
+  meaning: Ngày quan sát hoặc ngày hiệu lực của điểm dữ liệu vĩ mô.
+- api: fred/series/observations
+  endpoint: series_observations
+  field: realtime_start
+  type: date
+  meaning: Ngày bắt đầu khoảng thời gian vintage mà dữ liệu có hiệu lực (Point-in-Time).
+- api: fred/series/observations
+  endpoint: series_observations
+  field: realtime_end
+  type: date
+  meaning: Ngày kết thúc khoảng thời gian vintage mà dữ liệu có hiệu lực (Point-in-Time).
+- api: fred/series/observations
+  endpoint: series_observations
+  field: value
+  type: string
+  meaning: Giá trị quan sát vĩ mô tại ngày tương ứng (dạng chuỗi, '.' biểu thị dữ liệu thiếu).

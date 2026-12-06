@@ -1,0 +1,96 @@
+dataset: raw_sharadar_actions
+layer: raw
+source: sharadar
+source_endpoint: actions
+target_table: lakehouse.raw.raw_sharadar_actions
+grain: one row per (permaticker, date, action, contraticker, contraname) per version
+  (valid_from_run, valid_to_run)
+payload:
+  format: csv
+columns:
+- name: date
+  source: date
+  type: date
+  nullable: false
+- name: action
+  source: action
+  type: string
+  nullable: false
+- name: ticker
+  source: ticker
+  type: string
+  nullable: false
+- name: name
+  source: name
+  type: string
+  nullable: false
+- name: value
+  source: value
+  type: double
+  nullable: true
+- name: contraticker
+  source: contraticker
+  type: string
+  nullable: false
+- name: contraname
+  source: contraname
+  type: string
+  nullable: false
+metadata_columns:
+- name: source
+  type: string
+  nullable: false
+- name: source_endpoint
+  type: string
+  nullable: false
+- name: requested_at
+  type: timestamp
+  nullable: false
+- name: landing_key
+  type: string
+  nullable: false
+- name: origin_date
+  type: date
+  nullable: false
+- name: permaticker
+  type: bigint
+  nullable: false
+- name: attr_hash
+  type: bigint
+  nullable: false
+- name: load_mode
+  type: string
+  nullable: false
+- name: valid_from_run
+  type: date
+  nullable: false
+- name: valid_to_run
+  type: date
+  nullable: true
+primary_key:
+- date
+- action
+- ticker
+- name
+- contraticker
+- contraname
+scd2:
+  key:
+  - permaticker
+  - date
+  - action
+  - contraticker
+  - contraname
+  origin_column: date
+  volatile_columns:
+  - ticker
+  - name
+  resolve:
+    source_table:
+    - SEP
+    - SFP
+    - SF3B
+    - SF2
+    - SF1
+    date_column: date
+    window: price

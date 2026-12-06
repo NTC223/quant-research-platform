@@ -1,0 +1,68 @@
+area_code: ev
+concepts:
+- name: Corporate Action
+  grain: event
+  description: Concept cha, giữ field chung của bảng actions.
+  source_endpoints:
+    sharadar:
+    - actions
+- name: Stock Split
+  grain: event
+  description: Chia tách hoặc gộp cổ phiếu, biểu diễn bằng tỷ lệ numerator/denominator
+    tại ex-date.
+  source_endpoints: {}
+  subtype_of: Corporate Action
+- name: Cash Dividend
+  grain: event
+  description: Khoản chi trả tiền mặt cho người nắm giữ, có ex-date, ngày chốt và
+    ngày chi trả.
+  source_endpoints: {}
+  subtype_of: Corporate Action
+- name: Merger Acquisition
+  grain: event
+  description: Một pháp nhân thâu tóm hoặc sáp nhập với pháp nhân khác.
+  source_endpoints: {}
+  subtype_of: Corporate Action
+- name: Delisting Event
+  grain: event
+  description: 'Việc một Listing chấm dứt giao dịch tại một ngày. Tồn tại vì luật
+    N3 — tư cách universe tại ngày t suy từ ipoDate <= t < delistedDate, không bao
+    giờ từ cờ trạng thái.
+
+    '
+  source_endpoints: {}
+  subtype_of: Corporate Action
+- name: Symbol Change Event
+  grain: event
+  description: Mã giao dịch của một Listing đổi giá trị tại một ngày. Cần để nối chuỗi
+    giá dài hạn qua các lần đổi ticker.
+  source_endpoints: {}
+  subtype_of: Corporate Action
+- name: IPO Event
+  grain: event
+  description: Chứng khoán lần đầu chào bán ra công chúng. Cận dưới khoảng hiệu lực
+    của Listing.
+  source_endpoints: {}
+  subtype_of: Corporate Action
+- name: Spinoff
+  grain: event
+  description: Sự kiện chia tách doanh nghiệp.
+  source_endpoints: {}
+  subtype_of: Corporate Action
+- name: Material Event
+  grain: event
+  description: Mã sự kiện trên Form 8-K.
+  source_endpoints:
+    sharadar:
+    - events
+- name: Earnings Announcement
+  grain: event
+  description: Ngày một công ty công bố kết quả kinh doanh. Suy từ std_ev_material_event
+    (event_code = 22, Form 8-K mục 2.02).
+  source_endpoints: {}
+  no_source: true
+- name: Benchmark Corporate Action
+  grain: event
+  description: Cổ tức và chia tách của benchmark.
+  source_endpoints: {}
+  subtype_of: Corporate Action
