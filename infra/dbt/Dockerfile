@@ -1,4 +1,4 @@
-ARG SPARK_BASE=quant-research/spark
+ARG SPARK_BASE=alpha-lakehouse/spark
 FROM ${SPARK_BASE}:local
 
 USER root

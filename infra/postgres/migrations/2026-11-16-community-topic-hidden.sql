@@ -1,0 +1,1 @@
+ALTER TABLE community.topics ADD COLUMN IF NOT EXISTS hidden_at TIMESTAMPTZ;
