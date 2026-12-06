@@ -1,0 +1,36 @@
+# syntax=docker/dockerfile:1
+
+FROM python:3.11-slim AS builder
+
+WORKDIR /app
+
+RUN pip install --no-cache-dir uv
+
+COPY apps/worker/pyproject.toml apps/worker/README.md ./
+RUN uv pip install --system --no-cache .
+
+COPY apps/worker/app ./app
+COPY packages/ /packages/
+COPY pipelines/ /workspace/pipelines/
+COPY apps/worker/pyproject.toml ./pyproject.toml
+COPY apps/worker/README.md ./README.md
+
+FROM python:3.11-slim
+
+WORKDIR /app
+
+COPY --from=builder /usr/local/lib/python3.11/site-packages /usr/local/lib/python3.11/site-packages
+COPY --from=builder /usr/local/bin /usr/local/bin
+COPY --from=builder /app/app ./app
+COPY --chown=1000:1000 --from=builder /packages /packages
+COPY --chown=1000:1000 --from=builder /workspace/pipelines /workspace/pipelines
+COPY --from=builder /app/pyproject.toml ./
+COPY --from=builder /app/README.md ./
+
+RUN chmod -R a+rX /app/app /app/pyproject.toml /app/README.md
+
+ENV PYTHONPATH=/app:/packages:/workspace
+
+USER 1000
+
+CMD ["python", "-m", "app.main_k8s"]
