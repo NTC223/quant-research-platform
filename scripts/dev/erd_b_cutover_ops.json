@@ -1,0 +1,70 @@
+{
+  "standardize": {
+    "rename_columns": [
+      {
+        "table": "standardize.std_ac_valuation_metric",
+        "renames": {
+          "vendor_market_cap": "market_cap"
+        },
+        "reason": "S4: Chuẩn hoá tên cột market_cap theo ERD review design"
+      }
+    ],
+    "drop_columns": [
+      {
+        "table": "standardize.std_tx_daily_price_bar",
+        "columns": [
+          "pit_basis"
+        ],
+        "reason": "S9: Bỏ cột pit_basis là hằng số theo bảng khỏi standardize"
+      },
+      {
+        "table": "standardize.std_ac_valuation_metric",
+        "columns": [
+          "pit_basis"
+        ],
+        "reason": "S9: Bỏ cột pit_basis là hằng số theo bảng khỏi standardize"
+      }
+    ]
+  },
+  "curated": {
+    "add_columns": [
+      {
+        "table": "curated.__fam_vwap",
+        "columns": [
+          "num_trades"
+        ],
+        "types": {
+          "num_trades": "bigint"
+        },
+        "key": [
+          "date",
+          "security_id"
+        ],
+        "reason": "Task 1: Thêm num_trades vào __fam_vwap"
+      },
+      {
+        "table": "curated_fields_vwap_daily",
+        "columns": [
+          "num_trades"
+        ],
+        "types": {
+          "num_trades": "bigint"
+        },
+        "key": [
+          "date",
+          "security_id"
+        ],
+        "reason": "Task 1: Thêm num_trades vào curated_fields_vwap_daily"
+      }
+    ],
+    "drop_columns": [
+      {
+        "table": "curated.curated_universe_membership",
+        "columns": [
+          "symbol"
+        ],
+        "reason": "C1 (làm sớm ở plan B vì S3 bỏ std_pd_security.symbol): mart universe không còn symbol; engine không đọc"
+      }
+    ]
+  }
+}

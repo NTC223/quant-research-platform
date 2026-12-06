@@ -1,0 +1,48 @@
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: loadtest-to-api
+  namespace: platform
+  labels:
+    app.kubernetes.io/part-of: loadtest
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/instance: alpha-platform
+      app.kubernetes.io/name: api
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: loadtest
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: k6-loadtest
+      ports:
+        - port: 8000
+          protocol: TCP
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: loadtest-to-keycloak
+  namespace: auth
+  labels:
+    app.kubernetes.io/part-of: loadtest
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: keycloak
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: loadtest
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: k6-loadtest
+      ports:
+        - port: 8080
+          protocol: TCP

@@ -1,0 +1,10 @@
+source_table,permaticker,valid_from_run,valid_to_run,ticker,name,isdelisted,lastpricedate
+SEP,900001,2026-11-06,,FXA,Alpha Corp,N,2026-11-27
+SEP,900002,2026-11-06,,FXB,Beta Inc,N,2026-11-27
+SEP,900003,2026-11-06,,FXC,Gamma Ltd,N,2026-11-27
+SEP,900004,2026-11-06,,FXD,Delta Co,N,2026-11-27
+SEP,900005,2026-11-06,,FXE,Epsilon Group,N,2026-11-27
+SEP,900006,2026-11-06,,FXF,Zeta Systems,N,2026-11-27
+SEP,900007,2026-11-06,,FXG,Eta Holdings,Y,2016-11-15
+SEP,900008,2026-11-06,,FXH,Theta Technologies,N,2026-11-27
+SEP,900009,2026-11-06,,NANO,Forge Nano,N,2026-11-27
