@@ -18,7 +18,7 @@ import { useCurrentUser } from '@/lib/use-current-user';
 const montserrat = Montserrat({ subsets: ['latin'], weight: ['400', '500', '600', '700'] });
 
 const SUBMIT_REQUEST_URL = '/community/submit-request';
-const BRAIN_LOGO_URL = '/static/media/brain-dark.2fe3cf9f4b8516f5.svg';
+const BRAIN_LOGO_URL = '/static/media/minhanh-brain-dark.2fe3cf9f4b8516f5.svg';
 
 export function CommunityHeader() {
   const { user } = useCurrentUser();
