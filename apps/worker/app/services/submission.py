@@ -743,7 +743,7 @@ async def run_submission(conn, backtest_service, job: dict) -> dict:
         fn_s2 = run_stage2
         if fn_s2 is None:
             from app.services.stage2 import run_stage2 as fn_s2
-        from app.services.stage_deferred import StageDeferred
+        from app.services.stage_deferred import StageDeferred, jittered_delay
 
         try:
             res2 = await fn_s2(
@@ -770,7 +770,7 @@ async def run_submission(conn, backtest_service, job: dict) -> dict:
                 topic=topic,
                 alpha_id=alpha_id,
                 job_id=str(job_id),
-                delay_s=exc.retry_after_s,
+                delay_s=jittered_delay(exc.retry_after_s),
             )
 
             await conn.execute(

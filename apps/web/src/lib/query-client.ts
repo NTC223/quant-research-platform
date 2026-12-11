@@ -14,6 +14,7 @@ export function makeQueryClient(): QueryClient {
           }
           return failureCount < 2;
         },
+        retryDelay: (attempt) => Math.random() * Math.min(1000 * 2 ** attempt, 10_000),
       },
     },
   });

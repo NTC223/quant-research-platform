@@ -6,6 +6,7 @@ import { useEffect, useState } from 'react';
 
 import { IamError } from '@/lib/api';
 import { PoolDagError } from '@/lib/pool-dag';
+import { jitteredRetryDelay } from '@/lib/retry';
 
 function MockGate({ children }: { children: React.ReactNode }) {
   const [ready, setReady] = useState(process.env.NEXT_PUBLIC_API_MOCKING !== '1');
@@ -25,6 +26,7 @@ export function Providers({ children }: { children: React.ReactNode }) {
           queries: {
             retry: (n, err) =>
               !((err instanceof IamError || err instanceof PoolDagError) && err.status < 500) && n < 2,
+            retryDelay: jitteredRetryDelay,
             refetchOnWindowFocus: false,
           },
         },
