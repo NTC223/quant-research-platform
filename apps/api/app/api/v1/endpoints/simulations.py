@@ -185,9 +185,7 @@ async def request_self_correlation(
             "sharpe": result.values.get("sharpe"),
             "universe": (simulation.settings or {}).get("universe", "SP500") if isinstance(simulation.settings, dict) else "SP500",
             "anchor_date": (
-                result.values["anchor_date"].isoformat()
-                if hasattr(result.values.get("anchor_date"), "isoformat")
-                else result.values.get("anchor_date")
+                simulation.anchor_date.isoformat() if simulation.anchor_date else None
             ),
         },
     )

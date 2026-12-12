@@ -80,3 +80,22 @@ async def test_dispatches_kafka_event_and_returns_request_id(conn, authed_client
     assert kwargs["run_id"] == run.id
     assert kwargs["commit"] is True
     assert kwargs["candidate"]["universe"] == "TOP1000"
+
+
+async def test_candidate_anchor_date_comes_from_alpha_runs(conn, authed_client: AsyncClient):
+    _u, run = await _mk_run_with_result(conn)
+    row = await conn.fetchrow("select id from users where email = $1", "authed-fixture@example.com")
+    await conn.execute(
+        "update research.alpha set user_id = $1 where id = $2", row["id"], run.alpha_id,
+    )
+    await conn.execute(
+        "update research.alpha_runs set anchor_date = $1 where id = $2", dt.date(2026, 10, 30), run.id,
+    )
+
+    kafka = await get_kafka_producer()
+    with mock.patch.object(kafka, "publish_self_correlation_requested", new=mock.AsyncMock()) as pub:
+        resp = await authed_client.post(
+            f"/api/v1/simulations/{run.id}/self-correlation", json={"commit": True},
+        )
+    assert resp.status_code == 202
+    assert pub.await_args.kwargs["candidate"]["anchor_date"] == "2026-10-30"
