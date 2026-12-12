@@ -112,6 +112,7 @@ async def run_plan(
     now_et: dt.datetime | None = None,
     loader: Any = None,
     cache: NightCache | None = None,
+    replay_build_id: str | None = None,
 ) -> dict[str, Any]:
     if loader is None:
         loader = load_fields
@@ -206,7 +207,11 @@ async def run_plan(
 
             cutoff_et = dt.datetime.combine(today_et, GIO_CHOT, tzinfo=ET_ZONE)
             cutoff_utc = cutoff_et.astimezone(dt.timezone.utc)
-            build = latest_build_before(catalog, cutoff_utc)
+            if replay_build_id:
+                build = build_by_id(catalog, replay_build_id)
+                logger.warning("plan.finalize_replay_build", build_id=replay_build_id, cutoff=cutoff_utc.isoformat())
+            else:
+                build = latest_build_before(catalog, cutoff_utc)
             if build is None:
                 logger.warning("plan.finalize_no_build_before_cutoff", cutoff=cutoff_utc.isoformat())
                 await begin_finalize(conn, night.session_d, target=night.target)
@@ -275,6 +280,7 @@ async def run_plan(
                 "run_no": run_no,
                 "batches": [b.batch_no for b in res_a.batches],
                 "build_id": build.data_build_id,
+                "replay": bool(replay_build_id),
             }
             return out
 
@@ -622,7 +628,10 @@ async def _dispatch_cli(args: argparse.Namespace) -> int:
         async with get_conn() as conn:
             if args.subcommand == "plan":
                 today_et = dt.date.fromisoformat(args.today_et) if getattr(args, "today_et", None) else None
-                result = await run_plan(conn, catalog, cal, mode=args.mode, today_et=today_et)
+                result = await run_plan(
+                    conn, catalog, cal, mode=args.mode, today_et=today_et,
+                    replay_build_id=getattr(args, "replay_build_id", None),
+                )
                 exit_code = 0
             elif args.subcommand == "batch":
                 session_d = dt.date.fromisoformat(args.session_d)
@@ -654,6 +663,10 @@ def main(argv: list[str] | None = None) -> None:
     p_plan = subparsers.add_parser("plan", help="Phase A: plan batches for partial or finalize")
     p_plan.add_argument("--mode", required=True, choices=["partial", "finalize"])
     p_plan.add_argument("--today-et", required=False, type=str, help="YYYY-MM-DD")
+    p_plan.add_argument(
+        "--replay-build-id", required=False, type=str,
+        help="Finalize only: replay an old night on this build, ignoring the build cutoff",
+    )
 
     p_batch = subparsers.add_parser("batch", help="Phase B: execute single batch")
     p_batch.add_argument("--session-d", required=True, type=str, help="YYYY-MM-DD")

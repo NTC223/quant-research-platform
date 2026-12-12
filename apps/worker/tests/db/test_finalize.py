@@ -579,6 +579,36 @@ async def test_finalize_without_build_before_cutoff_does_not_use_late_build(conn
 
 
 @pytest.mark.asyncio
+async def test_finalize_replay_build_id_uses_named_build_even_after_cutoff(conn):
+    today_et = dt.date(2026, 10, 21)
+    cal = get_calendar()
+    cutoff_utc = dt.datetime.combine(today_et, GIO_CHOT, tzinfo=ET_ZONE).astimezone(UTC)
+    b_late = _make_build(
+        "b_replay_late",
+        cutoff_utc + dt.timedelta(days=25),
+        ready_through={"curated.curated_fields_price_daily": today_et},
+    )
+    cat = DummyCatalog([b_late])
+
+    res = await run_plan(
+        conn, cat, cal, mode="finalize", today_et=today_et,
+        loader=lambda *a, **k: (pl.DataFrame(), None),
+        replay_build_id="b_replay_late",
+    )
+
+    assert res.get("held") is not True
+    assert res["build_id"] == "b_replay_late"
+    assert res["replay"] is True
+    session_d = cal.prev_session(today_et)
+    runs = await conn.fetch(
+        "SELECT * FROM pool.night_run WHERE session_d = $1 AND kind = 'finalize' AND build_id = $2",
+        session_d,
+        "b_replay_late",
+    )
+    assert len(runs) == 1
+
+
+@pytest.mark.asyncio
 async def test_finalize_plan_on_closed_night_skips_and_changes_nothing(conn):
     today_et = dt.date(2026, 10, 22)
     cal = get_calendar()
