@@ -2,13 +2,15 @@
 
 import { AppShell } from '@/components/app-shell';
 import { EmptyState } from '@/components/empty-state';
+import { HealthLegend, healthView } from '@/components/health-dot';
 import { ErrorAlert } from '@/components/iam/common';
 import { ServiceTiles } from '@/components/service-tiles';
 import { Skeleton } from '@/components/ui/skeleton';
-import { IamError, useMe } from '@/lib/api';
+import { IamError, useHealth, useMe } from '@/lib/api';
 
 export default function Home() {
   const { data: me, error, isLoading } = useMe();
+  const health = useHealth();
   const expired = error instanceof IamError && error.status === 401;
 
   return (
@@ -36,14 +38,17 @@ export default function Home() {
         )}
         {me && (
           <div className="space-y-4">
-            <h1 className="text-[22px] font-semibold">Hello {me.username}</h1>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h1 className="text-[22px] font-semibold">Hello {me.username}</h1>
+              <HealthLegend />
+            </div>
             {me.tiles.length === 0 ? (
               <EmptyState
                 title="You do not have access to any service"
                 description="Ask an admin to attach a policy to you or your group."
               />
             ) : (
-              <ServiceTiles tiles={me.tiles} />
+              <ServiceTiles tiles={me.tiles} health={healthView(health)} />
             )}
           </div>
         )}

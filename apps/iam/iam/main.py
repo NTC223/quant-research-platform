@@ -6,11 +6,19 @@ from fastapi import FastAPI
 
 from iam import api, authz
 from iam.config import Settings
+from iam.health import HealthService, k8s_client
 from iam.keycloak import KeycloakAdmin
 from iam.store import migrate
 
 
-def create_app(settings: Settings, *, kc=None, pool=None, http: httpx.AsyncClient | None = None) -> FastAPI:
+def create_app(
+    settings: Settings,
+    *,
+    kc=None,
+    pool=None,
+    http: httpx.AsyncClient | None = None,
+    health: HealthService | None = None,
+) -> FastAPI:
     @asynccontextmanager
     async def lifespan(app: FastAPI):
         owned = []
@@ -35,6 +43,18 @@ def create_app(settings: Settings, *, kc=None, pool=None, http: httpx.AsyncClien
             if app.state.http is None:
                 app.state.http = httpx.AsyncClient()
                 owned.append(app.state.http.aclose)
+            if app.state.health is None:
+                probe_opts = {"timeout": settings.health_http_timeout_seconds, "follow_redirects": False}
+                probe_http = httpx.AsyncClient(**probe_opts)
+                owned.append(probe_http.aclose)
+                probe_http_insecure = httpx.AsyncClient(verify=False, **probe_opts)
+                owned.append(probe_http_insecure.aclose)
+                k8s = k8s_client(settings.health_sa_dir, settings.health_k8s_host, settings.health_http_timeout_seconds)
+                if k8s is not None:
+                    owned.append(k8s.aclose)
+                app.state.health = HealthService(
+                    settings, k8s=k8s, http=probe_http, http_insecure=probe_http_insecure
+                )
             yield
         finally:
             for close in reversed(owned):
@@ -45,6 +65,7 @@ def create_app(settings: Settings, *, kc=None, pool=None, http: httpx.AsyncClien
     app.state.pool = pool
     app.state.kc = kc
     app.state.http = http
+    app.state.health = health
 
     @app.get("/healthz")
     async def healthz() -> dict:

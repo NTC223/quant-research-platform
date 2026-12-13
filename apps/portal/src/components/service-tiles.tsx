@@ -1,9 +1,10 @@
 import { Layers } from 'lucide-react';
 
+import { HealthDot, type HealthView } from '@/components/health-dot';
 import type { Tile } from '@/lib/api';
 import { groupTiles, SERVICE_META } from '@/lib/services';
 
-export function ServiceTiles({ tiles: allTiles }: { tiles: Tile[] }) {
+export function ServiceTiles({ tiles: allTiles, health }: { tiles: Tile[]; health?: HealthView }) {
   return (
     <div data-testid="tiles" className="space-y-4">
       {groupTiles(allTiles).map(({ stratum, tiles }) => (
@@ -33,6 +34,7 @@ export function ServiceTiles({ tiles: allTiles }: { tiles: Tile[] }) {
                   <div className="flex items-center gap-2">
                     <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
                     <span className="font-semibold">{t.title}</span>
+                    {health ? <HealthDot title={t.title} service={t.service} view={health} /> : null}
                   </div>
                   {meta?.description ? (
                     <p className="mt-1 text-sm text-muted-foreground">

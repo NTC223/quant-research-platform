@@ -193,6 +193,10 @@ class Simulate(BaseModel):
     action: str
 
 
+def _visible_tiles(policies) -> list:
+    return [t for t in TILES if evaluate(policies, t.action).allowed]
+
+
 @router.get("/me")
 async def me(me: Principal = Depends(current_principal), conn=Depends(get_conn)) -> dict:
     policies = await store.policies_for(conn, me.sub, me.groups)
@@ -205,12 +209,26 @@ async def me(me: Principal = Depends(current_principal), conn=Depends(get_conn))
         "username": me.username,
         "email": me.email,
         "groups": list(me.groups),
-        "tiles": [{"service": t.service, "title": t.title, "url": t.url} for t in TILES if can(t.action)],
+        "tiles": [{"service": t.service, "title": t.title, "url": t.url} for t in _visible_tiles(policies)],
         "can": {
             "view": can(VIEW),
             "manageUsers": can(MANAGE_USERS),
             "manageGroups": can(MANAGE_GROUPS),
             "managePolicies": can(MANAGE_POLICIES),
+        },
+    }
+
+
+@router.get("/health")
+async def health(request: Request, me: Principal = Depends(current_principal), pool=Depends(get_pool)) -> dict:
+    async with pool.acquire() as conn:
+        policies = await store.policies_for(conn, me.sub, me.groups)
+    visible = {t.service for t in _visible_tiles(policies)}
+    checked_at, statuses = await request.app.state.health.snapshot()
+    return {
+        "checked_at": checked_at.isoformat(),
+        "services": {
+            svc: {"state": st.state, "detail": st.detail} for svc, st in statuses.items() if svc in visible
         },
     }
 

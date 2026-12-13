@@ -911,6 +911,10 @@ iam-bootstrap:
 	$(KUBECTL) -n $(NS_PORTAL) exec deploy/iam -- python -m iam.bootstrap --username '$(ADMIN_USERNAME)' --email '$(ADMIN_EMAIL)'
 
 .PHONY: deploy-all
+.PHONY: apply-portal-health-rbac
+apply-portal-health-rbac:
+	$(KUBECTL) apply -f $(INFRA_DIR)/portal/iam-health-rbac.yaml
+
 .PHONY: apply-netpol
 apply-netpol:
 	$(KUBECTL) apply -f $(INFRA_DIR)/network-policies/

@@ -101,6 +101,9 @@ export const handlers = [
   http.get(`${BASE}/catalog`, () => HttpResponse.json({ actions: CATALOG })),
   http.get(`${BASE}/users`, () => HttpResponse.json(users)),
   http.get(`${BASE}/groups`, () => HttpResponse.json(groups)),
+  http.get(`${BASE}/health`, () =>
+    HttpResponse.json({ checked_at: '2026-12-13T10:00:00Z', services: {} })
+  ),
 ];
 
 export const server = setupServer(...handlers);
