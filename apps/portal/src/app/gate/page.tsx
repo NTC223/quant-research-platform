@@ -6,9 +6,10 @@ import { Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { AppShell } from '@/components/app-shell';
 import { EmptyState } from '@/components/empty-state';
 import { ErrorAlert } from '@/components/iam/common';
+import { healthView } from '@/components/health-dot';
 import { ServiceTiles } from '@/components/service-tiles';
 import { Skeleton } from '@/components/ui/skeleton';
-import { IamError, useMe } from '@/lib/api';
+import { IamError, useHealth, useMe } from '@/lib/api';
 import { findTile, isPortalHost, markRedirect, parseRd, shouldAutoRedirect } from '@/lib/gate';
 import { serviceTitleForHost } from '@/lib/services';
 
@@ -17,6 +18,7 @@ function GateContent() {
   const rawRd = params.get('rd');
   const rd = useMemo(() => parseRd(rawRd), [rawRd]);
   const { data: me, error, isLoading } = useMe();
+  const health = useHealth();
   const expired = error instanceof IamError && error.status === 401;
   const [mode, setMode] = useState<'redirect' | 'retry' | null>(null);
   const decided = useRef(false);
@@ -97,7 +99,7 @@ function GateContent() {
               description="Ask an admin to attach a policy to you or your group."
             />
           ) : (
-            <ServiceTiles tiles={me.tiles} />
+            <ServiceTiles tiles={me.tiles} health={healthView(health)} />
           )}
         </div>
       )}

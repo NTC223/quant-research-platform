@@ -85,7 +85,29 @@ export async function iamFetch<T>(path: string, init?: RequestInit): Promise<T> 
 export const iamKeys = {
   me: ['iam', 'me'] as const,
   catalog: ['iam', 'catalog'] as const,
+  health: ['iam', 'health'] as const,
 };
+
+export type HealthState = 'up' | 'sleeping' | 'degraded' | 'down' | 'unknown';
+
+export interface ServiceHealth {
+  state: HealthState;
+  detail: string;
+}
+
+export interface HealthResponse {
+  checked_at: string;
+  services: Record<string, ServiceHealth>;
+}
+
+export function useHealth() {
+  return useQuery({
+    queryKey: iamKeys.health,
+    queryFn: () => iamFetch<HealthResponse>('/health'),
+    refetchInterval: 30_000,
+    staleTime: 15_000,
+  });
+}
 
 export function useMe() {
   return useQuery({ queryKey: iamKeys.me, queryFn: () => iamFetch<Me>('/me') });

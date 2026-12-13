@@ -83,6 +83,7 @@ upgrade-portal	Upgrade portal chart (đặt tag cả hai image)
 uninstall-portal	Uninstall portal chart (giữ namespace)
 iam-secret	Ghi Vault portal/iam-secret (IAM_DATABASE_URL từ postgres-secret + IAM_KEYCLOAK_CLIENT_SECRET) nếu chưa có
 iam-bootstrap	Tạo admin đầu tiên của portal (ADMIN_USERNAME=... ADMIN_EMAIL=...) qua kubectl exec vào pod iam
+apply-portal-health-rbac	Apply Role chỉ đọc deployments/statefulsets cho SA portal/iam ở 6 ns (chấm health)
 apply-netpol	Apply NetworkPolicy cho data/vault/auth/airflow/monitoring
 deploy-all	Deploy toàn bộ stack (data → platform → airflow → auth)
 clean-all	Uninstall tất cả charts + xóa namespaces + cluster-wide infra

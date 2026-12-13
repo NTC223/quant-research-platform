@@ -334,6 +334,29 @@ def test_portal_chart_workloads():
     assert _by(docs, "Service", "portal")["spec"]["ports"][0]["port"] == 3000
 
 
+def test_portal_chart_has_no_rbac_ci_cannot_create():
+    docs = _portal_docs()
+    assert not [d for d in docs if d["kind"] in {"Role", "RoleBinding", "ClusterRole", "ClusterRoleBinding"}]
+    assert _by(docs, "ServiceAccount", "iam")["metadata"]["namespace"] == "portal"
+    assert _by(docs, "Deployment", "iam")["spec"]["template"]["spec"]["serviceAccountName"] == "iam"
+
+
+def test_portal_health_rbac_in_infra_read_only():
+    docs = [d for d in yaml.safe_load_all((K8S_DIR / "infra/portal/iam-health-rbac.yaml").read_text()) if d]
+    roles = [d for d in docs if d["kind"] == "Role"]
+    bindings = [d for d in docs if d["kind"] == "RoleBinding"]
+    expected = {"airflow", "data", "monitoring", "superset", "vault", "auth"}
+    assert {r["metadata"]["namespace"] for r in roles} == expected
+    assert {b["metadata"]["namespace"] for b in bindings} == expected
+    for r in roles:
+        assert r["rules"] == [
+            {"apiGroups": ["apps"], "resources": ["deployments", "statefulsets"], "verbs": ["get", "list"]}
+        ]
+    for b in bindings:
+        assert b["subjects"] == [{"kind": "ServiceAccount", "name": "iam", "namespace": "portal"}]
+    assert not [d for d in docs if d["kind"] not in {"Role", "RoleBinding"}]
+
+
 def test_portal_iam_env_and_secret():
     docs = _portal_docs()
     c = _by(docs, "Deployment", "iam")["spec"]["template"]["spec"]["containers"][0]

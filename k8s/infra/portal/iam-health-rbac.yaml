@@ -1,0 +1,168 @@
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: portal-iam-health-read
+  namespace: airflow
+  labels:
+    app.kubernetes.io/name: iam
+rules:
+  - apiGroups: ["apps"]
+    resources: ["deployments", "statefulsets"]
+    verbs: ["get", "list"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: portal-iam-health-read
+  namespace: airflow
+  labels:
+    app.kubernetes.io/name: iam
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: portal-iam-health-read
+subjects:
+  - kind: ServiceAccount
+    name: iam
+    namespace: portal
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: portal-iam-health-read
+  namespace: data
+  labels:
+    app.kubernetes.io/name: iam
+rules:
+  - apiGroups: ["apps"]
+    resources: ["deployments", "statefulsets"]
+    verbs: ["get", "list"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: portal-iam-health-read
+  namespace: data
+  labels:
+    app.kubernetes.io/name: iam
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: portal-iam-health-read
+subjects:
+  - kind: ServiceAccount
+    name: iam
+    namespace: portal
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: portal-iam-health-read
+  namespace: monitoring
+  labels:
+    app.kubernetes.io/name: iam
+rules:
+  - apiGroups: ["apps"]
+    resources: ["deployments", "statefulsets"]
+    verbs: ["get", "list"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: portal-iam-health-read
+  namespace: monitoring
+  labels:
+    app.kubernetes.io/name: iam
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: portal-iam-health-read
+subjects:
+  - kind: ServiceAccount
+    name: iam
+    namespace: portal
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: portal-iam-health-read
+  namespace: superset
+  labels:
+    app.kubernetes.io/name: iam
+rules:
+  - apiGroups: ["apps"]
+    resources: ["deployments", "statefulsets"]
+    verbs: ["get", "list"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: portal-iam-health-read
+  namespace: superset
+  labels:
+    app.kubernetes.io/name: iam
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: portal-iam-health-read
+subjects:
+  - kind: ServiceAccount
+    name: iam
+    namespace: portal
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: portal-iam-health-read
+  namespace: vault
+  labels:
+    app.kubernetes.io/name: iam
+rules:
+  - apiGroups: ["apps"]
+    resources: ["deployments", "statefulsets"]
+    verbs: ["get", "list"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: portal-iam-health-read
+  namespace: vault
+  labels:
+    app.kubernetes.io/name: iam
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: portal-iam-health-read
+subjects:
+  - kind: ServiceAccount
+    name: iam
+    namespace: portal
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: portal-iam-health-read
+  namespace: auth
+  labels:
+    app.kubernetes.io/name: iam
+rules:
+  - apiGroups: ["apps"]
+    resources: ["deployments", "statefulsets"]
+    verbs: ["get", "list"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: portal-iam-health-read
+  namespace: auth
+  labels:
+    app.kubernetes.io/name: iam
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: portal-iam-health-read
+subjects:
+  - kind: ServiceAccount
+    name: iam
+    namespace: portal

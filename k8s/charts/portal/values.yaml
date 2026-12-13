@@ -12,6 +12,9 @@ iam:
   config:
     IAM_KEYCLOAK_BASE_URL: http://alpha-auth-keycloak.auth.svc.cluster.local
     IAM_OAUTH2_AUTH_URL: http://alpha-auth-oauth2proxyinternal.auth.svc.cluster.local:4180/oauth2/auth
+    IAM_HEALTH_URL_GITLAB: https://gitlab.sunstack.org/api/v4/version
+    IAM_HEALTH_URL_RANCHER: https://192.168.145.94/ping
+    IAM_HEALTH_URL_TELEPORT: https://teleport.sunstack.org/webapi/ping
   resources:
     requests:
       cpu: 50m
